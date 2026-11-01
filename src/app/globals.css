@@ -1,0 +1,80 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-ink: #0a2259;
+  --color-ink-soft: #46567c;
+  --color-azure: #1857f0;
+  --color-azure-deep: #0e3cbd;
+  --color-mist: #eaf1ff;
+  --color-tangerine: #ff7a1a;
+  --color-sun: #ffc92e;
+
+  --font-sans: var(--font-be-vietnam), system-ui, sans-serif;
+  --font-display: var(--font-bricolage), var(--font-be-vietnam), sans-serif;
+
+  --animate-wave: wave 1.1s ease-in-out infinite;
+  --animate-float: float 5s ease-in-out infinite;
+  --animate-ring: ring 4.5s ease-out infinite;
+
+  @keyframes wave {
+    0%,
+    100% {
+      transform: scaleY(0.45);
+    }
+    50% {
+      transform: scaleY(1);
+    }
+  }
+
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-10px);
+    }
+  }
+
+  @keyframes ring {
+    0% {
+      transform: scale(0.7);
+      opacity: 0.5;
+    }
+    100% {
+      transform: scale(1.5);
+      opacity: 0;
+    }
+  }
+}
+
+@utility shell {
+  @apply mx-auto w-full max-w-7xl px-5 sm:px-8;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 6rem;
+}
+
+body {
+  background: #ffffff;
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-tangerine);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-wave,
+  .animate-float,
+  .animate-ring {
+    animation: none;
+  }
+}
