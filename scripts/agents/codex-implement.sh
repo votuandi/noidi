@@ -5,7 +5,10 @@
 #   scripts/agents/codex-implement.sh <ID> --fix <logfile> # sửa lỗi từ log lệnh xác minh
 #   scripts/agents/codex-implement.sh <ID> --review        # sửa phát hiện trong review.md (người sửa: implementer)
 #
-# Mã thoát: 0 xong · 2 sai tham số · 3 không có codex · khác: lỗi của codex.
+# --fix và --review tiếp tục phiên Codex trước (lưu ở $WORK/codex-session) nên không phải đọc lại từ đầu.
+# Báo cáo mỗi lần chạy được nối vào cuối implement-report.md, không đè lên Kiểm tra UI hay link PR.
+#
+# Mã thoát: 0 xong · 2 sai tham số · 3 không có codex · 4 codex lỗi hoặc không báo cáo (xem $WORK/codex.log).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -30,12 +33,13 @@ Quy tắc:
 - Không thêm tính năng, thư viện, file ngoài "Bản đồ thay đổi". Không sửa file trong mục "Không được làm".
 - Không cài gói (đã cài sẵn). Không commit, không push, không đổi nhánh.
 - Next.js 16.4 khác kiến thức cũ: tra node_modules/next/dist/docs/ khi dùng API Next.js.
+- Sandbox không có mạng và npm/npx báo EPERM. Xác minh bằng: node scripts/agents/verify.mjs [lint types test build]. Git chỉ dùng để đọc, dạng: git -c safe.directory=* status.
 - Spec sai hoặc bất khả thi: dừng ở bước đó, ghi vào mục "Chặn" của báo cáo, không tự thiết kế lại.
-Khi kết thúc, ghi (ghi đè) $WORK/implement-report.md gồm các mục:
-## Các bước đã xong (số bước + file đã đổi)
-## Lệnh xác minh (npm run lint, npx tsc --noEmit, npm test --if-present, npm run build: đạt/lỗi, trích lỗi ngắn)
-## Chặn (để trống nếu không có)
-## Ghi chú cho reviewer (chỗ khó, giả định đã dùng)
+Không tự ghi implement-report.md. Tin nhắn cuối cùng của bạn CHÍNH LÀ báo cáo, gồm các mục:
+### Các bước đã xong (số bước + file đã đổi)
+### Lệnh xác minh (lint, types, test, build: đạt/lỗi, trích lỗi ngắn)
+### Chặn (để trống nếu không có)
+### Ghi chú cho reviewer (chỗ khó, giả định đã dùng)
 EOF
 
 case "$MODE" in
@@ -44,21 +48,46 @@ case "$MODE" in
   --fix)
     LOG="${3:-}"
     [[ -f "$LOG" ]] || { echo "--fix cần đường dẫn log lỗi" >&2; exit 2; }
-    PROMPT="$BASE
-
-CHẾ ĐỘ SỬA LỖI: các bước đã làm, nhưng lệnh xác minh báo lỗi dưới đây. Sửa đúng nguyên nhân, không mở rộng phạm vi, rồi chạy lại lệnh xác minh và cập nhật báo cáo.
---- LOG ---
-$(tail -n 200 "$LOG")" ;;
+    PROMPT="CHẾ ĐỘ SỬA LỖI: các bước đã làm, nhưng lệnh xác minh báo lỗi, log ở $LOG. Đọc log, sửa đúng nguyên nhân, không mở rộng phạm vi, rồi chạy lại lệnh xác minh và báo cáo theo mẫu." ;;
   --review)
     [[ -f "$WORK/review.md" ]] || { echo "Thiếu $WORK/review.md" >&2; exit 2; }
-    PROMPT="$BASE
-
-CHẾ ĐỘ SỬA THEO REVIEW: đọc thêm $WORK/review.md. Sửa mọi phát hiện mức blocker và major có cột \"Người sửa\" là implementer. Không sửa phát hiện khác. Thêm vào báo cáo mục ## Đã sửa theo review (số phát hiện → thay đổi)." ;;
+    PROMPT="CHẾ ĐỘ SỬA THEO REVIEW: đọc $WORK/review.md. Sửa mọi phát hiện mức blocker và major có cột \"Người sửa\" là implementer. Không sửa phát hiện khác. Báo cáo theo mẫu, thêm mục ### Đã sửa theo review (số phát hiện → thay đổi)." ;;
   *)
     echo "Tham số không hợp lệ: $MODE" >&2; exit 2 ;;
 esac
 
-mkdir -p "$WORK"
-echo "Codex đang implement $ID (chế độ: ${MODE:-mặc định}). Log: $WORK/codex.log"
-codex exec --full-auto -o "$WORK/codex-last-message.md" "$PROMPT" 2>&1 | tee "$WORK/codex.log" | tail -n 40
-echo "Xong. Báo cáo: $WORK/implement-report.md"
+SESSION_FILE="$WORK/codex-session"
+SESSION=""
+[[ -n "$MODE" && -f "$SESSION_FILE" ]] && SESSION="$(<"$SESSION_FILE")"
+[[ -z "$MODE" || -n "$SESSION" ]] || PROMPT="$BASE
+
+$PROMPT"
+
+LAST="$WORK/codex-last-message.md"
+rm -f "$LAST"
+echo "Codex đang implement $ID (chế độ: ${MODE:-mặc định}${SESSION:+, tiếp tục phiên $SESSION}). Log: $WORK/codex.log"
+
+# stdin đóng để codex không chờ đọc thêm khi chạy nền; set +e để giữ mã thoát của codex.
+set +e
+if [[ -n "$SESSION" ]]; then
+  codex exec resume "$SESSION" -c 'sandbox_mode="workspace-write"' -o "$LAST" "$PROMPT" </dev/null 2>&1 | tee "$WORK/codex.log" | tail -n 40
+else
+  codex exec -s workspace-write -o "$LAST" "$PROMPT" </dev/null 2>&1 | tee "$WORK/codex.log" | tail -n 40
+fi
+STATUS=${PIPESTATUS[0]}
+set -e
+
+if [[ $STATUS -ne 0 || ! -s "$LAST" ]]; then
+  echo "CODEX_FAILED: codex thoát mã $STATUS hoặc không có báo cáo. implement-report.md giữ nguyên. Xem $WORK/codex.log." >&2
+  exit 4
+fi
+
+NEW_SESSION="$(sed -n 's/^session id: //p' "$WORK/codex.log" | head -n 1 | tr -d '\r')"
+[[ -z "$NEW_SESSION" ]] || printf '%s\n' "$NEW_SESSION" > "$SESSION_FILE"
+
+{
+  printf '\n## Codex · %s · %s\n\n' "${MODE:-implement}" "$(date '+%Y-%m-%d %H:%M')"
+  cat "$LAST"
+  printf '\n'
+} >> "$WORK/implement-report.md"
+echo "Xong. Báo cáo nối vào: $WORK/implement-report.md"

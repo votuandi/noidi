@@ -29,11 +29,12 @@ Dùng playbook `run-story` (`docs/agents/README.md`): Claude Code `/run-story <I
 ## Lệnh
 
 - `npm run dev` · `npm run lint` · `npx tsc --noEmit` · `npm test --if-present` · `npm run build`
+- Trong sandbox Codex (`npm`/`npx` báo EPERM): `node scripts/agents/verify.mjs [lint types test build]`
 
 ## Quy tắc bắt buộc
 
 - Màu, khoảng cách, cỡ chữ dùng token trong `src/app/globals.css`; không hex/px rời trong component.
 - Server component mặc định; `"use client"` chỉ khi cần.
 - Không commit `.env*` hay khóa; biến mới ghi vào `.env.example`.
-- Không push thẳng `main`, không `--force`, không tự merge PR.
+- Không push thẳng `main`, không `--force`, không tự merge PR. Ngoại lệ: `--force-with-lease` lên nhánh `story/*` của mình sau khi rebase.
 - Không thêm thư viện ngoài những gì `cooking.md` của story ghi.

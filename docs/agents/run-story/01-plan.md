@@ -13,7 +13,7 @@ Mục tiêu: một `docs/work/<ID>/plan.md` mà bạn đã duyệt, không còn 
 
 ## Các bước
 
-1. `node scripts/agents/story.mjs status <ID> planning`. Tạo `plan.md` từ [`../templates/plan.md`](../templates/plan.md), `status: draft`.
+1. `node scripts/agents/story.mjs status <ID> planning`. Tạo `plan.md` từ [`../templates/plan.md`](../templates/plan.md), `status: draft`. Commit ngay để phiên hoặc agent khác thấy story đang làm dở: `git add docs/work/<ID>/plan.md docs/plan/stories/<ID>.md && git commit -m "docs(<ID>): start plan"`.
 
 2. **Tự trả lời trước khi hỏi.** Ghi vào plan những gì đã suy ra được từ story, code, tài liệu. Chỉ hỏi những điều thật sự không suy ra được hoặc là lựa chọn của bạn.
 

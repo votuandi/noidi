@@ -1,0 +1,2 @@
+# Luôn LF, kể cả trên Windows với core.autocrlf=true: story.mjs và bash đều đọc file theo LF.
+* text=auto eol=lf

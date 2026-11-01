@@ -4,7 +4,7 @@ Mục tiêu: code đúng `cooking.md`, mọi lệnh xác minh đạt, giao diệ
 
 ## 3a. Chuẩn bị (điều phối viên làm)
 
-1. Cài gói mới ghi trong mục **Chuẩn bị** của `cooking.md` (`npm install ...`, `pip install ...`). Sandbox của Codex hạn chế mạng nên không để Codex tự cài.
+1. Cài gói mới ghi trong mục **Chuẩn bị** của `cooking.md` (`npm install ...`, `pip install ...`). Sandbox của Codex không có mạng nên không để Codex tự cài.
 2. Biến môi trường mới: thêm vào `.env.example` (giá trị giả). Thiếu giá trị thật trong `.env.local` → hỏi bạn, không tự bịa khóa.
 
 ## 3b. Viết code
@@ -15,9 +15,16 @@ Mục tiêu: code đúng `cooking.md`, mọi lệnh xác minh đạt, giao diệ
 scripts/agents/codex-implement.sh <ID>
 ```
 
-- Script gọi `codex exec --full-auto` với đầu vào duy nhất là `cooking.md`, ghi báo cáo vào `docs/work/<ID>/implement-report.md`.
+- Script gọi `codex exec -s workspace-write` với đầu vào duy nhất là `cooking.md`, nối báo cáo vào cuối `docs/work/<ID>/implement-report.md`.
 - Có thể mất 5–30 phút: chạy nền (Bash `run_in_background`) và chờ tín hiệu xong; không chạy song song lệnh git khác trong lúc đó.
-- Script thoát mã 3 (không có `codex`) → giao cho subagent `story-implementer` (`.claude/agents/story-implementer.md`, model Sonnet), chỉ đưa ID story.
+- Không đổi sang `--dangerously-bypass-approvals-and-sandbox` để né lỗi sandbox.
+
+| Mã thoát | Nghĩa | Làm gì |
+| --- | --- | --- |
+| 0 | Xong | Sang 3c |
+| 2 | Sai tham số hoặc thiếu file | Sửa lời gọi |
+| 3 | Không có `codex` | Giao subagent `story-implementer` (`.claude/agents/story-implementer.md`, model Sonnet), chỉ đưa ID story |
+| 4 | Codex lỗi hoặc không báo cáo; báo cáo cũ giữ nguyên | Đọc `codex.log`. Lỗi tạm thời → chạy lại một lần (các bước đã `[x]` được bỏ qua). Hết hạn mức, lỗi đăng nhập → hỏi bạn: chờ, hay dùng `story-implementer` |
 
 **Chạy trong Codex:** tự làm theo `cooking.md`, từng bước một, đánh dấu `[x]` sau mỗi bước đạt kiểm tra.
 
@@ -30,19 +37,16 @@ Quy tắc cho người implement (dù là ai):
 
 ## 3c. Xác minh (điều phối viên làm)
 
-1. Đọc `implement-report.md`. Có mục **Chặn** → xử lý: lỗi spec nhỏ thì sửa `cooking.md` rồi chạy lại phần còn lại; thay đổi thiết kế → hỏi bạn.
-2. Chạy lệnh xác minh, chỉ in phần lỗi:
+1. Đọc khối cuối của `implement-report.md` (lần chạy mới nhất). Có mục **Chặn** → xử lý: lỗi spec nhỏ thì sửa `cooking.md` rồi chạy lại phần còn lại; thay đổi thiết kế → hỏi bạn.
+2. Chạy lệnh xác minh, ghi log (mỗi bước một dòng, chỉ in phần lỗi; test bị bỏ qua nếu chưa cài Vitest):
 
    ```bash
-   npm run lint 2>&1 | tail -n 60
-   npx tsc --noEmit 2>&1 | tail -n 60
-   npm test --if-present 2>&1 | tail -n 60
-   npm run build 2>&1 | tail -n 40
+   node scripts/agents/verify.mjs > docs/work/<ID>/verify.log 2>&1
    ```
 
 3. Lỗi → vòng sửa (tối đa 2 vòng):
    - Lỗi nhỏ, rõ nguyên nhân (≤ ~30 dòng): điều phối viên tự sửa.
-   - Lỗi lớn: gọi lại `scripts/agents/codex-implement.sh <ID> --fix` kèm log lỗi (script ghép log vào prompt).
+   - Lỗi lớn: `scripts/agents/codex-implement.sh <ID> --fix docs/work/<ID>/verify.log` (tiếp tục phiên Codex trước, Codex tự đọc log).
    - Sau 2 vòng vẫn lỗi → dừng, báo bạn lỗi còn lại và đề xuất.
 
 4. **Kiểm tra UI** (story có giao diện):

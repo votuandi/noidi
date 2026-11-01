@@ -12,4 +12,4 @@ Bạn là implementer. Đầu vào **duy nhất**: `docs/work/<ID>/cooking.md` v
 - Next.js 16.4: tra `node_modules/next/dist/docs/` trước khi dùng API Next.js.
 - Spec sai hoặc bất khả thi → dừng ở bước đó, ghi vào mục **Chặn**.
 
-Kết thúc: ghi `docs/work/<ID>/implement-report.md` gồm `## Các bước đã xong`, `## Lệnh xác minh` (lint, `npx tsc --noEmit`, test, build: đạt/lỗi), `## Chặn`, `## Ghi chú cho reviewer`. Trả lời cuối: số bước xong và có bị chặn không.
+Kết thúc: **nối vào cuối** `docs/work/<ID>/implement-report.md`, không đè nội dung cũ, các mục `### Các bước đã xong`, `### Lệnh xác minh` (kết quả `node scripts/agents/verify.mjs`), `### Chặn`, `### Ghi chú cho reviewer`. Trả lời cuối: số bước xong và có bị chặn không.

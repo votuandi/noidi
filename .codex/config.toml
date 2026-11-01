@@ -1,0 +1,6 @@
+# Cấu hình Codex của repo. Codex chỉ nạp file này khi đã tin cậy thư mục dự án (xem docs/agents/setup.md).
+[mcp_servers.playwright]
+command = "npx"
+args = ["@playwright/mcp@0.0.84"]
+# codex exec không hỏi được người dùng nên phải duyệt sẵn, nếu không mọi lệnh gọi tool đều bị từ chối.
+default_tools_approval_mode = "approve"

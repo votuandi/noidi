@@ -3,11 +3,13 @@
 ## 1. Công cụ chung
 
 ```bash
-node -v            # cần Node 22 trở lên
+node -v            # cần Node 20.9 trở lên (theo Next.js 16.4)
 gh auth login      # GitHub CLI — dùng để push, tạo PR, comment review
 npm install
 npx playwright install chromium   # trình duyệt cho Playwright MCP và test e2e
 ```
+
+Windows: repo ép LF qua `.gitattributes`, kể cả khi `core.autocrlf=true`. Clone cũ còn file CRLF thì chạy một lần: `git rm -r --cached -q . && git reset --hard` (mất thay đổi chưa commit).
 
 ## 2. Claude Code (điều phối viên mặc định)
 
@@ -21,28 +23,30 @@ Mở Claude Code ở thư mục repo. Những thứ đã có sẵn trong repo:
 | Quyền cho lệnh thường dùng, chặn push `main`/`--force`/merge | `.claude/settings.json` | — |
 | Hướng dẫn dự án | `CLAUDE.md` (nạp `AGENTS.md`) | — |
 
-Skill nên cài thêm (tùy chọn; playbook vẫn chạy được nếu thiếu vì đã có checklist riêng): một skill thiết kế giao diện (ví dụ `frontend-design`), một skill review code, một skill kiểm thử web app. Cài qua lệnh `/plugin` của Claude Code và tìm theo từ khóa — tên gói có thể khác theo phiên bản.
+Skill `apple-design` có sẵn trong repo. Skill nên cài thêm (tùy chọn; playbook vẫn chạy được nếu thiếu vì đã có checklist riêng): `engineering:architecture`, `engineering:testing-strategy`. Cài qua lệnh `/plugin` của Claude Code và tìm theo từ khóa — tên gói có thể khác theo phiên bản.
+
+Lệnh `claude` trong extension VS Code không nằm trong PATH. `scripts/agents/claude-review.sh` tự tìm trong thư mục extension; dùng bản cài khác thì đặt `CLAUDE_BIN`.
 
 ## 3. Codex (người viết code mặc định)
 
 ```bash
 npm install -g @openai/codex
 codex login
-codex exec --help     # cần có cờ --full-auto và -o/--output-last-message
+codex exec --help     # cần có -s/--sandbox, -o/--output-last-message và lệnh con resume
 ```
 
-- Skill `run-story` của Codex nằm ở `.agents/skills/run-story/SKILL.md`, Codex tự nhận khi mở repo. Gọi bằng cách nhắc tên skill, ví dụ `$run-story e01-us02`, hoặc chọn trong danh sách skill.
+- Skill `run-story` và `apple-design` của Codex nằm ở `.agents/skills/`, Codex tự nhận khi mở repo. Gọi bằng cách nhắc tên skill, ví dụ `$run-story e01-us02`, hoặc chọn trong danh sách skill.
 - Codex đọc `AGENTS.md` ở gốc repo.
-- Playwright MCP cho Codex: thêm vào `~/.codex/config.toml`:
-
-  ```toml
-  [mcp_servers.playwright]
-  command = "npx"
-  args = ["@playwright/mcp@latest"]
-  ```
-
+- Playwright MCP cho Codex nằm ở `.codex/config.toml` của repo. Codex chỉ nạp file này khi thư mục đã được tin cậy: mở `codex` ở repo một lần và chọn tin cậy. `default_tools_approval_mode = "approve"` là bắt buộc, vì `codex exec` không hỏi được người dùng.
 - Tiết kiệm token cho phần viết code theo spec: có thể đặt `model_reasoning_effort = "medium"` trong `~/.codex/config.toml`.
-- Sandbox `--full-auto` hạn chế mạng: gói npm mới do Claude Code cài trước khi giao việc (đã ghi trong playbook).
+- Sandbox `workspace-write` trên Windows chạy dưới user `CodexSandboxOffline`: không có mạng, `gh` mất đăng nhập, `npm`/`npx` báo EPERM, `git` báo dubious ownership. Vì vậy gói npm mới do Claude Code cài trước, và lệnh xác minh là `node scripts/agents/verify.mjs`, gọi thẳng bằng `node`.
+- Đặt repo ngoài `C:\Users\<bạn>\` (ví dụ ổ `D:`): user sandbox không được `lstat` thư mục đó, nên trong sandbox mọi lệnh `node` chạy script từ đường dẫn bên dưới nó đều lỗi `EPERM`.
+- Quyền của Codex nằm ngoài repo. Muốn chặn cứng khi chạy ngoài sandbox, thêm vào `~/.codex/rules/default.rules`:
+
+  ```text
+  prefix_rule(pattern=["git", "push", "origin", "main"], decision="forbidden")
+  prefix_rule(pattern=["gh", "pr", "merge"], decision="forbidden")
+  ```
 
 ## 4. Supabase (từ story E00-US03, tùy chọn)
 
@@ -54,6 +58,7 @@ codex exec --help     # cần có cờ --full-auto và -o/--output-last-message
 ```bash
 node scripts/agents/story.mjs next                 # story nên làm tiếp
 node scripts/agents/story.mjs resolve e00-us01     # xem nhánh, pha gợi ý
+node scripts/agents/verify.mjs                     # lint, types, test, build
 scripts/agents/codex-implement.sh                  # in cách dùng
 ```
 
