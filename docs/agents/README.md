@@ -7,7 +7,15 @@ Một lệnh đưa một user story từ kế hoạch đến Pull Request đã r
 $run-story e01-us02            # Codex (hoặc chọn run-story trong /skills)
 ```
 
-ID nhận mọi cách viết: `e01-us02`, `E01-US02`, `US-102`, `102`. Danh sách story: [`docs/plan/04-epics.md`](../plan/04-epics.md). Story nên làm tiếp: `node scripts/agents/story.mjs next`.
+ID nhận mọi cách viết: `e01-us02`, `E01-US02`, `US-102`, `102`. Danh sách story: [`docs/plan/04-epics.md`](../plan/04-epics.md).
+
+Không nhớ đang làm tới đâu? Dùng **`/run-story next`** (Codex: `$run-story next`):
+
+1. Có story đang làm dở trên nhánh `story/*` chưa merge → làm tiếp story đó, đúng pha đang dừng (ưu tiên nhánh bạn đang đứng; nhiều story dở → hỏi bạn chọn).
+2. Không có → đề xuất story `todo` đầu tiên theo sprint có mọi phụ thuộc đã xong trên `main`, kèm 2 lựa chọn thay thế, hỏi bạn xác nhận.
+3. Nhắc các PR đã review xong nhưng chưa merge, vì chúng chặn story phụ thuộc.
+
+Chỉ muốn xem mà không chạy: `node scripts/agents/story.mjs next`.
 
 ## Sáu pha
 

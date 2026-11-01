@@ -4,15 +4,27 @@ Mục tiêu: biết chính xác đang làm story nào, ở pha nào, trên nhán
 
 ## Các bước
 
-1. **Đọc tham số.** Tham số đầu là ID story; tùy chọn: `--from <pha>`, `--only <pha>`, `--auto` (bỏ cổng duyệt cooking). Pha hợp lệ: `plan`, `cook`, `implement`, `pr`, `review`.
+1. **Đọc tham số.** Tham số đầu là ID story hoặc chữ `next`; tùy chọn: `--from <pha>`, `--only <pha>`, `--auto` (bỏ cổng duyệt cooking). Pha hợp lệ: `plan`, `cook`, `implement`, `pr`, `review`.
 
 2. **Tra story:**
 
    ```bash
-   node scripts/agents/story.mjs resolve <ID>
+   git fetch origin --prune --quiet      # để biết nhánh story nào đã merge
+   node scripts/agents/story.mjs resolve <ID hoặc next>
    ```
 
    Kết quả JSON cho: `id`, `title`, `file`, `branch`, `unfinished_deps`, `work` (các file đã có), `suggested_phase`. Báo lỗi ID sai thì dừng và đưa ví dụ ID đúng.
+
+   **Với `next`**, JSON có thêm mục `picked`; làm theo `picked.kind`:
+
+   | `kind` | Ý nghĩa | Làm gì |
+   | --- | --- | --- |
+   | `resume` | Có story đang làm dở trên một nhánh `story/*` chưa merge (ưu tiên nhánh đang đứng) | Báo một dòng "Làm tiếp <ID> · <tên>, đang ở pha <pha>" rồi chạy luôn |
+   | `new` | Không có gì dở dang; đây là story `todo` đầu tiên theo sprint có mọi phụ thuộc đã xong trên `main` | Hỏi xác nhận nhanh: story được chọn (khuyến nghị) và các story trong `picked.alternatives` |
+   | `choose` | Nhiều story đang dở dang | Hỏi bạn chọn một trong `picked.candidates` |
+   | `none` | Không còn story sẵn sàng | Báo `picked.reason` và dừng |
+
+   `picked.waiting_merge` không rỗng → nhắc bạn các PR đã review xong đang chờ merge (chúng chặn story phụ thuộc).
 
 3. **Kiểm tra cây làm việc:** `git status --porcelain`. Có thay đổi chưa commit không thuộc story này → hỏi bạn (commit, stash, hay dừng). Không tự stash.
 
@@ -27,7 +39,7 @@ Mục tiêu: biết chính xác đang làm story nào, ở pha nào, trên nhán
 
    Nhánh đã tồn tại trên remote mà chưa có ở local → `git switch --track origin/<branch>`.
 
-6. **Chọn pha bắt đầu:** `--from`/`--only` nếu có; nếu không thì `suggested_phase`. Báo bạn một dòng: story, nhánh, pha bắt đầu.
+6. **Chọn pha bắt đầu.** Trạng thái và hồ sơ của story nằm trên nhánh story, nên sau khi chuyển nhánh **chạy lại** `node scripts/agents/story.mjs resolve <ID>` và dùng `suggested_phase` mới (kết quả tra lúc còn ở `main` có thể sai pha). `--from`/`--only` nếu có thì ưu tiên hơn. Báo bạn một dòng: story, nhánh, pha bắt đầu.
 
 7. **Tạo thư mục làm việc** `docs/work/<ID>/` nếu chưa có.
 

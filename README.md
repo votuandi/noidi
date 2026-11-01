@@ -25,6 +25,7 @@ Lệnh khác: `npm run lint`, `npx tsc --noEmit`, `npm run build`.
 ```
 /run-story e01-us02      # trong Claude Code
 $run-story e01-us02      # trong Codex
+/run-story next          # tự chọn: story đang dở, hoặc story sẵn sàng tiếp theo
 ```
 
 Cài đặt một lần: [`docs/agents/setup.md`](docs/agents/setup.md).

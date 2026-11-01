@@ -40,4 +40,4 @@
 | Test | `npm test --if-present` |
 | Build | `npm run build` |
 | Tra story | `node scripts/agents/story.mjs resolve <ID>` |
-| Story tiếp theo | `node scripts/agents/story.mjs next` |
+| Story tiếp theo (ưu tiên story đang dở) | `node scripts/agents/story.mjs next` |

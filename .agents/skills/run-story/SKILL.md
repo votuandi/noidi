@@ -1,11 +1,11 @@
 ---
 name: run-story
-description: Đưa một user story của NóiĐi từ kế hoạch đến PR đã review — plan có hỏi đáp, cooking guide, implement, commit/push/PR, review chéo bằng Claude và sửa. Dùng khi người dùng gọi run-story kèm ID story, ví dụ "run-story e01-us02".
+description: Đưa một user story của NóiĐi từ kế hoạch đến PR đã review — plan có hỏi đáp, cooking guide, implement, commit/push/PR, review chéo bằng Claude và sửa. Dùng khi người dùng gọi run-story kèm ID story, ví dụ "run-story e01-us02", hoặc "run-story next" để tự chọn story (ưu tiên story đang làm dở).
 ---
 
 # run-story — Codex điều phối
 
-Lấy ID story và tùy chọn (`--from <pha>`, `--only <pha>`, `--auto`) từ tin nhắn của người dùng.
+Lấy ID story (hoặc `next`) và tùy chọn (`--from <pha>`, `--only <pha>`, `--auto`) từ tin nhắn của người dùng.
 
 Playbook dùng chung nằm ở `docs/agents/` — đó là nguồn chuẩn; file này chỉ thêm phần riêng của Codex.
 

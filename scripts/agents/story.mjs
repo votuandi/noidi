@@ -3,11 +3,13 @@
 // Không phụ thuộc thư viện ngoài, không gọi mạng.
 //
 //   node scripts/agents/story.mjs resolve e01-us02     -> JSON: id, file, branch, workDir, phase gợi ý...
+//   node scripts/agents/story.mjs resolve next         -> như trên cho story nên làm (ưu tiên story dở dang) + mục "picked"
 //   node scripts/agents/story.mjs status  e01-us02 cooking
 //   node scripts/agents/story.mjs list [--sprint S0] [--status todo]
 //   node scripts/agents/story.mjs next                  -> story tiếp theo nên làm
 //   node scripts/agents/story.mjs mark <file> <key> <value>  -> sửa frontmatter của plan/cooking/review
 
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -139,10 +141,98 @@ function resolve(input) {
   };
 }
 
+// ---------- Chọn story tiếp theo: ưu tiên story đang làm dở trên nhánh story/* ----------
+
+function git(...argv) {
+  try {
+    return execFileSync("git", argv, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    return null;
+  }
+}
+
+function baseRef() {
+  return git("rev-parse", "--verify", "--quiet", "origin/main") ? "origin/main" : "main";
+}
+
+// Các nhánh story/* (local và origin) chưa được merge vào main, kèm trạng thái story trên chính nhánh đó.
+function storyBranches() {
+  const base = baseRef();
+  const refs = (git("for-each-ref", "--format=%(refname)", "refs/heads/story", "refs/remotes/origin/story") || "")
+    .split("\n")
+    .filter(Boolean);
+  const current = git("rev-parse", "--abbrev-ref", "HEAD");
+  const byId = new Map();
+  for (const ref of refs) {
+    const name = ref.replace(/^refs\/(heads|remotes\/origin)\//, "");
+    const m = name.match(/^story\/(e\d\d-us\d\d)/);
+    if (!m) continue;
+    const id = normalizeId(m[1]);
+    if (git("merge-base", "--is-ancestor", ref, base) !== null) continue; // đã merge (merge commit / rebase)
+    const onBase = git("show", `${base}:docs/plan/stories/${id}.md`);
+    if (onBase && parseFrontmatter(`${onBase}\n`).data.status === "done") continue; // đã merge kiểu squash
+    const text = git("show", `${ref}:docs/plan/stories/${id}.md`);
+    const status = text ? parseFrontmatter(`${text}\n`).data.status : "unknown";
+    const local = ref.startsWith("refs/heads/");
+    const prev = byId.get(id);
+    if (!prev || (local && !prev.local)) {
+      byId.set(id, { id, branch: name, local, status, current: local && name === current });
+    }
+  }
+  return [...byId.values()];
+}
+
+export function pickNext() {
+  const branches = storyBranches();
+  const active = branches.filter((b) => ["planning", "cooking", "implementing", "in-review", "todo", "blocked", "unknown"].includes(b.status));
+  const waitingMerge = branches.filter((b) => b.status === "done").map((b) => b.id);
+  const withTitle = (b) => ({ ...b, title: loadStory(b.id)?.title });
+
+  const current = active.find((b) => b.current);
+  if (current) return { kind: "resume", id: current.id, reason: `Đang ở nhánh ${current.branch} (trạng thái ${current.status}).`, waiting_merge: waitingMerge };
+  if (active.length === 1) {
+    const b = active[0];
+    return { kind: "resume", id: b.id, reason: `Story đang làm dở trên nhánh ${b.branch} (trạng thái ${b.status}).`, waiting_merge: waitingMerge };
+  }
+  if (active.length > 1) {
+    return { kind: "choose", id: null, reason: `Có ${active.length} story đang làm dở — cần chọn một.`, candidates: active.map(withTitle), waiting_merge: waitingMerge };
+  }
+
+  const stories = allStories();
+  const statusOf = Object.fromEntries(stories.map((s) => [s.id, s.status]));
+  const ready = stories
+    .filter((s) => s.status === "todo" && !waitingMerge.includes(s.id) && (s.depends_on || []).every((d) => statusOf[d] === "done"))
+    .sort((a, b) => SPRINT_ORDER.indexOf(a.sprint) - SPRINT_ORDER.indexOf(b.sprint) || a.id.localeCompare(b.id));
+  if (ready.length) {
+    const s = ready[0];
+    return {
+      kind: "new",
+      id: s.id,
+      reason: `Story sẵn sàng đầu tiên theo sprint (${s.sprint}); mọi phụ thuộc đã xong trên main.`,
+      alternatives: ready.slice(1, 3).map((r) => ({ id: r.id, title: r.title, sprint: r.sprint })),
+      waiting_merge: waitingMerge,
+    };
+  }
+  return {
+    kind: "none",
+    id: null,
+    reason: waitingMerge.length
+      ? `Không còn story nào sẵn sàng. Merge PR của ${waitingMerge.join(", ")} để mở khóa story tiếp theo.`
+      : "Không còn story nào sẵn sàng (story todo còn lại đều có phụ thuộc chưa xong).",
+    waiting_merge: waitingMerge,
+  };
+}
+
 const [cmd, ...args] = process.argv.slice(2);
 
 switch (cmd) {
   case "resolve": {
+    if (String(args[0] || "").trim().toLowerCase() === "next") {
+      const pick = pickNext();
+      const out = pick.id ? { ...resolve(pick.id), picked: pick } : { id: null, picked: pick };
+      console.log(JSON.stringify(out, null, 2));
+      break;
+    }
     console.log(JSON.stringify(resolve(args[0]), null, 2));
     break;
   }
@@ -177,15 +267,15 @@ switch (cmd) {
     break;
   }
   case "next": {
-    const stories = allStories();
-    const statusOf = Object.fromEntries(stories.map((s) => [s.id, s.status]));
-    const ready = stories
-      .filter((s) => s.status === "todo" && (s.depends_on || []).every((d) => statusOf[d] === "done"))
-      .sort((a, b) => SPRINT_ORDER.indexOf(a.sprint) - SPRINT_ORDER.indexOf(b.sprint) || a.id.localeCompare(b.id));
-    if (!ready.length) console.log("Không có story nào sẵn sàng (mọi story todo đều còn phụ thuộc chưa xong).");
-    else console.log(ready.slice(0, 5).map((s) => `${s.id} · ${s.title} (${s.sprint}, ${s.points} điểm)`).join("\n"));
+    const p = pickNext();
+    const label = { resume: "Làm tiếp", new: "Bắt đầu", choose: "Chọn một", none: "Không có" }[p.kind];
+    console.log(`${label}: ${p.id ?? "—"}${p.id ? ` · ${loadStory(p.id).title}` : ""}`);
+    console.log(p.reason);
+    for (const c of p.candidates || []) console.log(`  - ${c.id} · ${c.title} (${c.branch}, ${c.status})`);
+    for (const a of p.alternatives || []) console.log(`  thay thế: ${a.id} · ${a.title} (${a.sprint})`);
+    if (p.waiting_merge?.length && p.kind !== "none") console.log(`Chờ bạn merge PR: ${p.waiting_merge.join(", ")}`);
     break;
   }
   default:
-    console.log("Lệnh: resolve <id> | status <id> <status> | mark <file> <key> <value> | list [--sprint S0] [--status todo] | next");
+    console.log("Lệnh: resolve <id|next> | status <id> <status> | mark <file> <key> <value> | list [--sprint S0] [--status todo] | next");
 }

@@ -1,14 +1,14 @@
 ---
 name: run-story
-description: Đưa một user story của NóiĐi từ kế hoạch đến PR đã review — plan có hỏi đáp, cooking guide, implement (giao Codex), commit/push/PR, review chéo và sửa. Chỉ chạy khi người dùng gõ /run-story <ID>.
-argument-hint: <story-id> [--from plan|cook|implement|pr|review] [--only <pha>] [--auto]
+description: Đưa một user story của NóiĐi từ kế hoạch đến PR đã review — plan có hỏi đáp, cooking guide, implement (giao Codex), commit/push/PR, review chéo và sửa. Chỉ chạy khi người dùng gõ /run-story <ID> hoặc /run-story next.
+argument-hint: <story-id | next> [--from plan|cook|implement|pr|review] [--only <pha>] [--auto]
 disable-model-invocation: true
 allowed-tools: Bash(node scripts/agents/story.mjs:*), Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git fetch:*), Bash(git switch:*), Read, Grep, Glob
 ---
 
 # /run-story — Claude Code điều phối
 
-Tham số: `$ARGUMENTS`
+Tham số: `$ARGUMENTS` — ID story, hoặc `next` để tự chọn (ưu tiên story đang làm dở).
 
 Bạn là **điều phối viên**. Playbook dùng chung nằm ở `docs/agents/` — đó là nguồn chuẩn; file này chỉ thêm phần riêng của Claude Code.
 
@@ -24,6 +24,7 @@ Bạn là **điều phối viên**. Playbook dùng chung nằm ở `docs/agents/
 
 | Việc | Cách làm |
 | --- | --- |
+| `next` | `node scripts/agents/story.mjs resolve next`; `picked.kind` là `new` hoặc `choose` → hỏi bằng `AskUserQuestion`, `resume` → chạy luôn |
 | Hỏi bạn (pha 1, các cổng duyệt) | Tool `AskUserQuestion`: tối đa 4 câu/lần, lựa chọn khuyến nghị đứng đầu kèm "(khuyến nghị)" |
 | Quét code (pha 1–2) | Subagent `Explore` (độ rộng "medium"), yêu cầu trả về đường dẫn + tóm tắt, không dán cả file |
 | Thiết kế UI (pha 2) | Skill `frontend-design` nếu có; mọi giá trị nằm trong `docs/context/design-system.md` |

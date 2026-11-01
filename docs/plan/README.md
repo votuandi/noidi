@@ -22,7 +22,7 @@ Trạng thái nằm ở frontmatter `status:` của mỗi file story: `todo`, `p
 ```bash
 node scripts/agents/story.mjs list                  # tất cả story và trạng thái
 node scripts/agents/story.mjs list --sprint S0      # theo sprint
-node scripts/agents/story.mjs next                  # story sẵn sàng làm tiếp
+node scripts/agents/story.mjs next                  # story đang dở, hoặc story sẵn sàng làm tiếp
 ```
 
 ## Ghi chú khác với tài liệu gốc

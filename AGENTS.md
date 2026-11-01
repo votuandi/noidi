@@ -24,7 +24,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Làm một story
 
-Dùng playbook `run-story` (`docs/agents/README.md`): Claude Code `/run-story <ID>`, Codex `$run-story <ID>`. Hồ sơ của từng story nằm ở `docs/work/<ID>/`.
+Dùng playbook `run-story` (`docs/agents/README.md`): Claude Code `/run-story <ID>`, Codex `$run-story <ID>`; không nhớ story nào thì dùng `next` thay cho ID. Hồ sơ của từng story nằm ở `docs/work/<ID>/`.
 
 ## Lệnh
 
