@@ -14,11 +14,14 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
+const NEXT = "node_modules/next/dist/bin/next";
+
+// Mỗi bước là một chuỗi lệnh. typegen trước tsc vì checkout mới chưa có type Next sinh ra (LayoutProps...).
 const STEPS = {
-  lint: ["node_modules/eslint/bin/eslint.js"],
-  types: ["node_modules/typescript/bin/tsc", "--noEmit"],
-  test: ["node_modules/vitest/vitest.mjs", "run"],
-  build: ["node_modules/next/dist/bin/next", "build"],
+  lint: [["node_modules/eslint/bin/eslint.js"]],
+  types: [[NEXT, "typegen"], ["node_modules/typescript/bin/tsc", "--noEmit"]],
+  test: [["node_modules/vitest/vitest.mjs", "run"]],
+  build: [[NEXT, "build"]],
 };
 
 const names = process.argv.slice(2);
@@ -30,17 +33,21 @@ if (unknown.length) {
 
 let failed = false;
 for (const name of names.length ? names : Object.keys(STEPS)) {
-  const [script, ...args] = STEPS[name];
-  if (!fs.existsSync(path.join(ROOT, script))) {
+  const missing = STEPS[name].map(([script]) => script).find((script) => !fs.existsSync(path.join(ROOT, script)));
+  if (missing) {
     if (name !== "test") {
-      console.log(`LỖI  ${name}: thiếu ${script}, chạy npm install`);
+      console.log(`LỖI  ${name}: thiếu ${missing}, chạy npm install`);
       failed = true;
     } else {
       console.log("BỎ QUA test: chưa cài Vitest");
     }
     continue;
   }
-  const run = spawnSync(process.execPath, [script, ...args], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  let run;
+  for (const argv of STEPS[name]) {
+    run = spawnSync(process.execPath, argv, { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    if (run.status !== 0) break;
+  }
   if (run.status === 0) {
     console.log(`ĐẠT  ${name}`);
     continue;

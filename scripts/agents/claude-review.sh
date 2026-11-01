@@ -16,6 +16,12 @@ ID="$(node scripts/agents/story.mjs resolve "$1" | node -e 'let s="";process.std
 ROUND="${2:-1}"
 WORK="docs/work/$ID"
 
+case "$(whoami)" in
+  *CodexSandbox*)
+    echo "CLAUDE_FAILED: đang ở trong sandbox Codex, không có mạng. Chạy /run-story $ID --only review trong Claude Code." >&2
+    exit 4 ;;
+esac
+
 CLAUDE="$(command -v claude || true)"
 [[ -n "$CLAUDE" ]] || CLAUDE="${CLAUDE_BIN:-}"
 if [[ -z "$CLAUDE" ]]; then

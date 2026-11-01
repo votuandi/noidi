@@ -40,6 +40,7 @@ codex exec --help     # cần có -s/--sandbox, -o/--output-last-message và l�
 - Playwright MCP cho Codex nằm ở `.codex/config.toml` của repo. Codex chỉ nạp file này khi thư mục đã được tin cậy: mở `codex` ở repo một lần và chọn tin cậy. `default_tools_approval_mode = "approve"` là bắt buộc, vì `codex exec` không hỏi được người dùng.
 - Tiết kiệm token cho phần viết code theo spec: có thể đặt `model_reasoning_effort = "medium"` trong `~/.codex/config.toml`.
 - Sandbox `workspace-write` trên Windows chạy dưới user `CodexSandboxOffline`: không có mạng, `gh` mất đăng nhập, `npm`/`npx` báo EPERM, `git` báo dubious ownership. Vì vậy gói npm mới do Claude Code cài trước, và lệnh xác minh là `node scripts/agents/verify.mjs`, gọi thẳng bằng `node`.
+- Đặt repo ngoài `C:\Users\<bạn>\` (ví dụ ổ `D:`): user sandbox không được `lstat` thư mục đó, nên trong sandbox mọi lệnh `node` chạy script từ đường dẫn bên dưới nó đều lỗi `EPERM`.
 - Quyền của Codex nằm ngoài repo. Muốn chặn cứng khi chạy ngoài sandbox, thêm vào `~/.codex/rules/default.rules`:
 
   ```text
