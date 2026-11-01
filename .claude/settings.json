@@ -3,6 +3,7 @@
   "permissions": {
     "allow": [
       "Bash(node scripts/agents/story.mjs:*)",
+      "Bash(node scripts/agents/verify.mjs:*)",
       "Bash(scripts/agents/codex-implement.sh:*)",
       "Bash(npm run lint:*)",
       "Bash(npm run build:*)",
@@ -29,7 +30,14 @@
     "deny": [
       "Bash(git push --force:*)",
       "Bash(git push -f:*)",
+      "Bash(git push * --force)",
+      "Bash(git push * --force *)",
+      "Bash(git push * -f)",
+      "Bash(git push * -f *)",
       "Bash(git push origin main:*)",
+      "Bash(git push * main)",
+      "Bash(git push *:main)",
+      "Bash(git push *:refs/heads/main)",
       "Bash(gh pr merge:*)",
       "Read(./.env)",
       "Read(./.env.local)",

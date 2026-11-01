@@ -6,8 +6,8 @@ Mục tiêu: `docs/work/<ID>/cooking.md` — danh sách việc cụ thể đến
 
 - `docs/work/<ID>/plan.md` đã `approved`.
 - Code sẽ bị sửa: đọc đúng các file đó (hoặc đoạn liên quan) để ghi vị trí và đoạn trích cần thiết.
-- UI: `docs/context/design-system.md` + [`../checklists/ui-spec.md`](../checklists/ui-spec.md); dùng skill `frontend-design` nếu có để chọn bố cục, nhưng **mọi giá trị phải nằm trong token của design system**.
-- Kiểm thử: skill `testing-strategy` nếu có.
+- UI: `docs/context/design-system.md` + [`../checklists/ui-spec.md`](../checklists/ui-spec.md); dùng skill `apple-design` cho chuyển động, cử chỉ, phản hồi, nhưng **mọi giá trị phải nằm trong token của design system**; hai bên mâu thuẫn (ví dụ font hệ thống) thì `design-system.md` thắng. Thư viện chuyển động của repo là `motion`, đã có sẵn.
+- Kiểm thử: skill `engineering:testing-strategy` nếu có.
 
 ## Viết `cooking.md` theo [mẫu](../templates/cooking.md)
 
@@ -20,12 +20,12 @@ Mục tiêu: `docs/work/<ID>/cooking.md` — danh sách việc cụ thể đến
 7. **Các bước thực hiện:** mỗi bước `### Bước N — <mục tiêu>` gồm:
    - File và hành động; chữ ký hàm/props/kiểu dữ liệu; khung code cho phần khó hoặc dễ sai.
    - Với file đang có: chỉ ra vị trí (tên hàm/khối) và đoạn trích ngắn của code hiện tại.
-   - **Kiểm tra xong bước:** lệnh chạy được và kết quả mong đợi.
+   - **Kiểm tra xong bước:** lệnh chạy được trong sandbox Codex và kết quả mong đợi. Không dùng `npm`, `npx`, lệnh cần mạng; dùng `node scripts/agents/verify.mjs <bước>` hoặc `node node_modules/...`.
    - AC được đáp ứng.
    - Ô `- [ ]` để người implement đánh dấu.
    Bước nhỏ (≤ khoảng 150 dòng thay đổi), theo thứ tự chạy được: dữ liệu → logic → API → UI → test.
 8. **Kiểm thử:** unit (file, ca kiểm thử), e2e Playwright (file spec, kịch bản theo user journey), kiểm tra tay; ánh xạ mỗi AC tới ít nhất một kiểm thử.
-9. **Lệnh xác minh cuối** (đều phải đạt): `npm run lint`, `npx tsc --noEmit`, test, `npm run build`.
+9. **Lệnh xác minh cuối** (phải đạt): `node scripts/agents/verify.mjs`.
 10. **Không được làm:** file không được đụng, thư viện không được thêm, hành vi không được đổi.
 11. **Câu hỏi còn mở:** phải rỗng thì mới duyệt.
 

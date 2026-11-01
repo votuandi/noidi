@@ -7,7 +7,7 @@ updated: <YYYY-MM-DD>
 
 # Cooking · <ID> · <tiêu đề story>
 
-> Người implement: chỉ đọc file này và các file nó nêu. Làm lần lượt từng bước, đánh dấu `[x]` khi bước đạt kiểm tra. Spec sai hoặc không làm được → dừng và ghi vào `implement-report.md` mục **Chặn**. Không commit.
+> Người implement: chỉ đọc file này và các file nó nêu. Làm lần lượt từng bước, đánh dấu `[x]` khi bước đạt kiểm tra. Spec sai hoặc không làm được → dừng và báo ở mục **Chặn**. Không commit.
 
 ## 1. Phạm vi
 
@@ -83,7 +83,7 @@ Wireframe (375 px):
 ```ts
 ```
 
-- **Kiểm tra xong bước:** `<lệnh>` → `<kết quả mong đợi>`
+- **Kiểm tra xong bước:** `<lệnh chạy được trong sandbox, không dùng npm/npx>` → `<kết quả mong đợi>`
 - **AC:** <số AC>
 
 ## 8. Kiểm thử
@@ -95,10 +95,7 @@ Wireframe (375 px):
 ## 9. Lệnh xác minh cuối
 
 ```bash
-npm run lint
-npx tsc --noEmit
-npm test --if-present
-npm run build
+node scripts/agents/verify.mjs
 ```
 
 ## 10. Không được làm

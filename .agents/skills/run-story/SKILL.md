@@ -9,6 +9,8 @@ Lấy ID story (hoặc `next`) và tùy chọn (`--from <pha>`, `--only <pha>`, 
 
 Playbook dùng chung nằm ở `docs/agents/` — đó là nguồn chuẩn; file này chỉ thêm phần riêng của Codex.
 
+Luồng này là dự phòng; mặc định Claude Code điều phối. Trong sandbox: không có mạng, không có `gh`, `npm`/`npx` báo EPERM, `git` cần `-c safe.directory=*`. Lệnh cần mạng (`fetch`, `push`, `gh`) phải xin người dùng duyệt chạy ngoài sandbox.
+
 ## Cách chạy
 
 1. Đọc `docs/agents/README.md` mục **Sáu pha**, **Phân công**, **Quy tắc tiết kiệm token**, **Quy tắc an toàn**.
@@ -22,10 +24,11 @@ Playbook dùng chung nằm ở `docs/agents/` — đó là nguồn chuẩn; file
 | --- | --- |
 | Hỏi người dùng (pha 1, các cổng duyệt) | Hỏi trong chat: danh sách đánh số, mỗi câu 2–4 lựa chọn, lựa chọn khuyến nghị đứng đầu. Tối đa 4 câu mỗi lượt. Chờ trả lời rồi mới làm tiếp |
 | Quét code | `rg` có giới hạn (`rg -n -m 20 ...`), đọc đoạn cần thiết, không đọc cả thư mục |
-| Viết code (pha 3) | Tự làm theo `cooking.md`, từng bước, đánh dấu `[x]`; ghi `implement-report.md` |
+| Viết code (pha 3) | Tự làm theo `cooking.md`, từng bước, đánh dấu `[x]`; nối báo cáo vào cuối `implement-report.md`. Xác minh bằng `node scripts/agents/verify.mjs` |
+| Thiết kế UI (pha 2) | Skill `apple-design`; mâu thuẫn với `docs/context/design-system.md` thì file đó thắng |
 | Gói mới | Cài trước khi code; sandbox chặn mạng thì xin người dùng cho phép hoặc nhờ họ chạy lệnh cài |
-| Kiểm tra UI | Playwright MCP nếu đã cấu hình (xem `docs/agents/setup.md`); nếu chưa, chạy `npx playwright test` |
-| Review (pha 5) | `scripts/agents/claude-review.sh <ID> <vòng>` — Claude review chéo, ghi `review.md`. Mã thoát 3 (không có Claude) → tự review theo `docs/agents/checklists/review.md`, ghi "tự review" |
+| Kiểm tra UI | Playwright MCP (cấu hình ở `.codex/config.toml`, xem `docs/agents/setup.md`) |
+| Review (pha 5) | Dừng, nhờ người dùng chạy `/run-story <ID> --only review` trong Claude Code. Chỉ tự review theo `docs/agents/checklists/review.md` khi họ đồng ý, và ghi "tự review" |
 | Sửa sau review | Tự sửa các phát hiện blocker/major |
 | GitHub | `gh` CLI |
 

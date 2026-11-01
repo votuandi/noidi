@@ -22,10 +22,10 @@ updated: <YYYY-MM-DD>
 
 | Lệnh | Kết quả |
 | --- | --- |
-| `npm run lint` | |
-| `npx tsc --noEmit` | |
-| `npm test --if-present` | |
-| `npm run build` | |
+| lint | |
+| types | |
+| test | |
+| build | |
 
 ## Phát hiện
 

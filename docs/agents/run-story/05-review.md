@@ -5,7 +5,7 @@ Mục tiêu: một vòng review độc lập, sửa hết lỗi mức **blocker*
 ## Ai review
 
 - Chạy trong **Claude Code**: giao subagent `story-reviewer` (ngữ cảnh sạch, chỉ đọc). Code do Codex viết → đây là review chéo.
-- Chạy trong **Codex**: gọi `scripts/agents/claude-review.sh <ID>` (Claude chạy headless, chỉ đọc + ghi `review.md`). Không có `claude` trên máy → Codex tự review theo checklist, ghi rõ "tự review" trong `review.md`.
+- Chạy trong **Codex**: dừng và nhờ bạn chạy `/run-story <ID> --only review` trong Claude Code, vì `scripts/agents/claude-review.sh <ID>` cần mạng nên không chạy được trong sandbox. Script chỉ dùng được khi chạy ngoài sandbox (terminal thường, hoặc bạn duyệt trong phiên Codex). Codex chỉ tự review theo checklist khi bạn đồng ý, và ghi rõ "tự review" trong `review.md`.
 
 ## Đầu vào của người review (chỉ những thứ này)
 
@@ -13,7 +13,7 @@ Mục tiêu: một vòng review độc lập, sửa hết lỗi mức **blocker*
 - `docs/work/<ID>/cooking.md` (spec đã duyệt) và `implement-report.md`.
 - `git diff origin/main...HEAD` (giới hạn theo file nếu diff lớn: `git diff --stat` trước).
 - [`../checklists/review.md`](../checklists/review.md).
-- Được phép chạy: lint, typecheck, test, build; Playwright để kiểm tra UI.
+- Được phép chạy: `node scripts/agents/verify.mjs`; Playwright MCP để kiểm tra UI.
 
 ## Đầu ra: `docs/work/<ID>/review.md` theo [mẫu](../templates/review.md)
 

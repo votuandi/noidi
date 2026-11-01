@@ -16,7 +16,7 @@ Bạn là **điều phối viên**. Playbook dùng chung nằm ở `docs/agents/
 
 1. Đọc `docs/agents/README.md` mục **Sáu pha**, **Phân công**, **Quy tắc tiết kiệm token**, **Quy tắc an toàn**.
 2. Làm **Pha 0** theo `docs/agents/run-story/00-setup.md`.
-3. Tạo task list (TaskCreate) với các pha sẽ chạy; cập nhật khi xong từng pha.
+3. Tạo task list với các pha sẽ chạy nếu phiên có tool đó; cập nhật khi xong từng pha.
 4. Với mỗi pha, **chỉ đọc file pha đó khi bắt đầu pha** (`docs/agents/run-story/0N-*.md`) rồi làm đúng theo nó. Dừng ở các cổng duyệt.
 5. Kết thúc: báo link PR, tóm tắt 3–5 dòng, việc còn lại.
 
@@ -27,9 +27,9 @@ Bạn là **điều phối viên**. Playbook dùng chung nằm ở `docs/agents/
 | `next` | `node scripts/agents/story.mjs resolve next`; `picked.kind` là `new` hoặc `choose` → hỏi bằng `AskUserQuestion`, `resume` → chạy luôn |
 | Hỏi bạn (pha 1, các cổng duyệt) | Tool `AskUserQuestion`: tối đa 4 câu/lần, lựa chọn khuyến nghị đứng đầu kèm "(khuyến nghị)" |
 | Quét code (pha 1–2) | Subagent `Explore` (độ rộng "medium"), yêu cầu trả về đường dẫn + tóm tắt, không dán cả file |
-| Thiết kế UI (pha 2) | Skill `frontend-design` nếu có; mọi giá trị nằm trong `docs/context/design-system.md` |
-| Viết code (pha 3) | `scripts/agents/codex-implement.sh <ID>` chạy nền (Bash `run_in_background`), chờ xong rồi đọc `implement-report.md`. Mã thoát 3 (không có Codex) → subagent `story-implementer` |
-| Sửa lỗi lớn sau xác minh | `scripts/agents/codex-implement.sh <ID> --fix <log>`; lỗi nhỏ tự sửa |
+| Thiết kế UI (pha 2) | Skill `apple-design`; mọi giá trị nằm trong `docs/context/design-system.md`, mâu thuẫn thì file này thắng |
+| Viết code (pha 3) | `scripts/agents/codex-implement.sh <ID>` chạy nền (Bash `run_in_background`), chờ xong rồi đọc khối cuối `implement-report.md`. Mã thoát 3 → subagent `story-implementer`; mã 4 → xử lý theo bảng ở `03-implement.md` |
+| Sửa lỗi lớn sau xác minh | `scripts/agents/codex-implement.sh <ID> --fix docs/work/<ID>/verify.log`; lỗi nhỏ tự sửa |
 | Kiểm tra UI (pha 3) | Subagent `ui-verifier` (Playwright MCP) với route + UI spec từ `cooking.md` |
 | Review (pha 5) | Subagent `story-reviewer` — ngữ cảnh sạch, chỉ đọc diff + AC + `cooking.md`; skill `code-review` nếu có |
 | Sửa sau review | Lỗi nhỏ tự sửa; lỗi lớn `scripts/agents/codex-implement.sh <ID> --review` |

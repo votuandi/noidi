@@ -35,11 +35,13 @@ export function normalizeId(input) {
   return null;
 }
 
+const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
+
 function parseFrontmatter(text) {
-  const m = text.match(/^---\n([\s\S]*?)\n---\n?/);
+  const m = text.match(FRONTMATTER);
   const data = {};
   if (!m) return { data, body: text, raw: "" };
-  for (const line of m[1].split("\n")) {
+  for (const line of m[1].split(/\r?\n/)) {
     const kv = line.match(/^([A-Za-z_][\w-]*):\s*(.*)$/);
     if (!kv) continue;
     let v = kv[2].trim();
@@ -55,9 +57,9 @@ function parseFrontmatter(text) {
 
 function setFrontmatterKey(file, key, value) {
   const text = fs.readFileSync(file, "utf8");
-  const m = text.match(/^---\n([\s\S]*?)\n---\n?/);
+  const m = text.match(FRONTMATTER);
   if (!m) fail(`${file} không có frontmatter`);
-  const lines = m[1].split("\n");
+  const lines = m[1].split(/\r?\n/);
   const i = lines.findIndex((l) => l.startsWith(`${key}:`));
   if (i >= 0) lines[i] = `${key}: ${value}`;
   else lines.push(`${key}: ${value}`);
@@ -110,8 +112,8 @@ function suggestPhase(story, work) {
   if (!work.plan || work.plan.status !== "approved") return "plan";
   if (!work.cooking || !["approved", "implemented"].includes(work.cooking.status)) return "cook";
   if (work.cooking.status !== "implemented") return "implement";
-  if (!work.review) return "pr";
-  if (work.review.verdict !== "approved") return "review";
+  if (!work.cooking.pr) return "pr";
+  if (work.review?.verdict !== "approved") return "review";
   return "close";
 }
 
@@ -121,7 +123,7 @@ function resolve(input) {
   const story = loadStory(id);
   if (!story) fail(`không có story ${id} trong docs/plan/stories`);
   const work = workState(id);
-  const deps = (story.depends_on || []).map((d) => ({ id: d, status: loadStory(d)?.status ?? "unknown" }));
+  const deps = (story.depends_on || []).map((d) => ({ id: d, status: statusOnBase(d) }));
   const slug = slugify(story.title);
   return {
     id,
@@ -155,6 +157,31 @@ function baseRef() {
   return git("rev-parse", "--verify", "--quiet", "origin/main") ? "origin/main" : "main";
 }
 
+function storyOnRef(ref, id) {
+  const text = git("show", `${ref}:docs/plan/stories/${id}.md`);
+  return text ? parseFrontmatter(`${text}\n`).data : null;
+}
+
+// Trạng thái trên main quyết định phụ thuộc đã xong chưa: file đang mở có thể cũ (chưa pull) hoặc là nhánh chưa merge.
+function statusOnBase(id) {
+  return storyOnRef(baseRef(), id)?.status ?? loadStory(id)?.status ?? "unknown";
+}
+
+function storiesOnBase() {
+  const base = baseRef();
+  const names = git("ls-tree", "--name-only", base, "docs/plan/stories/");
+  if (names === null) return allStories();
+  return names
+    .split("\n")
+    .map((f) => path.posix.basename(f))
+    .filter((f) => /^E\d\d-US\d\d\.md$/.test(f))
+    .sort()
+    .map((f) => {
+      const id = f.replace(/\.md$/, "");
+      return { ...storyOnRef(base, id), id };
+    });
+}
+
 // Các nhánh story/* (local và origin) chưa được merge vào main, kèm trạng thái story trên chính nhánh đó.
 function storyBranches() {
   const base = baseRef();
@@ -168,15 +195,17 @@ function storyBranches() {
     const m = name.match(/^story\/(e\d\d-us\d\d)/);
     if (!m) continue;
     const id = normalizeId(m[1]);
-    if (git("merge-base", "--is-ancestor", ref, base) !== null) continue; // đã merge (merge commit / rebase)
-    const onBase = git("show", `${base}:docs/plan/stories/${id}.md`);
-    if (onBase && parseFrontmatter(`${onBase}\n`).data.status === "done") continue; // đã merge kiểu squash
-    const text = git("show", `${ref}:docs/plan/stories/${id}.md`);
-    const status = text ? parseFrontmatter(`${text}\n`).data.status : "unknown";
+    const onBase = storyOnRef(base, id)?.status;
+    if (onBase === "done") continue; // đã merge, kể cả kiểu squash
+    // Nhánh mới chưa commit cũng là tổ tiên của main; story trên main còn todo nghĩa là nhánh chưa từng merge.
+    if (onBase !== "todo" && git("merge-base", "--is-ancestor", ref, base) !== null) continue;
     const local = ref.startsWith("refs/heads/");
+    const isCurrent = local && name === current;
+    // Nhánh đang đứng: đọc file đang mở để thấy cả trạng thái chưa commit.
+    const status = (isCurrent ? loadStory(id)?.status : storyOnRef(ref, id)?.status) ?? "unknown";
     const prev = byId.get(id);
     if (!prev || (local && !prev.local)) {
-      byId.set(id, { id, branch: name, local, status, current: local && name === current });
+      byId.set(id, { id, branch: name, local, status, current: isCurrent });
     }
   }
   return [...byId.values()];
@@ -198,7 +227,7 @@ export function pickNext() {
     return { kind: "choose", id: null, reason: `Có ${active.length} story đang làm dở — cần chọn một.`, candidates: active.map(withTitle), waiting_merge: waitingMerge };
   }
 
-  const stories = allStories();
+  const stories = storiesOnBase();
   const statusOf = Object.fromEntries(stories.map((s) => [s.id, s.status]));
   const ready = stories
     .filter((s) => s.status === "todo" && !waitingMerge.includes(s.id) && (s.depends_on || []).every((d) => statusOf[d] === "done"))

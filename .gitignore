@@ -44,6 +44,8 @@ next-env.d.ts
 /docs/work/*/screens/
 /docs/work/*/codex.log
 /docs/work/*/codex-last-message.md
+/docs/work/*/codex-session
+/docs/work/*/verify.log
 /.playwright-mcp/
 /test-results/
 /playwright-report/
