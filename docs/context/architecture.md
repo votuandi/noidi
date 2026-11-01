@@ -1,0 +1,57 @@
+# Kiến trúc — bản ngắn cho agent
+
+Đọc file này thay vì đọc cả `docs/plan/03-software-plan.md`. Cập nhật khi một story thay đổi kiến trúc.
+
+## Hiện trạng repo (2026-11-01)
+
+- Một app **Next.js 16.4** (App Router, React 19.3, TypeScript, Tailwind CSS v4 qua `@tailwindcss/turbopack`) ở **thư mục gốc**, mã trong `src/`.
+- Mới có landing page: `src/app/page.tsx`, các section trong `src/components/`, nội dung chữ trong `src/content/landing.ts`.
+- `next.config.ts` bật `cacheComponents` và `partialPrefetching`.
+- Chưa có: DB, đăng nhập, test, CI, pipeline nội dung.
+- **Next.js 16.4 khác dữ liệu huấn luyện của agent.** Trước khi dùng API Next.js (route, cache, metadata, server actions…), đọc hướng dẫn trong `node_modules/next/dist/docs/`.
+
+## Kiến trúc đích
+
+```
+Trình duyệt (PWA) ──► Supabase (Postgres + Auth + Storage, bảo vệ bằng RLS)
+       │   └──────► Dịch vụ chấm phát âm (token ngắn hạn, sau lớp adapter)
+       └──────────► Next.js trên Vercel (route handler: cấp token, chấm tóm tắt bằng LLM, trang /admin)
+CLI pipeline Python (máy local) ──► LLM/TTS ──► gói bài ──► Supabase Storage + DB
+```
+
+## Cấu trúc thư mục đích
+
+| Đường dẫn | Nội dung |
+| --- | --- |
+| `src/app/(marketing)/` | Landing page hiện có (chuyển vào route group khi bắt đầu app) |
+| `src/app/(app)/` | Ứng dụng học: `today`, `library`, `lesson/[slug]`, `progress`, `settings` |
+| `src/app/admin/` | Trang quản trị nội dung |
+| `src/app/api/` | Route handler: `speech-token`, `summary-grade`… |
+| `src/components/ui/` | Component dùng chung (nút, thẻ, dialog…) |
+| `src/features/<tên>/` | Code theo tính năng: `player`, `listening`, `tests`, `shadowing`, `scoring`, `progress`, `vocab` |
+| `src/lib/` | Supabase client, adapter chấm điểm, tiện ích |
+| `packages/lesson-schema/` | JSON Schema gói bài + kiểu TS sinh tự động |
+| `pipeline/` | CLI Python sản xuất nội dung |
+| `supabase/migrations/` | Migration SQL |
+| `tests/e2e/` | Playwright |
+| `docs/plan/` | Kế hoạch, story · `docs/work/<ID>/` hồ sơ từng story · `docs/adr/` quyết định kỹ thuật |
+
+Cấu trúc này được chốt dần qua E00-US01 và E00-US03; story nào thay đổi thì cập nhật bảng.
+
+## Dữ liệu (tóm tắt)
+
+- Nội dung bài học: `lesson` + `lesson_content.payload` (JSONB, chỉ đọc, có phiên bản) theo schema `packages/lesson-schema`.
+- Dữ liệu người dùng: bảng chuẩn hóa có RLS — `profile`, `lesson_progress`, `test_attempt`, `summary_attempt`, `speech_attempt`, `phoneme_stat`, `vocab_item`, `daily_activity`, `score_report`.
+- Bảng tham chiếu: `vn_error_rule`.
+- Chi tiết cột: `docs/plan/03-software-plan.md` mục 3.
+
+## Âm thanh
+
+- Phát: `HTMLAudioElement`, `playbackRate` + `preservesPitch`; timestamp từng từ từ gói bài.
+- Ghi: `AudioWorklet` → WAV 16 kHz mono; `echoCancellation`, `noiseSuppression` bật.
+- Chấm: interface `assess(audio, referenceText, locale)` trong `src/lib/scoring/`; token từ `/api/speech-token`.
+
+## Bí mật và môi trường
+
+- Biến công khai: tiền tố `NEXT_PUBLIC_`. Khóa dịch vụ chỉ dùng ở server.
+- Mọi biến mới ghi vào `.env.example`. `.env*` khác bị gitignore.

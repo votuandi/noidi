@@ -1,0 +1,77 @@
+# Kế hoạch phát triển phần mềm
+
+> Nguồn: tài liệu "Kế hoạch xây dựng Luyện nghe + Shadowing" (Claude Docs), chuyển sang markdown ngày 2026-11-01.
+> Từ nay **bản trong repo là bản chuẩn**; sửa kế hoạch bằng PR.
+
+Kiến trúc được chọn để một người vận hành được: không có server riêng, pipeline nội dung chạy trên máy bạn, ứng dụng là Next.js trên Vercel dùng Supabase làm DB, đăng nhập và lưu trữ. Chỉ có hai lời gọi AI lúc học: chấm phát âm và chấm tóm tắt.
+
+## 1. Kiến trúc
+
+```mermaid
+flowchart LR
+  subgraph Cloud["Dịch vụ trên mạng"]
+    B["Trình duyệt (PWA)<br/>trình phát, ghi âm, chữ chạy"]
+    S["Chấm phát âm<br/>(ví dụ Azure Speech, sau adapter)"]
+    N["Next.js trên Vercel<br/>token, chấm tóm tắt, admin"]
+    DB["Supabase<br/>Postgres, Auth, Storage"]
+    AI["Dịch vụ AI<br/>LLM, TTS"]
+  end
+  subgraph Local["Máy của bạn"]
+    R["Repo nội dung (git)<br/>brief, kịch bản, gói bài"]
+    C["CLI pipeline (Python)<br/>audio, chú thích, bài test"]
+  end
+  B <-- "audio / điểm" --> S
+  B <-- "token / tóm tắt" --> N
+  B <-- "bài, tiến độ (RLS)" --> DB
+  N <--> DB
+  N -- "chấm tóm tắt" --> AI
+  R <-- "gói bài" --> C
+  C -- "tải bài lên" --> DB
+  C -- "kịch bản, TTS" --> AI
+```
+
+Trình duyệt đọc bài và lưu tiến độ thẳng với Supabase (được RLS bảo vệ); Next.js chỉ giữ phần cần khóa bí mật: cấp token chấm phát âm và gọi LLM chấm tóm tắt.
+
+## 2. Stack
+
+| Lớp | Lựa chọn | Lý do |
+| --- | --- | --- |
+| Giao diện | Next.js (App Router), TypeScript, Tailwind, shadcn/ui, PWA | Một codebase cho desktop và điện thoại; cài lên màn hình chính được |
+| Trạng thái | TanStack Query cho dữ liệu server; Zustand cho trạng thái trình phát | Trình phát cần trạng thái cục bộ phức tạp, tách khỏi dữ liệu server |
+| Audio | HTMLAudioElement để phát; AudioWorklet thu PCM xuất WAV 16 kHz mono; Media Session API cho màn hình khóa | Đúng định dạng máy chấm cần, đồng nhất giữa Chrome và Safari |
+| Backend | Route Handlers của Next.js trên Vercel | Không phải vận hành server |
+| DB, đăng nhập, lưu trữ | Supabase: Postgres có Row Level Security, đăng nhập magic link/Google, bucket công khai cho bài học, bucket riêng tư cho bản ghi giọng | Một nhà cung cấp cho ba nhu cầu; RLS bảo vệ dữ liệu từng người |
+| Chấm phát âm | Azure Speech SDK trong trình duyệt, token ngắn hạn cấp từ API | Độ trễ thấp; có điểm chi tiết đến âm vị; đặt sau adapter để đổi được |
+| Chấm tóm tắt | LLM gọi từ server, đầu ra JSON theo rubric | Không lộ khóa API; kiểm soát được prompt |
+| Pipeline nội dung | Python 3.12, Typer (CLI), SDK TTS, WhisperX, g2p/CMUdict, ffmpeg, jsonschema | Thư viện xử lý âm thanh và ngôn ngữ tốt nhất nằm ở Python |
+| Schema dùng chung | JSON Schema cho gói bài học, sinh kiểu cho TypeScript và Python | Pipeline và ứng dụng không bao giờ lệch nhau |
+| Đo lường, lỗi | PostHog cho sự kiện; Sentry cho lỗi | Gói miễn phí đủ cho giai đoạn đầu |
+| Kiểm thử | Vitest; Playwright với micro giả lập bằng file audio (cờ fake audio capture của Chrome) | Kiểm thử luồng ghi âm tự động được |
+
+## 3. Mô hình dữ liệu
+
+Nội dung bài học lưu dạng tài liệu JSONB chỉ đọc, có phiên bản; dữ liệu người dùng lưu dạng bảng chuẩn hóa. Cách này giữ app đơn giản vì nội dung không bao giờ bị người dùng sửa.
+
+| Bảng | Trường chính | Ghi chú |
+| --- | --- | --- |
+| profile | user_id, listen_level, speak_level, goal, daily_minutes, timezone, reminder_time | Tạo khi onboarding |
+| lesson | id, slug, title, topic, cefr, accent, duration_ms, wpm, media, source, license, status, version | status: draft → published → archived |
+| lesson_content | lesson_id, version, payload (jsonb) | Transcript, chú thích, từ vựng, bài test |
+| lesson_progress | user_id, lesson_id, step, position_ms, listen_passes, completed_at | Để quay lại đúng chỗ |
+| test_attempt | id, user_id, lesson_id, type, answers (jsonb), score, created_at | type: mcq, gap, dictation |
+| summary_attempt | id, user_id, lesson_id, text, lang, score, rubric (jsonb), feedback (jsonb), model | Lưu model để so sánh khi đổi |
+| speech_attempt | id, user_id, lesson_id, segment_id, mode, audio_path, overall, accuracy, fluency, completeness, prosody, words (jsonb), raw (jsonb) | Giữ kết quả gốc để tính lại |
+| phoneme_stat | user_id, phoneme, attempts, avg_score, updated_at | Nguồn cho trang tiến độ |
+| vocab_item | id, user_id, term, lesson_id, segment_id, ease, interval_days, due_at | Sổ từ, lặp lại ngắt quãng |
+| daily_activity | user_id, date, minutes, sentences_shadowed, lessons_done | Streak và mục tiêu ngày |
+| vn_error_rule | id, match (jsonb), title_vi, explain_vi, tip_vi, drill_segment_ids | Bảng lỗi đặc trưng người Việt |
+| score_report | attempt_id, user_id, reason, note | Báo chấm sai |
+
+## 4. Môi trường và quy trình làm việc
+
+- **Môi trường:** local (Supabase chạy local), preview (mỗi PR một bản trên Vercel, dùng project Supabase staging), production.
+- **Quản lý công việc:** GitHub Projects, mỗi sprint là một milestone, mỗi user story là một issue có AC dạng checklist.
+- **Nhánh và PR:** một nhánh cho mỗi story; CI chạy lint, kiểm tra kiểu, unit test, kiểm tra schema; tự review theo checklist trước khi merge.
+- **Ghi quyết định:** mỗi quyết định kỹ thuật lớn (máy chấm, cách lưu nội dung) một trang ADR ngắn trong repo.
+- **Nhật ký dùng thử:** mỗi ngày bạn học xong ghi 1–3 dòng về chỗ vướng; cuối sprint biến thành issue. Đây là nguồn backlog quý nhất khi bạn là người dùng đầu tiên.
+- **Nhịp sprint:** thứ Hai tuần đầu chọn story; Chủ nhật tuần thứ hai demo cho chính mình (dùng thật một bài), xem số liệu, điều chỉnh.

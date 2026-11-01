@@ -1,0 +1,49 @@
+# Pha 1 · Plan (hỏi đến khi rõ)
+
+Mục tiêu: một `docs/work/<ID>/plan.md` mà bạn đã duyệt, không còn câu hỏi mở. Không viết code ở pha này.
+
+## Đầu vào được đọc
+
+- File story `docs/plan/stories/<ID>.md` (đọc toàn bộ).
+- `docs/context/architecture.md`, `docs/context/conventions.md`; thêm `docs/context/design-system.md` nếu story có UI.
+- Story phụ thuộc: chỉ đọc phần **Tiêu chí chấp nhận** và `docs/work/<dep>/plan.md` mục Giải pháp nếu có.
+- Phần liên quan của `docs/plan/02-content-plan.md` hoặc `03-software-plan.md`: tìm bằng `grep -n`, chỉ đọc đoạn cần.
+- Code hiện có: dùng subagent `Explore` (Claude Code) hoặc `rg` có giới hạn, lấy về đường dẫn + tóm tắt.
+- Với Next.js: đọc hướng dẫn tương ứng trong `node_modules/next/dist/docs/` trước khi đề xuất API (bản 16.4 khác dữ liệu huấn luyện).
+
+## Các bước
+
+1. `node scripts/agents/story.mjs status <ID> planning`. Tạo `plan.md` từ [`../templates/plan.md`](../templates/plan.md), `status: draft`.
+
+2. **Tự trả lời trước khi hỏi.** Ghi vào plan những gì đã suy ra được từ story, code, tài liệu. Chỉ hỏi những điều thật sự không suy ra được hoặc là lựa chọn của bạn.
+
+3. **Vòng hỏi đáp.** Mỗi vòng tối đa 4 câu, ưu tiên câu nào làm thay đổi thiết kế nhiều nhất. Mỗi câu:
+   - Nêu bối cảnh một dòng (vì sao cần hỏi).
+   - Đưa 2–4 lựa chọn cụ thể; lựa chọn khuyến nghị đứng đầu, ghi "(khuyến nghị)" và lý do ngắn.
+   - Claude Code: dùng tool `AskUserQuestion`. Codex: hỏi trong chat dạng danh sách đánh số, chờ trả lời.
+
+   Ghi mỗi câu và câu trả lời vào bảng **Câu hỏi và quyết định**. Câu trả lời mở ra câu hỏi mới → vòng tiếp theo.
+
+4. **Tiêu chí "đủ rõ"** — chỉ dừng hỏi khi mọi ô dưới đây đánh dấu được:
+   - [ ] Mỗi AC có cách hiểu cụ thể và cách kiểm thử.
+   - [ ] Biết mọi bảng/trường dữ liệu, API, file sẽ đụng tới.
+   - [ ] UI (nếu có): biết các màn hình, trạng thái, nội dung chữ chính.
+   - [ ] Biết dịch vụ ngoài, biến môi trường, khóa cần có — và bạn đã có hay chưa.
+   - [ ] Đã liệt kê rõ phần **ngoài phạm vi**.
+   - [ ] Không còn chữ `TODO`, `?`, `chưa rõ` trong plan.
+
+5. **Viết plan** theo mẫu: hiểu story, hiện trạng code, quyết định, phạm vi, giải pháp (kèm phương án đã loại và lý do), thiết kế mức khái niệm, bảng AC → cách đáp ứng → cách kiểm thử, rủi ro, chia bước lớn.
+
+   Story cần chọn công nghệ (ví dụ E00-US05) → viết thêm ADR vào `docs/adr/NNNN-<tên>.md` (skill `architecture` nếu có).
+
+6. **Cổng duyệt.** Tóm tắt plan cho bạn trong 5–8 dòng, rồi hỏi: *Duyệt* / *Sửa (ghi chú)* / *Dừng*.
+   - Sửa → cập nhật, hỏi lại.
+   - Duyệt → `node scripts/agents/story.mjs mark docs/work/<ID>/plan.md status approved` và `node scripts/agents/story.mjs status <ID> cooking`.
+
+7. **Commit:** `git add docs/work/<ID>/plan.md docs/plan/stories/<ID>.md docs/adr && git commit -m "docs(<ID>): plan"`.
+
+## Không làm
+
+- Không viết code, không tạo migration ở pha này.
+- Không tự bịa yêu cầu không có trong story; muốn thêm → hỏi.
+- Không hỏi những gì đã có câu trả lời trong story, plan gốc hoặc code.

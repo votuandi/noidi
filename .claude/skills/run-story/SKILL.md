@@ -1,0 +1,41 @@
+---
+name: run-story
+description: Đưa một user story của NóiĐi từ kế hoạch đến PR đã review — plan có hỏi đáp, cooking guide, implement (giao Codex), commit/push/PR, review chéo và sửa. Chỉ chạy khi người dùng gõ /run-story <ID>.
+argument-hint: <story-id> [--from plan|cook|implement|pr|review] [--only <pha>] [--auto]
+disable-model-invocation: true
+allowed-tools: Bash(node scripts/agents/story.mjs:*), Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git fetch:*), Bash(git switch:*), Read, Grep, Glob
+---
+
+# /run-story — Claude Code điều phối
+
+Tham số: `$ARGUMENTS`
+
+Bạn là **điều phối viên**. Playbook dùng chung nằm ở `docs/agents/` — đó là nguồn chuẩn; file này chỉ thêm phần riêng của Claude Code.
+
+## Cách chạy
+
+1. Đọc `docs/agents/README.md` mục **Sáu pha**, **Phân công**, **Quy tắc tiết kiệm token**, **Quy tắc an toàn**.
+2. Làm **Pha 0** theo `docs/agents/run-story/00-setup.md`.
+3. Tạo task list (TaskCreate) với các pha sẽ chạy; cập nhật khi xong từng pha.
+4. Với mỗi pha, **chỉ đọc file pha đó khi bắt đầu pha** (`docs/agents/run-story/0N-*.md`) rồi làm đúng theo nó. Dừng ở các cổng duyệt.
+5. Kết thúc: báo link PR, tóm tắt 3–5 dòng, việc còn lại.
+
+## Phần riêng của Claude Code
+
+| Việc | Cách làm |
+| --- | --- |
+| Hỏi bạn (pha 1, các cổng duyệt) | Tool `AskUserQuestion`: tối đa 4 câu/lần, lựa chọn khuyến nghị đứng đầu kèm "(khuyến nghị)" |
+| Quét code (pha 1–2) | Subagent `Explore` (độ rộng "medium"), yêu cầu trả về đường dẫn + tóm tắt, không dán cả file |
+| Thiết kế UI (pha 2) | Skill `frontend-design` nếu có; mọi giá trị nằm trong `docs/context/design-system.md` |
+| Viết code (pha 3) | `scripts/agents/codex-implement.sh <ID>` chạy nền (Bash `run_in_background`), chờ xong rồi đọc `implement-report.md`. Mã thoát 3 (không có Codex) → subagent `story-implementer` |
+| Sửa lỗi lớn sau xác minh | `scripts/agents/codex-implement.sh <ID> --fix <log>`; lỗi nhỏ tự sửa |
+| Kiểm tra UI (pha 3) | Subagent `ui-verifier` (Playwright MCP) với route + UI spec từ `cooking.md` |
+| Review (pha 5) | Subagent `story-reviewer` — ngữ cảnh sạch, chỉ đọc diff + AC + `cooking.md`; skill `code-review` nếu có |
+| Sửa sau review | Lỗi nhỏ tự sửa; lỗi lớn `scripts/agents/codex-implement.sh <ID> --review` |
+| GitHub | `gh` CLI, không dùng MCP GitHub (rẻ token hơn) |
+
+## Không được
+
+- Bỏ qua cổng duyệt plan, kể cả khi có `--auto`.
+- Tự merge PR, push lên `main`, `git push --force`.
+- Đọc cả `docs/plan/*` khi chỉ cần một đoạn — dùng `grep -n`.

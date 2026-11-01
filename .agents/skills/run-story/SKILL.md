@@ -1,0 +1,36 @@
+---
+name: run-story
+description: Đưa một user story của NóiĐi từ kế hoạch đến PR đã review — plan có hỏi đáp, cooking guide, implement, commit/push/PR, review chéo bằng Claude và sửa. Dùng khi người dùng gọi run-story kèm ID story, ví dụ "run-story e01-us02".
+---
+
+# run-story — Codex điều phối
+
+Lấy ID story và tùy chọn (`--from <pha>`, `--only <pha>`, `--auto`) từ tin nhắn của người dùng.
+
+Playbook dùng chung nằm ở `docs/agents/` — đó là nguồn chuẩn; file này chỉ thêm phần riêng của Codex.
+
+## Cách chạy
+
+1. Đọc `docs/agents/README.md` mục **Sáu pha**, **Phân công**, **Quy tắc tiết kiệm token**, **Quy tắc an toàn**.
+2. Làm **Pha 0** theo `docs/agents/run-story/00-setup.md`.
+3. Với mỗi pha, **chỉ đọc file pha đó khi bắt đầu pha** (`docs/agents/run-story/0N-*.md`) rồi làm đúng theo nó. Dừng ở các cổng duyệt và chờ người dùng trả lời.
+4. Kết thúc: báo link PR, tóm tắt 3–5 dòng, việc còn lại.
+
+## Phần riêng của Codex
+
+| Việc | Cách làm |
+| --- | --- |
+| Hỏi người dùng (pha 1, các cổng duyệt) | Hỏi trong chat: danh sách đánh số, mỗi câu 2–4 lựa chọn, lựa chọn khuyến nghị đứng đầu. Tối đa 4 câu mỗi lượt. Chờ trả lời rồi mới làm tiếp |
+| Quét code | `rg` có giới hạn (`rg -n -m 20 ...`), đọc đoạn cần thiết, không đọc cả thư mục |
+| Viết code (pha 3) | Tự làm theo `cooking.md`, từng bước, đánh dấu `[x]`; ghi `implement-report.md` |
+| Gói mới | Cài trước khi code; sandbox chặn mạng thì xin người dùng cho phép hoặc nhờ họ chạy lệnh cài |
+| Kiểm tra UI | Playwright MCP nếu đã cấu hình (xem `docs/agents/setup.md`); nếu chưa, chạy `npx playwright test` |
+| Review (pha 5) | `scripts/agents/claude-review.sh <ID> <vòng>` — Claude review chéo, ghi `review.md`. Mã thoát 3 (không có Claude) → tự review theo `docs/agents/checklists/review.md`, ghi "tự review" |
+| Sửa sau review | Tự sửa các phát hiện blocker/major |
+| GitHub | `gh` CLI |
+
+## Không được
+
+- Bỏ qua cổng duyệt plan, kể cả khi có `--auto`.
+- Tự merge PR, push lên `main`, `git push --force`.
+- Đọc cả `docs/plan/*` khi chỉ cần một đoạn — dùng `rg -n`.

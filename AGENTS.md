@@ -7,3 +7,33 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+# NóiĐi — hướng dẫn cho agent
+
+Ứng dụng web luyện nghe + shadowing tiếng Anh cho người Việt đi làm. Giao diện tiếng Việt.
+
+## Đọc gì trước
+
+| Cần | File |
+| --- | --- |
+| Kiến trúc, cấu trúc thư mục | `docs/context/architecture.md` |
+| Quy ước code, git, lệnh | `docs/context/conventions.md` |
+| Màu, chữ, khoảng cách, component | `docs/context/design-system.md` |
+| Một user story | `node scripts/agents/story.mjs resolve <ID>` → đọc file `docs/plan/stories/<ID>.md` |
+| Kế hoạch tổng | `docs/plan/README.md` (chỉ đọc đoạn cần, dùng `rg -n`) |
+
+## Làm một story
+
+Dùng playbook `run-story` (`docs/agents/README.md`): Claude Code `/run-story <ID>`, Codex `$run-story <ID>`. Hồ sơ của từng story nằm ở `docs/work/<ID>/`.
+
+## Lệnh
+
+- `npm run dev` · `npm run lint` · `npx tsc --noEmit` · `npm test --if-present` · `npm run build`
+
+## Quy tắc bắt buộc
+
+- Màu, khoảng cách, cỡ chữ dùng token trong `src/app/globals.css`; không hex/px rời trong component.
+- Server component mặc định; `"use client"` chỉ khi cần.
+- Không commit `.env*` hay khóa; biến mới ghi vào `.env.example`.
+- Không push thẳng `main`, không `--force`, không tự merge PR.
+- Không thêm thư viện ngoài những gì `cooking.md` của story ghi.
