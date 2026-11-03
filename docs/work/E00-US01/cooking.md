@@ -1,6 +1,6 @@
 ---
 id: E00-US01
-status: approved
+status: implemented
 implementer: codex
 updated: 2026-11-03
 ---
@@ -32,6 +32,7 @@ updated: 2026-11-03
 | runtime | Node.js | 24 LTS | `nvm install 24` rồi `nvm use 24` |
 | công cụ | `uv` | bản mới nhất | `winget install --id=astral-sh.uv -e` |
 | npm (dev, gốc) | `vitest` | `^5.1.0` | |
+| npm (dev, gốc) | `vite` | `^8.3.5` | peer dependency bắt buộc của Vitest 5, npm không tự cài |
 | npm (dev, gốc) | `json-schema-to-typescript` | `^16.0.0` | |
 | npm (dev, gốc) | `@types/node` | `^24` | thay `^20` |
 | npm (workspace `@noidi/lesson-schema`) | `ajv` | `^8.20.0` | |
@@ -160,7 +161,7 @@ Lệnh kiểm tra chạy từ gốc repo. Không dùng `npm`/`npx`.
 
 ### Bước 1 — Cấu hình gốc
 
-- [ ] Xong
+- [x] Xong
 - **`package.json`:** giữ nguyên `name`, `version`, `private`, `workspaces`, `dependencies`, `devDependencies` (đã do điều phối viên cài). Thêm `"engines": { "node": "24.x" }` ngay sau `workspaces`. Thay khối `scripts` bằng:
 
   ```json
@@ -224,7 +225,7 @@ Lệnh kiểm tra chạy từ gốc repo. Không dùng `npm`/`npx`.
 
 ### Bước 2 — `lesson.schema.json`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `packages/lesson-schema/lesson.schema.json` (tạo), đúng nội dung dưới đây. Draft-07 vì Ajv, `json-schema-to-typescript` và `jsonschema` (Python) đều hỗ trợ đầy đủ. Mọi object đều `additionalProperties: false`; mọi definition có `title` để tên kiểu TS ổn định.
 
 ```json
@@ -427,7 +428,7 @@ Lệnh kiểm tra chạy từ gốc repo. Không dùng `npm`/`npx`.
 
 ### Bước 3 — Sinh kiểu TS
 
-- [ ] Xong
+- [x] Xong
 - **`packages/lesson-schema/scripts/types.mjs`** (tạo):
 
 ```js
@@ -460,7 +461,7 @@ export async function generateTypes() {
 
 ### Bước 4 — Fixture và `schema:check`
 
-- [ ] Xong
+- [x] Xong
 - **`fixtures/valid/standup-delay-b1.json`:** bài B1 hợp lệ, chủ đề báo trễ tiến độ trong daily standup, dựa trên ví dụ:
   - `id` `standup-delay-b1`, `title` `Báo trễ tiến độ trong daily standup`, `topic` `meetings`, `cefr` `B1`, `accent` `en-IN`, `wpm` `138`, `source` `original-tts`, `license` `owned`, không có `attribution`, `media` `{ "audio": "audio.m4a", "video": null }`, `focus` `["final-s", "linking-cv"]`.
   - Đúng 6 `segments` `s1`…`s6`, người nói luân phiên `A`/`B`, mỗi câu 5–10 từ tiếng Anh tự nhiên về việc trễ hạn (ví dụ câu đầu `Yesterday I finished the login flow.`). Thời gian liên tục, tăng dần; `durationMs` bằng `endMs` của `s6`. Mỗi câu có `words` đủ mọi từ (`t`, `s`, `e`, `ipa`), từ nằm trong khoảng của câu; có ít nhất một từ `weak: true` và một từ `linkNext: true`. `shadow: true` ở `s1`, `s3`, `s5`.
@@ -521,7 +522,7 @@ export function loadFixtures() {}
 
 ### Bước 5 — `validateLesson` và unit test
 
-- [ ] Xong
+- [x] Xong
 - **`packages/lesson-schema/src/index.ts`** (tạo):
 
 ```ts
@@ -557,7 +558,7 @@ export function validateLesson(data: unknown): LessonValidation {
 
 ### Bước 6 — `verify.mjs`: bước `schema` và `pipeline`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `scripts/agents/verify.mjs` (sửa).
 - **Code hiện tại:**
 
@@ -581,7 +582,7 @@ const STEPS = {
 
 ### Bước 7 — `pipeline/`: lệnh `validate` và pytest
 
-- [ ] Xong
+- [x] Xong
 - Điều phối viên đã tạo `pyproject.toml`, `.python-version`, `uv.lock`, `.venv`, `src/noidi_pipeline/__init__.py`. Không sửa các file đó.
 - **`pipeline/src/noidi_pipeline/schema.py`** (tạo):
 
@@ -642,7 +643,7 @@ def validate(path: Annotated[Path, typer.Argument(exists=True, dir_okay=False, r
 
 ### Bước 8 — CI
 
-- [ ] Xong
+- [x] Xong
 - **File:** `.github/workflows/ci.yml` (tạo), đúng nội dung:
 
 ```yaml
@@ -705,7 +706,7 @@ jobs:
 
 ### Bước 9 — Tài liệu
 
-- [ ] Xong
+- [x] Xong
 - **`README.md`:** thay mục `## Chạy local` (đến hết dòng `Lệnh khác: ...`) bằng:
 
   ````markdown
