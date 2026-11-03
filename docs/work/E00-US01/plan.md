@@ -38,6 +38,7 @@ Baseline ngày 2026-11-01: lint, types, build đều đạt. Repo `votuandi/noid
 | 7 | CI có chạy `next build` không? | Không. Vercel đã build ở mỗi PR và có status riêng; chạy lại trong CI chỉ tốn phút và làm chậm phản hồi | Suy ra từ mục tiêu dưới 5 phút |
 | 8 | Lệnh chạy toàn bộ ở local là gì? | `npm run check`: lint, kiểu, unit test, schema, pytest. Thiếu `uv` thì báo lỗi rõ cách cài | Suy ra từ AC 1 |
 | 9 | Dùng thư viện nào cho schema? | `ajv` để kiểm tra, `json-schema-to-typescript` để sinh kiểu, `vitest` cho unit test; Python dùng `typer`, `jsonschema`, `pytest` | Suy ra từ `03-software-plan.md` mục 2, conventions |
+| 10 | Vitest 5 cần Node ≥ 22.12; máy đang chạy Node 20.20, bản đã hết hỗ trợ (phát hiện ở pha 2) | Lên Node 24 LTS ở local, CI và Vercel; ghi `engines` và `.nvmrc` | Bạn |
 
 ## 4. Phạm vi
 
