@@ -86,3 +86,50 @@ Không áp dụng (story không có UI).
 | Màn hình | 375 px | 768 px | 1280 px | Ghi chú |
 | --- | --- | --- | --- | --- |
 | — | — | — | — | Không có UI |
+
+## Cập nhật sau vòng 1 (điều phối viên, 2026-11-03)
+
+**Đổi phạm vi (bạn quyết định):** giai đoạn đầu chỉ chạy local.
+
+- AC "mỗi PR có link preview" và AC "`main` tự triển khai production, quay về bản trước" chuyển sang epic mới **E08 Triển khai**:
+  - [E08-US01](../../plan/stories/E08-US01.md): staging, gồm preview mỗi PR và Supabase staging, sprint S3.
+  - [E08-US02](../../plan/stories/E08-US02.md): production và rollback, sprint S6.
+- E00-US01 giữ phần "không có khóa bí mật trong repo".
+- Đã cập nhật `04-epics.md`, `05-roadmap.md`, E00-US03 (bước đẩy migration), README và `architecture.md`.
+
+**Phát hiện #1 (minor, CI không build):** đã sửa. Job `web` thêm bước `npm run build` (`.github/workflows/ci.yml:35-36`); plan ghi quyết định 12.
+
+**Phát hiện #2 (minor, chưa có bằng chứng CI đỏ):** đã thử trên PR nháp #3 (đã đóng, đã xóa nhánh). Mỗi ca là một commit làm hỏng đúng một chỗ:
+
+| Ca | Kết quả CI |
+| --- | --- |
+| Lint (`react-hooks/rules-of-hooks`) | `web` đỏ ở bước Lint |
+| Kiểu (gán chuỗi cho `number`) | `web` đỏ ở bước Kiểm tra kiểu |
+| Unit test (`expect(1).toBe(2)`) | `web` đỏ ở bước Unit test |
+| Schema (`focus.maxItems` 2→3, không sinh lại kiểu) | `web` đỏ ở bước Kiểm tra schema |
+| Build (page ném lỗi khi prerender) | `web` đỏ ở bước Build |
+| Pytest (`assert 1 == 2`) | `pipeline` đỏ ở bước Pytest, `web` xanh |
+
+PR #2 sau khi thêm build: `web` và `pipeline` xanh.
+
+**Minor và nit đã sửa:**
+
+- Vitest gom thêm `*.test.tsx`.
+- Dòng ghi lệch mục trong `implement-report.md` đã chuyển về đúng chỗ.
+
+**Còn lại (nit, để story sau):**
+
+- `npm run pipeline:test` không có cờ né lỗi quyền giữa user sandbox và user thật.
+- `apply_patch` của Python nhận chỉ số âm.
+- Test import thẳng `conftest`.
+
+### AC sau khi đổi phạm vi
+
+| AC | Kết quả |
+| --- | --- |
+| 1. App ở gốc; có `packages/lesson-schema/`, `pipeline/`; README có lệnh chạy toàn bộ | đạt |
+| 2. CI báo lỗi khi lint, kiểu, unit test, schema lỗi; không merge khi CI đỏ | đạt; PR #3 chứng minh đủ 6 ca đỏ |
+| 3. Không có khóa bí mật trong repo | đạt |
+| Kỳ vọng: push → CI xong < 5 phút | đạt (khoảng 2–3 phút khi có build) |
+
+**Verdict giữ nguyên: approved.**
