@@ -21,6 +21,7 @@
     "check": "node scripts/agents/verify.mjs lint types test schema pipeline"
   },
   "dependencies": {
+    "@supabase/supabase-js": "2.118.0",
     "lucide-react": "^1.65.0",
     "motion": "^14.9.0",
     "next": "16.4.3",
@@ -35,6 +36,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.3",
     "json-schema-to-typescript": "^16.0.0",
+    "supabase": "2.121.0",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vite": "^8.3.5",
