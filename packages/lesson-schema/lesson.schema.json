@@ -66,7 +66,7 @@
       "type": "array",
       "description": "1–2 điểm phát âm trọng tâm, ví dụ final-s, linking-cv",
       "minItems": 1,
-      "maxItems": 3,
+      "maxItems": 2,
       "uniqueItems": true,
       "items": {
         "$ref": "#/definitions/Slug"
