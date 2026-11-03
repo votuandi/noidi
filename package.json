@@ -2,11 +2,23 @@
   "name": "learn-language",
   "version": "0.1.0",
   "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run",
+    "schema:generate": "node packages/lesson-schema/scripts/generate.mjs",
+    "schema:check": "node packages/lesson-schema/scripts/check.mjs",
+    "pipeline:test": "uv --directory pipeline run pytest",
+    "check": "node scripts/agents/verify.mjs lint types test schema pipeline"
   },
   "dependencies": {
     "lucide-react": "^1.65.0",
@@ -17,12 +29,15 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",
-    "@types/node": "^20",
+    "@types/node": "^24.19.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.3",
+    "json-schema-to-typescript": "^16.0.0",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vite": "^8.3.5",
+    "vitest": "^5.1.0"
   }
 }
