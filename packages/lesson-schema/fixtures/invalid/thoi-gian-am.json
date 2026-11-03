@@ -1,0 +1,9 @@
+{
+  "description": "Thời gian bắt đầu câu là số âm.",
+  "base": "standup-delay-b1.json",
+  "set": {
+    "/segments/0/startMs": -1
+  },
+  "remove": [],
+  "expectedErrorPath": "/segments/0/startMs"
+}

@@ -1,0 +1,9 @@
+{
+  "description": "Chỉ số đáp án vượt quá ba.",
+  "base": "standup-delay-b1.json",
+  "set": {
+    "/tests/mcq/0/answer": 4
+  },
+  "remove": [],
+  "expectedErrorPath": "/tests/mcq/0/answer"
+}

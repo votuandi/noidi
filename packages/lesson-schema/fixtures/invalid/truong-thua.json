@@ -1,0 +1,9 @@
+{
+  "description": "Có trường ngoài hợp đồng dữ liệu.",
+  "base": "standup-delay-b1.json",
+  "set": {
+    "/extra": true
+  },
+  "remove": [],
+  "expectedErrorPath": ""
+}

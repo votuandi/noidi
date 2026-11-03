@@ -1,0 +1,14 @@
+{
+  "name": "@noidi/lesson-schema",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "JSON Schema của gói bài học NóiĐi và kiểu TypeScript sinh từ schema.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./lesson.schema.json": "./lesson.schema.json"
+  },
+  "dependencies": {
+    "ajv": "^8.20.0"
+  }
+}

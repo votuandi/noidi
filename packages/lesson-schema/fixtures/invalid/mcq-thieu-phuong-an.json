@@ -1,0 +1,9 @@
+{
+  "description": "Câu trắc nghiệm thiếu phương án thứ tư.",
+  "base": "standup-delay-b1.json",
+  "set": {},
+  "remove": [
+    "/tests/mcq/0/options/3"
+  ],
+  "expectedErrorPath": "/tests/mcq/0/options"
+}

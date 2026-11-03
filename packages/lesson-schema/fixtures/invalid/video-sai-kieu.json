@@ -1,0 +1,9 @@
+{
+  "description": "Video không phải chuỗi hoặc null.",
+  "base": "standup-delay-b1.json",
+  "set": {
+    "/media/video": 1
+  },
+  "remove": [],
+  "expectedErrorPath": "/media/video"
+}

@@ -1,0 +1,9 @@
+{
+  "description": "ID không đúng dạng slug.",
+  "base": "standup-delay-b1.json",
+  "set": {
+    "/id": "Standup Delay"
+  },
+  "remove": [],
+  "expectedErrorPath": "/id"
+}

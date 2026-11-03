@@ -1,0 +1,9 @@
+{
+  "description": "CEFR nằm ngoài A2, B1 và B2.",
+  "base": "standup-delay-b1.json",
+  "set": {
+    "/cefr": "C1"
+  },
+  "remove": [],
+  "expectedErrorPath": "/cefr"
+}

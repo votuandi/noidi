@@ -1,0 +1,9 @@
+{
+  "description": "Bài tập có ít hơn sáu chỗ trống.",
+  "base": "standup-delay-b1.json",
+  "set": {},
+  "remove": [
+    "/tests/gaps/5"
+  ],
+  "expectedErrorPath": "/tests/gaps"
+}

@@ -1,0 +1,9 @@
+{
+  "description": "Thiếu khối bài kiểm tra.",
+  "base": "standup-delay-b1.json",
+  "set": {},
+  "remove": [
+    "/tests"
+  ],
+  "expectedErrorPath": ""
+}
