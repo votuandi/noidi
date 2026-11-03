@@ -42,7 +42,7 @@ jobs:
         working-directory: pipeline
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.3.3 # setup-uv không có tag major (v10), phải ghim bản đầy đủ
         with:
           enable-cache: true
           cache-dependency-glob: pipeline/uv.lock

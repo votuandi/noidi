@@ -85,3 +85,4 @@ Kiểm tra tay:
 ### Kiểm tra UI
 
 Không áp dụng (story không có UI).
+- CI lần đầu lỗi `Unable to resolve action astral-sh/setup-uv@v10`: repo này chỉ có tag phiên bản đầy đủ. Đã ghim `@v10.3.3`.
