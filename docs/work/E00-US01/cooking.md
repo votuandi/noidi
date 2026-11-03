@@ -3,6 +3,7 @@ id: E00-US01
 status: implemented
 implementer: codex
 updated: 2026-11-03
+pr: https://github.com/votuandi/noidi/pull/2
 ---
 
 # Cooking · E00-US01 · Khởi tạo dự án và triển khai tự động
