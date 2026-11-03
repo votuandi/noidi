@@ -5,7 +5,7 @@
 
 ## Lộ trình sprint
 
-7 sprint, tổng 158 điểm, trung bình khoảng 23 điểm mỗi sprint. Với một người bán thời gian đây là kế hoạch tham vọng: sau Sprint 1, lấy tốc độ thực tế để xếp lại, và cắt story Could/Should trước khi lùi mốc.
+7 sprint, tổng 163 điểm, trung bình khoảng 23 điểm mỗi sprint. Với một người bán thời gian đây là kế hoạch tham vọng: sau Sprint 1, lấy tốc độ thực tế để xếp lại, và cắt story Could/Should trước khi lùi mốc.
 
 ```mermaid
 gantt
@@ -30,6 +30,9 @@ gantt
   S4–S5 :e6, 2026-12-28, 2027-01-24
   section E7 Tiến độ, thói quen
   S6 :e7, 2027-01-25, 2027-02-07
+  section E8 Triển khai
+  S3 staging :e8a, 2026-12-14, 2026-12-27
+  S6 production :e8b, 2027-01-25, 2027-02-07
   section Mốc dùng thử
   Học nghe hằng ngày :milestone, m1, 2026-12-13, 0d
   Đủ shadowing :milestone, m2, 2027-01-24, 0d
@@ -40,13 +43,13 @@ Phần nghe xong trước vì không phụ thuộc máy chấm; shadowing và ch
 
 | Sprint | Story | Điểm | Bài tích lũy | Demo cuối sprint (bạn tự dùng) |
 | --- | --- | --- | --- | --- |
-| S0 | E00-US01, E00-US03, E00-US04, E00-US05, E01-US01, E01-US02 | 25 | 5 | App rỗng đã deploy; 5 bài mẫu có audio; ADR chọn máy chấm |
+| S0 | E00-US01, E00-US03, E00-US04, E00-US05, E01-US01, E01-US02 | 25 | 5 | App chạy local, CI xanh; 5 bài mẫu có audio; ADR chọn máy chấm |
 | S1 | E00-US02, E01-US03, E01-US04, E01-US05, E02-US02 | 21 | 10 | Đăng nhập, xem thư viện; pipeline ra gói bài đầy đủ, duyệt trên trang quản trị |
 | S2 | E03-US01 → E03-US06 | 22 | 15 | **Bắt đầu học thật mỗi ngày:** từ vựng, nghe 3 lượt, phụ đề, nghe khi di chuyển |
-| S3 | E04-US01 → E04-US05 | 24 | 19 | Làm bài test đầy đủ, biết mình nghe sót ở đâu |
+| S3 | E04-US01 → E04-US05, E08-US01 | 27 | 19 | Làm bài test đầy đủ, biết mình nghe sót ở đâu |
 | S4 | E05-US01, E05-US02, E05-US05, E06-US01, E06-US02 | 19 | 23 | Nghe – nhắc lại có chấm điểm theo từ |
 | S5 | E05-US03, E05-US04, E06-US03, E06-US04, E01-US06, E01-US07 | 23 | 27 | **Shadowing đủ 4 chế độ,** mẹo sửa lỗi tiếng Việt; bài thu âm người thật, có video |
-| S6 | E02-US01, E02-US03, E07-US01, E07-US02, E07-US03, E07-US04 | 24 | 30 | **Mở beta:** onboarding, Hôm nay, tiến độ, sổ từ, nhắc học, quyền riêng tư |
+| S6 | E02-US01, E02-US03, E07-US01, E07-US02, E07-US03, E07-US04, E08-US02 | 26 | 30 | **Mở beta:** onboarding, Hôm nay, tiến độ, sổ từ, nhắc học, quyền riêng tư |
 
 Thứ tự cắt giảm nếu chậm: E01-US07 → E05-US04 → E03-US06 → E02-US01 (dùng trình độ chỉnh tay) → E07-US03 (chỉ email). Không cắt: E00-US05, E01-US04, E04-US03, E06-US01, E06-US03, E07-US04.
 
@@ -103,7 +106,7 @@ Một story chỉ xong khi bạn đã tự dùng nó trên điện thoại thậ
 
 Tuần 1 (2–8/11/2026) tập trung vào hai việc có rủi ro cao nhất: có bài mẫu và biết máy chấm có hiểu giọng bạn không.
 
-- [ ] Tạo monorepo, CI, deploy Vercel, project Supabase staging và production (E00-US01)
+- [ ] Tạo monorepo và CI, chạy toàn bộ ở local (E00-US01); deploy Vercel và Supabase staging/production chuyển sang E08
 - [ ] Viết JSON Schema cho `lesson.json` trong `packages/lesson-schema`
 - [ ] Viết 3 template prompt kịch bản (A2, B1, B2) và brief cho 5 bài đầu: standup báo trễ, hỏi lại khi chưa nghe rõ, demo tính năng, small talk đầu buổi họp, tóm tắt quyết định cuối buổi
 - [ ] Tìm một người duyệt kịch bản (giáo viên tự do hoặc đồng nghiệp tiếng Anh tốt)

@@ -3,7 +3,8 @@
 ## 1. Công cụ chung
 
 ```bash
-node -v            # cần Node 20.9 trở lên (theo Next.js 16.4)
+node -v            # cần Node 24 (xem .nvmrc)
+uv --version       # pipeline Python; cài: winget install --id=astral-sh.uv -e, rồi uv --directory pipeline sync
 gh auth login      # GitHub CLI — dùng để push, tạo PR, comment review
 npm install
 npx playwright install chromium   # trình duyệt cho Playwright MCP và test e2e
@@ -58,7 +59,7 @@ codex exec --help     # cần có -s/--sandbox, -o/--output-last-message và l�
 ```bash
 node scripts/agents/story.mjs next                 # story nên làm tiếp
 node scripts/agents/story.mjs resolve e00-us01     # xem nhánh, pha gợi ý
-node scripts/agents/verify.mjs                     # lint, types, test, build
+node scripts/agents/verify.mjs                     # lint, types, test, schema, pipeline, build
 scripts/agents/codex-implement.sh                  # in cách dùng
 ```
 

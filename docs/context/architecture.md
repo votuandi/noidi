@@ -2,12 +2,16 @@
 
 Đọc file này thay vì đọc cả `docs/plan/03-software-plan.md`. Cập nhật khi một story thay đổi kiến trúc.
 
-## Hiện trạng repo (2026-11-01)
+## Hiện trạng repo (2026-11-03)
 
 - Một app **Next.js 16.4** (App Router, React 19.3, TypeScript, Tailwind CSS v4 qua `@tailwindcss/turbopack`) ở **thư mục gốc**, mã trong `src/`.
 - Mới có landing page: `src/app/page.tsx`, các section trong `src/components/`, nội dung chữ trong `src/content/landing.ts`.
 - `next.config.ts` bật `cacheComponents` và `partialPrefetching`.
-- Chưa có: DB, đăng nhập, test, CI, pipeline nội dung.
+- npm workspaces: `packages/lesson-schema/` (`@noidi/lesson-schema`) — `lesson.schema.json` (draft-07) là nguồn chuẩn; `src/lesson.generated.ts` sinh tự động; `validateLesson()` dùng Ajv.
+- `pipeline/`: dự án `uv` (Python 3.12, Typer), lệnh `noidi validate`, đọc thẳng `packages/lesson-schema/lesson.schema.json`.
+- Vitest (unit), pytest (pipeline), GitHub Actions CI (`web`: lint, kiểu, test, schema, build; `pipeline`: pytest). Node 24.
+- Chưa triển khai: chỉ chạy local. Vercel + Supabase staging ở E08-US01, production ở E08-US02.
+- Chưa có: DB, đăng nhập, E2E.
 - **Next.js 16.4 khác dữ liệu huấn luyện của agent.** Trước khi dùng API Next.js (route, cache, metadata, server actions…), đọc hướng dẫn trong `node_modules/next/dist/docs/`.
 
 ## Kiến trúc đích

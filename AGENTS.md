@@ -28,8 +28,8 @@ Dùng playbook `run-story` (`docs/agents/README.md`): Claude Code `/run-story <I
 
 ## Lệnh
 
-- `npm run dev` · `npm run lint` · `npx tsc --noEmit` · `npm test --if-present` · `npm run build`
-- Trong sandbox Codex (`npm`/`npx` báo EPERM): `node scripts/agents/verify.mjs [lint types test build]`
+- `npm run dev` · `npm run check` (lint, kiểu, test, schema, pytest) · `npm run build`
+- Trong sandbox Codex (`npm`/`npx` báo EPERM): `node scripts/agents/verify.mjs [lint types test schema pipeline build]`
 
 ## Quy tắc bắt buộc
 

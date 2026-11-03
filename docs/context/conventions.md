@@ -15,8 +15,10 @@
 ## Kiểm thử
 
 - Unit: Vitest, file `*.test.ts` cạnh file nguồn (thiết lập ở E00-US01).
+- Python (pipeline): pytest trong `pipeline/tests/`.
 - E2E: Playwright trong `tests/e2e/`, đặt tên theo story: `e03-us04-player.spec.ts`.
 - Mỗi AC có ít nhất một kiểm thử tự động, trừ khi `cooking.md` ghi lý do chỉ kiểm tay.
+- Sửa `lesson.schema.json` → chạy `npm run schema:generate` và commit cả file kiểu sinh ra; thêm fixture đúng/sai trong `packages/lesson-schema/fixtures/`.
 
 ## Git
 
@@ -24,6 +26,7 @@
 - Commit: Conventional Commits có ID — `feat(E01-US02): ...`, `fix(...)`, `test(...)`, `docs(...)`, `chore(...)`.
 - Không push thẳng `main`, không `--force` (được `--force-with-lease` trên nhánh story của mình sau rebase).
 - PR: tiêu đề `[E01-US02] <tiêu đề story>`, body theo `docs/agents/templates/pr-body.md`. Bạn là người merge.
+- CI (`.github/workflows/ci.yml`) phải xanh trước khi merge. Repo không có branch protection, nên không merge khi CI đỏ là quy tắc bắt buộc.
 
 ## Hồ sơ story
 
@@ -36,8 +39,11 @@
 | --- | --- |
 | Chạy dev | `npm run dev` |
 | Lint | `npm run lint` |
-| Kiểm tra kiểu | `npx tsc --noEmit` |
-| Test | `npm test --if-present` |
+| Kiểm tra kiểu | `npm run typecheck` |
+| Test | `npm test` |
 | Build | `npm run build` |
+| Kiểm tra toàn bộ (lint, kiểu, test, schema, pytest) | `npm run check` |
+| Schema bài học | `npm run schema:check` · `npm run schema:generate` |
+| Pytest | `npm run pipeline:test` |
 | Tra story | `node scripts/agents/story.mjs resolve <ID>` |
 | Story tiếp theo (ưu tiên story đang dở) | `node scripts/agents/story.mjs next` |

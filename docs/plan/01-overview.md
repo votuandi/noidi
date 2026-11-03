@@ -17,7 +17,7 @@ Ba mốc chính:
 
 Nguyên tắc xuyên suốt: làm phần nghe trước vì không phụ thuộc máy chấm; nội dung được sản xuất song song với code ngay từ tuần 1; mỗi sprint kết thúc bằng một thứ bạn tự dùng được.
 
-Backlog gồm 8 epic, 39 user story. Ước lượng là tương đối, cần chỉnh theo tốc độ thực tế sau Sprint 1.
+Backlog gồm 9 epic, 41 user story. Ước lượng là tương đối, cần chỉnh theo tốc độ thực tế sau Sprint 1.
 
 ## Persona và bối cảnh
 

@@ -1,0 +1,517 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Lesson",
+  "description": "Gói bài học NóiĐi (lesson.json). Thời gian là số nguyên mili giây. Schema chỉ kiểm tra cấu trúc; luật kiểm tra chéo nội dung nằm ở pipeline. Trường: attribution: Ghi công tác giả, bắt buộc về mặt nội dung khi license là cc-by hoặc cc-by-sa.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "title",
+    "topic",
+    "cefr",
+    "accent",
+    "durationMs",
+    "wpm",
+    "source",
+    "license",
+    "media",
+    "focus",
+    "segments",
+    "vocab",
+    "tests"
+  ],
+  "properties": {
+    "id": {
+      "$ref": "#/definitions/Slug"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "description": "Tiêu đề tiếng Việt"
+    },
+    "topic": {
+      "$ref": "#/definitions/Slug"
+    },
+    "cefr": {
+      "$ref": "#/definitions/Cefr"
+    },
+    "accent": {
+      "type": "string",
+      "pattern": "^en-[A-Z]{2}$",
+      "description": "Giọng chính, ví dụ en-US, en-GB, en-IN, en-SG"
+    },
+    "durationMs": {
+      "$ref": "#/definitions/PositiveMs"
+    },
+    "wpm": {
+      "type": "integer",
+      "minimum": 60,
+      "maximum": 250,
+      "description": "Tốc độ nói, từ/phút"
+    },
+    "source": {
+      "$ref": "#/definitions/Source"
+    },
+    "license": {
+      "$ref": "#/definitions/License"
+    },
+    "attribution": {
+      "$ref": "#/definitions/NonEmptyText"
+    },
+    "media": {
+      "$ref": "#/definitions/Media"
+    },
+    "focus": {
+      "type": "array",
+      "description": "1–2 điểm phát âm trọng tâm, ví dụ final-s, linking-cv",
+      "minItems": 1,
+      "maxItems": 2,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/definitions/Slug"
+      }
+    },
+    "segments": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/definitions/Segment"
+      }
+    },
+    "vocab": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 10,
+      "items": {
+        "$ref": "#/definitions/VocabItem"
+      }
+    },
+    "tests": {
+      "$ref": "#/definitions/Tests"
+    }
+  },
+  "definitions": {
+    "Slug": {
+      "title": "Slug",
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 80
+    },
+    "NonEmptyText": {
+      "title": "NonEmptyText",
+      "type": "string",
+      "minLength": 1
+    },
+    "Ms": {
+      "title": "Ms",
+      "type": "integer",
+      "minimum": 0
+    },
+    "PositiveMs": {
+      "title": "PositiveMs",
+      "type": "integer",
+      "minimum": 1
+    },
+    "SegmentId": {
+      "title": "SegmentId",
+      "type": "string",
+      "pattern": "^s[1-9][0-9]*$"
+    },
+    "Cefr": {
+      "title": "Cefr",
+      "type": "string",
+      "enum": [
+        "A2",
+        "B1",
+        "B2"
+      ]
+    },
+    "Source": {
+      "title": "Source",
+      "description": "original-tts: kịch bản tự viết + TTS · original-recorded: thu âm người thật · public-domain · cc-licensed",
+      "type": "string",
+      "enum": [
+        "original-tts",
+        "original-recorded",
+        "public-domain",
+        "cc-licensed"
+      ]
+    },
+    "License": {
+      "title": "License",
+      "description": "owned: của mình · consent: có văn bản đồng ý dùng thương mại · contract: hợp đồng lồng tiếng · public-domain · cc-by · cc-by-sa",
+      "type": "string",
+      "enum": [
+        "owned",
+        "consent",
+        "contract",
+        "public-domain",
+        "cc-by",
+        "cc-by-sa"
+      ]
+    },
+    "Media": {
+      "title": "Media",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "audio",
+        "video"
+      ],
+      "properties": {
+        "audio": {
+          "type": "string",
+          "pattern": "^[a-z0-9._-]+\\.m4a$",
+          "description": "Tên file audio trong thư mục bài"
+        },
+        "video": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-z0-9._-]+\\.mp4$",
+          "description": "Tên file video, null nếu không có"
+        }
+      }
+    },
+    "Word": {
+      "title": "Word",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "t",
+        "s",
+        "e",
+        "ipa"
+      ],
+      "properties": {
+        "t": {
+          "$ref": "#/definitions/NonEmptyText"
+        },
+        "s": {
+          "$ref": "#/definitions/Ms"
+        },
+        "e": {
+          "$ref": "#/definitions/Ms"
+        },
+        "ipa": {
+          "$ref": "#/definitions/NonEmptyText"
+        },
+        "weak": {
+          "type": "boolean",
+          "description": "Từ chức năng đọc dạng yếu"
+        },
+        "linkNext": {
+          "type": "boolean",
+          "description": "Nối âm với từ kế tiếp"
+        }
+      },
+      "description": "Trường: t: Từ như trong câu; s: Thời điểm bắt đầu; e: Thời điểm kết thúc; ipa: IPA, có dấu trọng âm."
+    },
+    "Segment": {
+      "title": "Segment",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "speaker",
+        "startMs",
+        "endMs",
+        "text",
+        "vi",
+        "words",
+        "shadow"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/definitions/SegmentId"
+        },
+        "speaker": {
+          "type": "string",
+          "pattern": "^[A-Z]$"
+        },
+        "startMs": {
+          "$ref": "#/definitions/Ms"
+        },
+        "endMs": {
+          "$ref": "#/definitions/Ms"
+        },
+        "text": {
+          "$ref": "#/definitions/NonEmptyText"
+        },
+        "vi": {
+          "$ref": "#/definitions/NonEmptyText"
+        },
+        "words": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/Word"
+          }
+        },
+        "shadow": {
+          "type": "boolean",
+          "description": "Câu shadowing trọng tâm"
+        }
+      },
+      "description": "Trường: vi: Bản dịch tiếng Việt."
+    },
+    "VocabItem": {
+      "title": "VocabItem",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "term",
+        "ipa",
+        "vi",
+        "segmentId",
+        "startMs",
+        "endMs"
+      ],
+      "properties": {
+        "term": {
+          "$ref": "#/definitions/NonEmptyText"
+        },
+        "ipa": {
+          "$ref": "#/definitions/NonEmptyText"
+        },
+        "vi": {
+          "$ref": "#/definitions/NonEmptyText"
+        },
+        "segmentId": {
+          "$ref": "#/definitions/SegmentId"
+        },
+        "startMs": {
+          "$ref": "#/definitions/Ms"
+        },
+        "endMs": {
+          "$ref": "#/definitions/Ms"
+        }
+      },
+      "description": "Trường: segmentId: Câu ví dụ trong bài; startMs: Đoạn audio của từ trong bài."
+    },
+    "Mcq": {
+      "title": "Mcq",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "question",
+        "options",
+        "answer",
+        "segmentId",
+        "startMs",
+        "endMs"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^q[1-9][0-9]*$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "main-idea",
+            "detail",
+            "inference"
+          ]
+        },
+        "question": {
+          "$ref": "#/definitions/NonEmptyText"
+        },
+        "options": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/definitions/NonEmptyText"
+          }
+        },
+        "answer": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3,
+          "description": "Chỉ số phương án đúng"
+        },
+        "segmentId": {
+          "$ref": "#/definitions/SegmentId"
+        },
+        "startMs": {
+          "$ref": "#/definitions/Ms"
+        },
+        "endMs": {
+          "$ref": "#/definitions/Ms"
+        }
+      },
+      "description": "Trường: segmentId: Câu chứng minh đáp án; startMs: Mốc phát lại đoạn chứa đáp án."
+    },
+    "Gap": {
+      "title": "Gap",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "segmentId",
+        "wordStart",
+        "wordCount",
+        "answers",
+        "kind"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^g[1-9][0-9]*$"
+        },
+        "segmentId": {
+          "$ref": "#/definitions/SegmentId"
+        },
+        "wordStart": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Chỉ số từ đầu tiên trong words của câu"
+        },
+        "wordCount": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "answers": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "Các đáp án chấp nhận được",
+          "items": {
+            "$ref": "#/definitions/NonEmptyText"
+          }
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "final-s",
+            "final-ed",
+            "weak-form",
+            "linking",
+            "number",
+            "proper-noun"
+          ]
+        }
+      }
+    },
+    "Dictation": {
+      "title": "Dictation",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "segmentId"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^d[1-9][0-9]*$"
+        },
+        "segmentId": {
+          "$ref": "#/definitions/SegmentId"
+        }
+      }
+    },
+    "KeyPoint": {
+      "title": "KeyPoint",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text",
+        "weight"
+      ],
+      "properties": {
+        "text": {
+          "$ref": "#/definitions/NonEmptyText"
+        },
+        "weight": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3
+        }
+      }
+    },
+    "Summary": {
+      "title": "Summary",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "prompt",
+        "lang",
+        "keyPoints",
+        "sample"
+      ],
+      "properties": {
+        "prompt": {
+          "$ref": "#/definitions/NonEmptyText"
+        },
+        "lang": {
+          "type": "string",
+          "enum": [
+            "vi",
+            "en"
+          ],
+          "description": "Ngôn ngữ người học viết: A2 là vi, B1 trở lên là en"
+        },
+        "keyPoints": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 5,
+          "items": {
+            "$ref": "#/definitions/KeyPoint"
+          }
+        },
+        "sample": {
+          "$ref": "#/definitions/NonEmptyText"
+        }
+      },
+      "description": "Trường: prompt: Đề bài tiếng Việt; sample: Bài mẫu 40–60 từ."
+    },
+    "Tests": {
+      "title": "Tests",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mcq",
+        "gaps",
+        "dictation",
+        "summary"
+      ],
+      "properties": {
+        "mcq": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 5,
+          "items": {
+            "$ref": "#/definitions/Mcq"
+          }
+        },
+        "gaps": {
+          "type": "array",
+          "minItems": 6,
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/definitions/Gap"
+          }
+        },
+        "dictation": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 5,
+          "items": {
+            "$ref": "#/definitions/Dictation"
+          }
+        },
+        "summary": {
+          "$ref": "#/definitions/Summary"
+        }
+      }
+    }
+  }
+}

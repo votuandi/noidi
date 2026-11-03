@@ -5,7 +5,7 @@
 
 ## Bản đồ epic
 
-8 epic, 39 user story, xếp vào 7 sprint 2 tuần. E1 (nội dung) chạy song song với các epic ứng dụng vì thiếu bài thì không có gì để dùng thử.
+9 epic, 41 user story, xếp vào 7 sprint 2 tuần. E1 (nội dung) chạy song song với các epic ứng dụng vì thiếu bài thì không có gì để dùng thử.
 
 | Epic | Mục tiêu | Story | Sprint |
 | --- | --- | --- | --- |
@@ -17,6 +17,7 @@
 | E5 Shadowing | 4 chế độ shadowing, ghi âm, so sánh | E05-US01 → E05-US05 | S4–S5 |
 | E6 Chấm phát âm và phản hồi | Điểm theo từ và âm, mẹo sửa bằng tiếng Việt | E06-US01 → E06-US04 | S4–S5 |
 | E7 Tiến độ, sổ từ, thói quen | Thấy tiến bộ, ôn từ, giữ nhịp học, kiểm soát dữ liệu giọng | E07-US01 → E07-US04 | S6 |
+| E8 Triển khai | Staging HTTPS để thử trên điện thoại thật; production và quay về bản trước khi mở beta | E08-US01 → E08-US02 | S3, S6 |
 
 **Quy ước mỗi user story:** Tiêu đề · Mô tả (Là… tôi muốn… để…) · Kỳ vọng (giá trị nhận được, đo bằng gì) · User journey (các bước người dùng đi qua) · Tiêu chí chấp nhận (AC, kiểm thử được) · Ưu tiên (Must/Should/Could), ước lượng (story point), phụ thuộc. Trong E0 và E1, "người dùng" là bạn với vai trò developer hoặc người sản xuất nội dung.
 
@@ -123,3 +124,12 @@ Kết quả của epic: người học thấy mình tiến bộ bằng số li�
 | [E07-US02](stories/E07-US02.md) | Sổ từ và ôn tập ngắt quãng | Should | 5 | S6 | E03-US01, E03-US05 |
 | [E07-US03](stories/E07-US03.md) | Mục tiêu ngày, streak và nhắc học | Should | 3 | S6 | E00-US02 |
 | [E07-US04](stories/E07-US04.md) | Quyền riêng tư bản ghi và xóa dữ liệu | Must | 3 | S6 | E00-US03 |
+
+## E08 · Triển khai <a id="e08"></a>
+
+Kết quả của epic: có bản staging HTTPS nối Supabase staging để thử trên điện thoại thật trước khi làm shadowing, và production tự triển khai, quay về bản trước được khi mở beta. Tách từ E00-US01 ngày 2026-11-03 vì giai đoạn đầu chỉ chạy local. Tổng ước lượng: 5 điểm.
+
+| ID | Story | Ưu tiên | Điểm | Sprint | Phụ thuộc |
+| --- | --- | --- | --- | --- | --- |
+| [E08-US01](stories/E08-US01.md) | Môi trường staging: preview mỗi PR trên Vercel và Supabase staging | Must | 3 | S3 | E00-US01, E00-US03 |
+| [E08-US02](stories/E08-US02.md) | Triển khai production và quay về bản trước | Must | 2 | S6 | E08-US01 |

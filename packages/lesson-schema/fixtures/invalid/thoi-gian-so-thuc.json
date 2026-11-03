@@ -1,0 +1,9 @@
+{
+  "description": "Thời lượng không phải số nguyên.",
+  "base": "standup-delay-b1.json",
+  "set": {
+    "/durationMs": 74200.5
+  },
+  "remove": [],
+  "expectedErrorPath": "/durationMs"
+}

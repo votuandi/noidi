@@ -1,0 +1,9 @@
+{
+  "description": "Ngôn ngữ tóm tắt không được hỗ trợ.",
+  "base": "standup-delay-b1.json",
+  "set": {
+    "/tests/summary/lang": "fr"
+  },
+  "remove": [],
+  "expectedErrorPath": "/tests/summary/lang"
+}

@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Repo riêng
+    "coverage/**",
+    "pipeline/**",
+    "packages/lesson-schema/src/lesson.generated.ts",
   ]),
 ]);
 

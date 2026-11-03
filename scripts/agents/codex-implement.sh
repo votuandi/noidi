@@ -33,11 +33,11 @@ Quy tắc:
 - Không thêm tính năng, thư viện, file ngoài "Bản đồ thay đổi". Không sửa file trong mục "Không được làm".
 - Không cài gói (đã cài sẵn). Không commit, không push, không đổi nhánh.
 - Next.js 16.4 khác kiến thức cũ: tra node_modules/next/dist/docs/ khi dùng API Next.js.
-- Sandbox không có mạng và npm/npx báo EPERM. Xác minh bằng: node scripts/agents/verify.mjs [lint types test build]. Git chỉ dùng để đọc, dạng: git -c safe.directory=* status.
+- Sandbox không có mạng và npm/npx báo EPERM. Xác minh bằng: node scripts/agents/verify.mjs [lint types test schema pipeline build]. Git chỉ dùng để đọc, dạng: git -c safe.directory=* status.
 - Spec sai hoặc bất khả thi: dừng ở bước đó, ghi vào mục "Chặn" của báo cáo, không tự thiết kế lại.
 Không tự ghi implement-report.md. Tin nhắn cuối cùng của bạn CHÍNH LÀ báo cáo, gồm các mục:
 ### Các bước đã xong (số bước + file đã đổi)
-### Lệnh xác minh (lint, types, test, build: đạt/lỗi, trích lỗi ngắn)
+### Lệnh xác minh (lint, types, test, schema, pipeline, build: đạt/lỗi, trích lỗi ngắn)
 ### Chặn (để trống nếu không có)
 ### Ghi chú cho reviewer (chỗ khó, giả định đã dùng)
 EOF

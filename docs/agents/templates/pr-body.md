@@ -33,6 +33,10 @@ npm run dev
 
 -
 
+### Trước khi merge
+
+- [ ] CI xanh (`web`, `pipeline`) — không merge khi CI đỏ
+
 ### Review
 
 <verdict + số vòng; link comment review.>
