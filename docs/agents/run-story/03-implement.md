@@ -38,7 +38,7 @@ Quy tắc cho người implement (dù là ai):
 ## 3c. Xác minh (điều phối viên làm)
 
 1. Đọc khối cuối của `implement-report.md` (lần chạy mới nhất). Có mục **Chặn** → xử lý: lỗi spec nhỏ thì sửa `cooking.md` rồi chạy lại phần còn lại; thay đổi thiết kế → hỏi bạn.
-2. Chạy lệnh xác minh, ghi log (mỗi bước một dòng, chỉ in phần lỗi; test bị bỏ qua nếu chưa cài Vitest):
+2. Chạy lệnh xác minh, ghi log (mỗi bước một dòng, chỉ in phần lỗi):
 
    ```bash
    node scripts/agents/verify.mjs > docs/work/<ID>/verify.log 2>&1

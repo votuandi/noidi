@@ -33,6 +33,11 @@ npm run dev
 
 -
 
+### Trước khi merge
+
+- [ ] CI xanh (`web`, `pipeline`) — không merge khi CI đỏ
+- [ ] Đã xem link preview Vercel
+
 ### Review
 
 <verdict + số vòng; link comment review.>
