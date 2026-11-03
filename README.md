@@ -9,7 +9,7 @@ Cần Node 24 (`nvm install 24 && nvm use 24`, xem `.nvmrc`) và [uv](https://do
 ```bash
 npm install
 uv --directory pipeline sync   # tạo pipeline/.venv, tự tải Python 3.12
-npm run dev                    # http://localhost:3000
+npm run dev                    # http://localhost:8050
 ```
 
 Kiểm tra toàn bộ trước khi mở PR — lint, kiểu, unit test, schema bài học, pytest:
