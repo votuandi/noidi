@@ -19,4 +19,3 @@ Story: `docs/plan/stories/E__-US__.md` · Hồ sơ: `docs/work/E__-US__/`
 ### Trước khi merge
 
 - [ ] CI xanh (`web`, `pipeline`) — không merge khi CI đỏ
-- [ ] Đã xem link preview Vercel

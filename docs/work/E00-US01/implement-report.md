@@ -70,6 +70,8 @@ Build cần tải Google Fonts nhưng sandbox không có mạng. Chưa xác minh
 - Lần chạy đầu bị chặn ở bước 5 vì thiếu `vite`. Vitest 5 khai báo `vite` là peer dependency nhưng npm không tự cài. Đã cài `vite@^8.3.5` và ghi vào mục 2 của cooking.
 - Pytest lỗi `Access is denied` sau khi Codex chạy trong sandbox. Nguyên nhân: user sandbox tạo `%TEMP%\pytest-of-votua` và `pipeline/.pytest_cache`, sau đó user thật không truy cập được. Đã sửa bước `pipeline` của `verify.mjs`: tắt cache (`-p no:cacheprovider`) và dùng `--basetemp` riêng cho mỗi lần chạy.
 - Kiểu sinh ra có các alias thừa (`NonEmptyText1…6`, `Ms1…4`, `SegmentId1…2`) vì schema đặt `description` cạnh `$ref`. Draft-07 bỏ qua mọi từ khóa cạnh `$ref`. Đã chuyển các mô tả đó lên `description` của object cha (ví dụ `Trường: s: Thời điểm bắt đầu; ...`) rồi sinh lại kiểu. Lệch so với schema trong cooking chỉ ở chú thích, cấu trúc không đổi.
+- CI lần đầu lỗi `Unable to resolve action astral-sh/setup-uv@v10`: repo này chỉ có tag phiên bản đầy đủ. Đã ghim `@v10.3.3`.
+- Sau review vòng 1 và quyết định chỉ chạy local: CI thêm bước `npm run build` (không còn Vercel build PR); Vitest gom cả `*.test.tsx`.
 
 ### Lệnh xác minh
 
@@ -85,4 +87,3 @@ Kiểm tra tay:
 ### Kiểm tra UI
 
 Không áp dụng (story không có UI).
-- CI lần đầu lỗi `Unable to resolve action astral-sh/setup-uv@v10`: repo này chỉ có tag phiên bản đầy đủ. Đã ghim `@v10.3.3`.

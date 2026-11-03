@@ -9,7 +9,8 @@
 - `next.config.ts` bật `cacheComponents` và `partialPrefetching`.
 - npm workspaces: `packages/lesson-schema/` (`@noidi/lesson-schema`) — `lesson.schema.json` (draft-07) là nguồn chuẩn; `src/lesson.generated.ts` sinh tự động; `validateLesson()` dùng Ajv.
 - `pipeline/`: dự án `uv` (Python 3.12, Typer), lệnh `noidi validate`, đọc thẳng `packages/lesson-schema/lesson.schema.json`.
-- Vitest (unit), pytest (pipeline), GitHub Actions CI (`web`, `pipeline`), Vercel Git integration (preview mỗi PR, production từ `main`). Node 24.
+- Vitest (unit), pytest (pipeline), GitHub Actions CI (`web`: lint, kiểu, test, schema, build; `pipeline`: pytest). Node 24.
+- Chưa triển khai: chỉ chạy local. Vercel + Supabase staging ở E08-US01, production ở E08-US02.
 - Chưa có: DB, đăng nhập, E2E.
 - **Next.js 16.4 khác dữ liệu huấn luyện của agent.** Trước khi dùng API Next.js (route, cache, metadata, server actions…), đọc hướng dẫn trong `node_modules/next/dist/docs/`.
 

@@ -32,6 +32,8 @@ jobs:
         run: npm test
       - name: Kiểm tra schema
         run: npm run schema:check
+      - name: Build
+        run: npm run build
 
   pipeline:
     name: pipeline

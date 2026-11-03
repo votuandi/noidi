@@ -35,20 +35,18 @@ npm run check
 | `packages/lesson-schema/` | `lesson.schema.json` — hợp đồng dữ liệu bài học, nguồn chuẩn cho cả app và pipeline; kiểu TS sinh tự động |
 | `pipeline/` | CLI Python sản xuất nội dung (`uv`, Typer) |
 
-## CI và triển khai
+## CI
 
-- **CI** (`.github/workflows/ci.yml`) chạy trên mỗi PR và mỗi lần push lên `main`: job `web` (lint, kiểu, unit test, schema) và `pipeline` (pytest).
+- **CI** (`.github/workflows/ci.yml`) chạy trên mỗi PR và mỗi lần push lên `main`: job `web` (lint, kiểu, unit test, schema, build) và `pipeline` (pytest).
 - **Không merge khi CI đỏ.** Repo private gói free không bật được branch protection, nên đây là quy tắc làm việc, không phải chặn tự động.
-- **Preview:** Vercel build mỗi PR và gắn link preview vào PR.
-- **Production:** merge vào `main` thì Vercel tự triển khai.
-- **Quay về bản trước:** Vercel → project → Deployments → bản production trước đó → menu `⋯` → **Instant Rollback**. Sau khi sửa lỗi, merge bản sửa rồi promote deployment mới lên production.
-- Không có khóa bí mật nào trong repo; biến môi trường ghi tên ở `.env.example`, giá trị thật để trong Vercel và `.env.local`.
+- Không có khóa bí mật nào trong repo; biến môi trường ghi tên ở `.env.example`, giá trị thật để trong `.env.local`.
+- **Chưa triển khai:** giai đoạn này chỉ chạy local. Staging (preview mỗi PR trên Vercel + Supabase staging) là E08-US01 ở S3; production và quay về bản trước là E08-US02 ở S6.
 
 ## Tài liệu
 
 | Thư mục | Nội dung |
 | --- | --- |
-| [`docs/plan/`](docs/plan/README.md) | Kế hoạch sản phẩm, nội dung, phần mềm; 8 epic và 39 user story |
+| [`docs/plan/`](docs/plan/README.md) | Kế hoạch sản phẩm, nội dung, phần mềm; 9 epic và 41 user story |
 | [`docs/context/`](docs/context/) | Kiến trúc, quy ước, design system — bản ngắn cho người và agent |
 | [`docs/agents/`](docs/agents/README.md) | Playbook `/run-story` cho Claude Code và Codex |
 | `docs/work/<ID>/` | Hồ sơ plan, cooking, review của từng story |
@@ -65,4 +63,4 @@ Cài đặt một lần: [`docs/agents/setup.md`](docs/agents/setup.md).
 
 ## Công nghệ
 
-Next.js 16.4 (App Router), React 19, TypeScript, Tailwind CSS v4, Motion, lucide-react. Vitest; JSON Schema (Ajv); pipeline Python 3.12 (uv, Typer, jsonschema, pytest); GitHub Actions; Vercel. Dự kiến: Supabase, Playwright.
+Next.js 16.4 (App Router), React 19, TypeScript, Tailwind CSS v4, Motion, lucide-react. Vitest; JSON Schema (Ajv); pipeline Python 3.12 (uv, Typer, jsonschema, pytest); GitHub Actions. Dự kiến: Supabase, Playwright, Vercel.
