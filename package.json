@@ -18,7 +18,15 @@
     "schema:generate": "node packages/lesson-schema/scripts/generate.mjs",
     "schema:check": "node packages/lesson-schema/scripts/check.mjs",
     "pipeline:test": "uv --directory pipeline run pytest",
-    "check": "node scripts/agents/verify.mjs lint types test schema pipeline"
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset && node supabase/scripts/seed-storage.mjs",
+    "db:seed:sql": "node supabase/scripts/seed-sql.mjs",
+    "db:seed:storage": "node supabase/scripts/seed-storage.mjs",
+    "db:types": "node supabase/scripts/db-types.mjs",
+    "db:test": "supabase test db",
+    "db:check": "node scripts/agents/verify.mjs db",
+    "check": "node scripts/agents/verify.mjs lint types test schema seed pipeline"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.118.0",

@@ -2,8 +2,9 @@
 // Lệnh xác minh của /run-story, dùng chung trong và ngoài sandbox Codex.
 // Sandbox Codex trên Windows chạy dưới user riêng nên npm/npx lỗi EPERM; gọi thẳng bằng node thì chạy được.
 //
-//   node scripts/agents/verify.mjs                  -> lint, types, test, schema, pipeline, build
+//   node scripts/agents/verify.mjs                  -> lint, types, test, schema, seed, pipeline, build
 //   node scripts/agents/verify.mjs types lint       -> chỉ các bước nêu tên
+//   node scripts/agents/verify.mjs db              -> pgTAP + kiểu DB (cần Docker, npm run db:start)
 //
 // In mỗi bước một dòng đạt/lỗi, kèm 60 dòng cuối khi lỗi. Mã thoát: 0 đạt · 1 có bước lỗi · 2 sai tham số.
 
@@ -16,6 +17,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 const NEXT = "node_modules/next/dist/bin/next";
+const SUPABASE = "node_modules/supabase/dist/supabase.js";
 const PYTHON = process.platform === "win32" ? "pipeline/.venv/Scripts/python.exe" : "pipeline/.venv/bin/python";
 
 // Mỗi bước là một chuỗi lệnh. typegen trước tsc vì checkout mới chưa có type Next sinh ra (LayoutProps...).
@@ -24,9 +26,13 @@ const STEPS = {
   types: [[NEXT, "typegen"], ["node_modules/typescript/bin/tsc", "--noEmit"]],
   test: [["node_modules/vitest/vitest.mjs", "run"]],
   schema: [["packages/lesson-schema/scripts/check.mjs"]],
+  seed: [["supabase/scripts/seed-sql.mjs", "--check"]],
+  // Cần Docker và Supabase local đang chạy (npm run db:start); không chạy được trong sandbox Codex.
+  db: [[SUPABASE, "test", "db"], ["supabase/scripts/db-types.mjs", "--check"]],
   pipeline: [[PYTHON, "-m", "pytest"]],
   build: [[NEXT, "build"]],
 };
+const DEFAULT_STEPS = Object.keys(STEPS).filter((n) => n !== "db");
 
 const names = process.argv.slice(2);
 const unknown = names.filter((n) => !(n in STEPS));
@@ -36,7 +42,7 @@ if (unknown.length) {
 }
 
 let failed = false;
-for (const name of names.length ? names : Object.keys(STEPS)) {
+for (const name of names.length ? names : DEFAULT_STEPS) {
   const missing = STEPS[name].map(([script]) => script).find((script) => !fs.existsSync(path.join(ROOT, script)));
   if (missing) {
     if (name === "pipeline") {
