@@ -1,6 +1,6 @@
 ---
 id: E00-US03
-status: approved
+status: implemented
 implementer: codex
 updated: 2026-11-03
 ---
@@ -133,7 +133,7 @@ Story không có giao diện.
 
 ### Bước 1 — Sinh `supabase/seed.sql` từ bài seed
 
-- [ ] Xong
+- [x] Xong
 - **File:** `supabase/scripts/lib.mjs` (tạo), `supabase/scripts/seed-sql.mjs` (tạo), `supabase/seed.sql` (sinh lại).
 - **`lib.mjs`** — ES module, chỉ dùng `node:*` và `ajv` (đã có trong `node_modules`):
 
@@ -183,7 +183,7 @@ select id, <version>, '<JSON.stringify(lesson)>'::jsonb from l;
 
 ### Bước 2 — Tải media seed lên bucket `lessons`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `supabase/scripts/seed-storage.mjs` (tạo).
 - **Làm gì:** `supabaseStatus()` → `createClient(apiUrl, secretKey, { auth: { persistSession: false, autoRefreshToken: false } })` từ `@supabase/supabase-js`. Với mỗi file của `listSeedFiles()`: `storage.from("lessons").upload(objectPath, fs.readFileSync(localPath), { contentType, upsert: true })`; lỗi → throw. Sau khi tải, với mỗi bài của `listSeedLessons()`: `fetch(getPublicUrl("<slug>/v<n>/" + lesson.media.audio))` phải trả 200 và `content-type` bắt đầu bằng `audio/mp4`, sai → throw. In `ĐẠT  tải <số> file lên bucket lessons; audio public đọc được`. Lỗi → `LỖI  <message>`, thoát 1.
 - **Kiểm tra xong bước:** `node --check supabase/scripts/seed-storage.mjs` → thoát 0 (chạy thật cần Docker: điều phối viên chạy `npm run db:reset`).
@@ -191,7 +191,7 @@ select id, <version>, '<JSON.stringify(lesson)>'::jsonb from l;
 
 ### Bước 3 — Sinh và kiểm tra kiểu DB
 
-- [ ] Xong
+- [x] Xong
 - **File:** `supabase/scripts/db-types.mjs` (tạo).
 - **Làm gì:** chạy `execFileSync(process.execPath, [<ROOT>/node_modules/supabase/dist/supabase.js, "gen", "types", "typescript", "--local"], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 16 * 1024 * 1024 })`. Nội dung = banner + stdout chuẩn hóa `\r\n` → `\n`, bỏ khoảng trắng cuối file rồi thêm đúng một `\n`. Banner (2 dòng đầu file):
 
@@ -206,7 +206,7 @@ select id, <version>, '<JSON.stringify(lesson)>'::jsonb from l;
 
 ### Bước 4 — Lệnh npm và bước xác minh
 
-- [ ] Xong
+- [x] Xong
 - **File:** `package.json`, `scripts/agents/verify.mjs`.
 - **`package.json` → `scripts`** (giữ nguyên thứ tự hiện có, thêm sau `pipeline:test`; sửa `check`):
 
@@ -248,7 +248,7 @@ const STEPS = {
 
 ### Bước 5 — `src/lib/supabase/`
 
-- [ ] Xong
+- [x] Xong
 - **`eslint.config.mjs`:** trong `globalIgnores([...])` thêm `"src/lib/supabase/database.types.ts",` ngay sau `"packages/lesson-schema/src/lesson.generated.ts",`.
 - **`database.types.ts`:** sandbox không có Docker nên không tự sinh được. Điều phối viên đã đặt sẵn file này đúng định dạng của Bước 3 (banner + output CLI) — không sửa; nếu chưa có, **dừng và báo Chặn**, không tự viết tay.
 - **`client.ts`:**
@@ -324,7 +324,7 @@ export function createPublicSupabaseClient(): AppSupabaseClient {
 
 ### Bước 7 — CI và biến môi trường
 
-- [ ] Xong
+- [x] Xong
 - **`.github/workflows/ci.yml`:** thêm job sau job `pipeline` (giữ nguyên hai job cũ):
 
 ```yaml
@@ -368,7 +368,7 @@ SUPABASE_SECRET_KEY=sb_secret_xxx
 
 ### Bước 8 — Tài liệu
 
-- [ ] Xong
+- [x] Xong
 - **`README.md`:**
   - Mục "Chạy local": thêm đoạn sau khối lệnh hiện có:
 
