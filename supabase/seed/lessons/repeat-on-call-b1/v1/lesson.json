@@ -29,7 +29,7 @@
           "t": "Sorry,",
           "s": 110,
           "e": 1095,
-          "ipa": "ˈsɒri"
+          "ipa": "ˈsɑːri"
         },
         {
           "t": "could",
@@ -79,7 +79,7 @@
           "t": "Sure.",
           "s": 3034,
           "e": 4549,
-          "ipa": "ˈʃɔː"
+          "ipa": "ˈʃʊr"
         },
         {
           "t": "The",
@@ -117,7 +117,7 @@
           "t": "Tuesday.",
           "s": 5874,
           "e": 6520,
-          "ipa": "ˈtjuːzdeɪ"
+          "ipa": "ˈtuːzdeɪ"
         }
       ],
       "shadow": false
@@ -140,13 +140,13 @@
           "t": "Tuesday,",
           "s": 7450,
           "e": 8490,
-          "ipa": "ˈtjuːzdeɪ"
+          "ipa": "ˈtuːzdeɪ"
         },
         {
           "t": "got",
           "s": 8490,
           "e": 8740,
-          "ipa": "ˈɡɒt",
+          "ipa": "ˈɡɑːt",
           "linkNext": true
         },
         {
@@ -296,14 +296,14 @@
           "t": "numbers",
           "s": 16117,
           "e": 16577,
-          "ipa": "ˈnʌmbəz",
+          "ipa": "ˈnʌmbərz",
           "linkNext": true
         },
         {
           "t": "after",
           "s": 16577,
           "e": 16962,
-          "ipa": "ˈɑːftə"
+          "ipa": "ˈæftər"
         },
         {
           "t": "the",
@@ -340,7 +340,7 @@
           "t": "course.",
           "s": 18261,
           "e": 19771,
-          "ipa": "ˈkɔːs"
+          "ipa": "ˈkɔːrs"
         },
         {
           "t": "I",
@@ -358,7 +358,7 @@
           "t": "post",
           "s": 20041,
           "e": 20431,
-          "ipa": "ˈpəʊst"
+          "ipa": "ˈpoʊst"
         },
         {
           "t": "them",
@@ -414,7 +414,7 @@
           "t": "So",
           "s": 23902,
           "e": 24157,
-          "ipa": "ˈsəʊ"
+          "ipa": "ˈsoʊ"
         },
         {
           "t": "the",
@@ -440,13 +440,13 @@
           "t": "on",
           "s": 24927,
           "e": 25112,
-          "ipa": "ɒn"
+          "ipa": "ɑːn"
         },
         {
           "t": "Tuesday,",
           "s": 25112,
           "e": 26172,
-          "ipa": "ˈtjuːzdeɪ"
+          "ipa": "ˈtuːzdeɪ"
         },
         {
           "t": "and",
@@ -472,7 +472,7 @@
           "t": "share",
           "s": 26667,
           "e": 27002,
-          "ipa": "ˈʃeə"
+          "ipa": "ˈʃer"
         },
         {
           "t": "the",
@@ -516,7 +516,7 @@
     },
     {
       "term": "got it",
-      "ipa": "ˈɡɒt ɪt",
+      "ipa": "ˈɡɑːt ɪt",
       "vi": "rõ rồi, hiểu rồi",
       "segmentId": "s3",
       "startMs": 8490,
@@ -540,7 +540,7 @@
     },
     {
       "term": "ticket numbers",
-      "ipa": "ˈtɪkɪt ˈnʌmbəz",
+      "ipa": "ˈtɪkɪt ˈnʌmbərz",
       "vi": "mã ticket",
       "segmentId": "s5",
       "startMs": 15732,
@@ -548,7 +548,7 @@
     },
     {
       "term": "post",
-      "ipa": "ˈpəʊst",
+      "ipa": "ˈpoʊst",
       "vi": "đăng (tin nhắn)",
       "segmentId": "s6",
       "startMs": 20041,
@@ -556,7 +556,7 @@
     },
     {
       "term": "share",
-      "ipa": "ˈʃeə",
+      "ipa": "ˈʃer",
       "vi": "chia sẻ",
       "segmentId": "s7",
       "startMs": 26667,

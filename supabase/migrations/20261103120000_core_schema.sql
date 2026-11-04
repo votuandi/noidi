@@ -1,7 +1,7 @@
 -- E00-US03 · Bảng lõi của NóiĐi theo docs/plan/03-software-plan.md mục 3.
 -- Nội dung bài học: lesson + lesson_content (JSONB, chỉ đọc, có phiên bản).
 -- Dữ liệu người dùng: bảng chuẩn hóa, khóa ngoại tới auth.users ON DELETE CASCADE.
--- Mọi bảng bật RLS; chính sách nằm ở migration 20261103120100_rls.sql.
+-- Mọi bảng bật RLS; chính sách nằm ở migration 20261103120100_rls_and_storage.sql.
 
 create or replace function public.set_updated_at()
 returns trigger
@@ -121,8 +121,8 @@ create table public.speech_attempt (
   lesson_id uuid not null references public.lesson (id),
   segment_id text not null check (segment_id ~ '^s[1-9][0-9]*$'),
   mode text not null,
-  -- Đường dẫn trong bucket `recordings`, luôn bắt đầu bằng "<user_id>/"; null khi không lưu bản ghi.
-  audio_path text check (audio_path is null or split_part(audio_path, '/', 1) = user_id::text),
+  -- Đường dẫn trong bucket `recordings`: "<user_id>/<tên file>.wav" (khớp recordingPath()); null khi không lưu bản ghi.
+  audio_path text check (audio_path is null or audio_path ~ ('^' || user_id::text || '/[A-Za-z0-9_-][A-Za-z0-9._-]*\.wav$')),
   overall numeric(5, 2) check (overall between 0 and 100),
   accuracy numeric(5, 2) check (accuracy between 0 and 100),
   fluency numeric(5, 2) check (fluency between 0 and 100),

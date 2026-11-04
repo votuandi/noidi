@@ -26,6 +26,12 @@ export function clampSignedUrlSeconds(seconds: number): number {
   return Math.min(MAX_SIGNED_URL_SECONDS, Math.max(1, Math.floor(seconds)));
 }
 
+/**
+ * Tạo URL ký (tối đa 1 giờ) cho một bản ghi của chính người dùng.
+ * Chỉ gọi ở server với client dùng SUPABASE_SECRET_KEY: bucket `recordings` không có policy select cho
+ * người dùng, nên đây là đường duy nhất để đọc bản ghi. `userId` phải lấy từ phiên đăng nhập đã xác thực,
+ * không lấy từ request.
+ */
 export async function createRecordingSignedUrl(
   client: AppSupabaseClient,
   userId: string,

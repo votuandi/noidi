@@ -44,6 +44,7 @@ Sau story này: các story E00-US02 (đăng nhập), E02-US02 (thư viện), E01
 | 10 | Kiểu enum (cefr, status, type…) | `text` + `check` thay vì enum Postgres, dễ đổi bằng migration | Suy ra (một người vận hành, ít rủi ro migration) |
 | 11 | Phiên bản CLI | Gói npm `supabase` ghim phiên bản chính xác; CI dùng `npx supabase` sau `npm ci` để local và CI cùng một bản (sinh kiểu ổn định) | Suy ra |
 | 12 | Tạo `profile` khi đăng nhập lần đầu? | Thuộc E00-US02 | Suy ra từ AC E00-US02 |
+| 13 | (Review vòng 1) Policy select trên `recordings` cho chủ nhân tự ký URL hạn tùy ý — giới hạn ≤ 1 giờ chỉ ở app | Bỏ policy select/delete cho người dùng, chỉ giữ insert. URL ký ≤ 1 giờ và xóa bản ghi làm ở server bằng khóa secret | Bạn |
 
 ## 4. Phạm vi
 
@@ -105,7 +106,7 @@ Phương án đã cân nhắc và loại:
   - `score_report(id, attempt_id → speech_attempt, user_id, reason, note, created_at)`.
   - Mọi `user_id` → `auth.users(id) on delete cascade`. Kiểu cột cụ thể, `check` và default ghi ở `cooking.md`.
 - **Phân quyền:** bảng người dùng: `authenticated` chỉ thao tác dòng của mình (`user_id = (select auth.uid())`); `anon` không có quyền gì. `lesson`, `lesson_content`: đọc khi published. `vn_error_rule`: ai cũng đọc. Ghi bài học và `vn_error_rule`: chỉ service role (bỏ qua RLS).
-- **Storage:** bucket `lessons` public; bucket `recordings` private, policy `insert/select/delete` cho `authenticated` khi `(storage.foldername(name))[1] = auth.uid()::text`; không có policy `update`.
+- **Storage:** bucket `lessons` public; bucket `recordings` private, chỉ policy `insert` cho `authenticated` khi `(storage.foldername(name))[1] = auth.uid()::text`; đọc (URL ký ≤ 1 giờ) và xóa làm ở server bằng khóa secret (quyết định #13).
 - **API / server:** không có route mới. `src/lib/supabase/`: `database.types.ts` (sinh), `client.ts` (tạo client có kiểu từ biến môi trường), `recordings.ts` (`recordingPath(userId, fileName)`, `createRecordingSignedUrl(client, path, expiresIn = 3600)` kẹp tối đa 3600).
 - **UI:** không có.
 - **Dịch vụ ngoài, biến môi trường:** Docker (đã có), Supabase CLI (gói npm). Biến: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` (tên cuối cùng chốt theo output `supabase status` của CLI ở pha cooking). Giá trị local lấy từ `supabase status`; không cần khóa cloud.

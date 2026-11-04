@@ -48,7 +48,8 @@ Cấu trúc này được chốt dần qua E00-US01 và E00-US03; story nào tha
 - Nội dung bài học: `lesson` + `lesson_content.payload` (JSONB, chỉ đọc, có phiên bản) theo schema `packages/lesson-schema`.
 - Dữ liệu người dùng: bảng chuẩn hóa có RLS — `profile`, `lesson_progress`, `test_attempt`, `summary_attempt`, `speech_attempt`, `phoneme_stat`, `vocab_item`, `daily_activity`, `score_report`.
 - Bảng tham chiếu: `vn_error_rule`.
-- Storage: bucket `lessons` công khai, đường dẫn `<slug>/v<version>/<file>`, `lesson.media` lưu đường dẫn trong bucket; bucket `recordings` riêng tư, đường dẫn `<user_id>/<file>.wav`, chỉ đọc qua `createRecordingSignedUrl()` (≤ 1 giờ) trong `src/lib/supabase/recordings.ts`.
+- Storage: bucket `lessons` công khai, đường dẫn `<slug>/v<version>/<file>`, `lesson.media` lưu đường dẫn trong bucket; bucket `recordings` riêng tư, đường dẫn `<user_id>/<file>.wav`, người dùng chỉ được tải lên thư mục của mình (không có policy select/delete); đọc qua URL ký ≤ 1 giờ do server tạo bằng `createRecordingSignedUrl()` (`src/lib/supabase/recordings.ts`) với khóa secret; xóa bản ghi cũng làm ở server.
+- Điểm số (`test_attempt.score`, điểm trong `speech_attempt`, `phoneme_stat`, `daily_activity`) hiện chủ nhân tự ghi được qua RLS; story chấm điểm (E04, E05) nên chuyển phần ghi điểm sang server/service role nếu cần chống sửa điểm.
 - Ghi bài học, `vn_error_rule`: chỉ service role. Dữ liệu người dùng: chủ nhân (`user_id = auth.uid()`); khóa ngoại tới `auth.users` ON DELETE CASCADE.
 - Chi tiết cột: `docs/plan/03-software-plan.md` mục 3.
 

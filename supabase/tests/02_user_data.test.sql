@@ -1,5 +1,5 @@
 begin;
-select plan(52);
+select plan(55);
 
 insert into auth.users (id, email) values
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'a@test.local'),
@@ -170,6 +170,16 @@ values ('dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaa
 reset role;
 select throws_ok($$insert into public.speech_attempt (user_id, lesson_id, segment_id, mode, audio_path)
 values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', (select id from public.lesson where slug = 'standup-delay-b1'), 's1', 'shadowing', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/x.wav')$$, '23514', null, 'speech_attempt: audio_path phải thuộc user_id');
+
+select throws_ok($$insert into public.speech_attempt (user_id, lesson_id, segment_id, mode, audio_path)
+values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', (select id from public.lesson where slug = 'standup-delay-b1'), 's1', 'shadowing', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/sub/x.wav')$$, '23514', null, 'speech_attempt: audio_path không có thư mục con');
+
+-- Nhánh with check của policy update: A không chuyển dòng của mình sang B.
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated"}';
+select throws_ok($$update public.profile set user_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' where user_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'$$, '42501', null, 'profile: A không chuyển dòng của mình sang B');
+select throws_ok($$update public.vocab_item set user_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' where user_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'$$, '42501', null, 'vocab_item: A không chuyển dòng của mình sang B');
+reset role;
 
 select * from finish();
 rollback;

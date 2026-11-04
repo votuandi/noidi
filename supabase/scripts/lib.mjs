@@ -59,9 +59,10 @@ export function listSeedFiles() {
 }
 
 export function supabaseStatus() {
-  if (process.env.SUPABASE_URL && process.env.SUPABASE_SECRET_KEY) {
+  const envUrl = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (envUrl && process.env.SUPABASE_SECRET_KEY) {
     return {
-      apiUrl: process.env.SUPABASE_URL,
+      apiUrl: envUrl,
       secretKey: process.env.SUPABASE_SECRET_KEY,
       publishableKey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
     };

@@ -29,7 +29,7 @@
           "t": "Yesterday",
           "s": 110,
           "e": 720,
-          "ipa": "ˈjestədeɪ"
+          "ipa": "ˈjestərdeɪ"
         },
         {
           "t": "I",
@@ -54,13 +54,13 @@
           "t": "login",
           "s": 1395,
           "e": 1805,
-          "ipa": "ˈlɒɡɪn"
+          "ipa": "ˈlɑːɡɪn"
         },
         {
           "t": "flow.",
           "s": 1805,
           "e": 2276,
-          "ipa": "ˈfləʊ"
+          "ipa": "ˈfloʊ"
         }
       ],
       "shadow": true
@@ -90,7 +90,7 @@
           "t": "are",
           "s": 3416,
           "e": 3531,
-          "ipa": "ə",
+          "ipa": "ər",
           "weak": true
         },
         {
@@ -191,7 +191,7 @@
           "t": "ask",
           "s": 8796,
           "e": 9131,
-          "ipa": "ˈɑːsk"
+          "ipa": "ˈæsk"
         },
         {
           "t": "Priya",
@@ -256,7 +256,7 @@
           "t": "deliver",
           "s": 11984,
           "e": 12399,
-          "ipa": "dɪˈlɪvə"
+          "ipa": "dɪˈlɪvər"
         },
         {
           "t": "by",
@@ -274,7 +274,7 @@
           "t": "afternoon.",
           "s": 13124,
           "e": 13932,
-          "ipa": "ˌɑːftəˈnuːn"
+          "ipa": "ˌæftərˈnuːn"
         }
       ],
       "shadow": true
@@ -368,7 +368,7 @@
     },
     {
       "term": "deliver",
-      "ipa": "dɪˈlɪvə",
+      "ipa": "dɪˈlɪvər",
       "vi": "bàn giao",
       "segmentId": "s5",
       "startMs": 11984,

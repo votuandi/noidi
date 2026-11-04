@@ -290,7 +290,7 @@ export function createPublicSupabaseClient(): AppSupabaseClient {
 
 ### Bước 6 — Test pgTAP
 
-- [ ] Xong
+- [x] Xong
 - **File:** `supabase/tests/00_schema.test.sql` … `04_seed.test.sql` (tạo). Mỗi file: `begin; select plan(N); … select * from finish(); rollback;`. Dữ liệu dựng bằng quyền postgres trước khi `set local role`. Dùng 2 user cố định trong mọi file:
   - A = `'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'` (`a@test.local`), B = `'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'` (`b@test.local`), chèn `insert into auth.users (id, email) values (...)`.
   - Đóng vai A: `set local role authenticated; set local request.jwt.claims = '{"sub":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","role":"authenticated"}';`. Đóng vai khách: `set local role anon; set local request.jwt.claims = '{"role":"anon"}';`. Quay lại postgres: `reset role;`.

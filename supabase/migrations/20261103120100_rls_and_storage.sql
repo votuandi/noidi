@@ -67,7 +67,9 @@ create policy "score_report: chủ nhân thêm" on public.score_report
 -- Storage ----------------------------------------------------------------------
 -- Bucket khai báo ở đây (ngoài supabase/config.toml) để staging/production có cùng bucket khi áp migration.
 -- `lessons`: công khai, đọc qua URL public/CDN, không cần policy select; chỉ service role ghi.
--- `recordings`: riêng tư; object nằm ở "<user_id>/<tên file>"; chủ nhân thêm, đọc (để tạo URL ký), xóa.
+-- `recordings`: riêng tư; object nằm ở "<user_id>/<tên file>". Người dùng chỉ được THÊM vào thư mục của mình.
+--   Không có policy select/delete cho authenticated: nếu có, chủ nhân tự tải thẳng hoặc tự ký URL với thời hạn
+--   tùy ý. Ký URL (≤ 1 giờ, createRecordingSignedUrl) và xóa bản ghi chỉ làm ở server bằng khóa secret.
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values
@@ -81,11 +83,3 @@ on conflict (id) do update set
 create policy "recordings: chủ nhân thêm" on storage.objects
   for insert to authenticated
   with check (bucket_id = 'recordings' and (storage.foldername(name))[1] = (select auth.uid())::text);
-
-create policy "recordings: chủ nhân đọc" on storage.objects
-  for select to authenticated
-  using (bucket_id = 'recordings' and (storage.foldername(name))[1] = (select auth.uid())::text);
-
-create policy "recordings: chủ nhân xóa" on storage.objects
-  for delete to authenticated
-  using (bucket_id = 'recordings' and (storage.foldername(name))[1] = (select auth.uid())::text);
