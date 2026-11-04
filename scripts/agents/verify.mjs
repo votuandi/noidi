@@ -2,7 +2,7 @@
 // Lệnh xác minh của /run-story, dùng chung trong và ngoài sandbox Codex.
 // Sandbox Codex trên Windows chạy dưới user riêng nên npm/npx lỗi EPERM; gọi thẳng bằng node thì chạy được.
 //
-//   node scripts/agents/verify.mjs                  -> lint, types, test, schema, seed, pipeline, build
+//   node scripts/agents/verify.mjs                  -> lint, types, test, schema, seed, skills, pipeline, build
 //   node scripts/agents/verify.mjs types lint       -> chỉ các bước nêu tên
 //   node scripts/agents/verify.mjs db              -> pgTAP + kiểu DB (cần Docker, npm run db:start)
 //
@@ -27,6 +27,7 @@ const STEPS = {
   test: [["node_modules/vitest/vitest.mjs", "run"]],
   schema: [["packages/lesson-schema/scripts/check.mjs"]],
   seed: [["supabase/scripts/seed-sql.mjs", "--check"]],
+  skills: [["scripts/agents/sync-skills.mjs", "--check"]],
   // Cần Docker và Supabase local đang chạy (npm run db:start); không chạy được trong sandbox Codex.
   db: [[SUPABASE, "test", "db"], ["supabase/scripts/db-types.mjs", "--check"]],
   pipeline: [[PYTHON, "-m", "pytest"]],
