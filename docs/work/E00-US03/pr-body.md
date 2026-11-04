@@ -45,10 +45,10 @@ Không có.
 
 ### Trước khi merge
 
-- [ ] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
+- [x] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
 
 ### Review
 
-Chưa review.
+**approved** sau 2 vòng (subagent `story-reviewer`, ngữ cảnh sạch). Vòng 1: 1 major — người dùng tự ký URL `recordings` với hạn tùy ý; đã sửa theo phương án được duyệt: chỉ giữ policy insert, URL ký ≤ 1 giờ và xóa bản ghi làm ở server bằng khóa secret. Các minor/nit đã sửa (IPA giọng Mỹ, test nhánh WITH CHECK, siết `audio_path`, lỗi CLI rõ hơn). Còn lại để story sau: chuyển phần ghi điểm sang server (E04/E05). Chi tiết: `docs/work/E00-US03/review.md`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)

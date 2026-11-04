@@ -3,6 +3,10 @@ import type { AppSupabaseClient } from "./client";
 export const RECORDINGS_BUCKET = "recordings";
 export const MAX_SIGNED_URL_SECONDS = 3600;
 
+/**
+ * Đường dẫn bản ghi trong bucket `recordings`: "<userId>/<fileName>".
+ * Người dùng chỉ có quyền insert, nên tải lên không dùng `upsert` và mỗi lượt ghi dùng một tên file mới.
+ */
 export function recordingPath(userId: string, fileName: string): string {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId)
     || !/^[A-Za-z0-9._-]+\.wav$/.test(fileName) || fileName.startsWith(".")) {
