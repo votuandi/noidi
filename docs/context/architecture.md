@@ -11,7 +11,8 @@
 - `pipeline/`: dự án `uv` (Python 3.12, Typer), lệnh `noidi validate`, đọc thẳng `packages/lesson-schema/lesson.schema.json`.
 - Vitest (unit), pytest (pipeline), GitHub Actions CI (`web`: lint, kiểu, test, schema, build; `pipeline`: pytest). Node 24.
 - Chưa triển khai: chỉ chạy local. Vercel + Supabase staging ở E08-US01, production ở E08-US02.
-- Chưa có: DB, đăng nhập, E2E.
+- Supabase local (CLI 2.121.0 qua npm, Docker): 12 bảng có RLS trong `supabase/migrations/`, test pgTAP trong `supabase/tests/`, seed 2 bài trong `supabase/seed/`; kiểu DB ở `src/lib/supabase/database.types.ts` (CI job `db` kiểm tra lệch).
+- Chưa có: đăng nhập, E2E.
 - **Next.js 16.4 khác dữ liệu huấn luyện của agent.** Trước khi dùng API Next.js (route, cache, metadata, server actions…), đọc hướng dẫn trong `node_modules/next/dist/docs/`.
 
 ## Kiến trúc đích
@@ -47,6 +48,8 @@ Cấu trúc này được chốt dần qua E00-US01 và E00-US03; story nào tha
 - Nội dung bài học: `lesson` + `lesson_content.payload` (JSONB, chỉ đọc, có phiên bản) theo schema `packages/lesson-schema`.
 - Dữ liệu người dùng: bảng chuẩn hóa có RLS — `profile`, `lesson_progress`, `test_attempt`, `summary_attempt`, `speech_attempt`, `phoneme_stat`, `vocab_item`, `daily_activity`, `score_report`.
 - Bảng tham chiếu: `vn_error_rule`.
+- Storage: bucket `lessons` công khai, đường dẫn `<slug>/v<version>/<file>`, `lesson.media` lưu đường dẫn trong bucket; bucket `recordings` riêng tư, đường dẫn `<user_id>/<file>.wav`, chỉ đọc qua `createRecordingSignedUrl()` (≤ 1 giờ) trong `src/lib/supabase/recordings.ts`.
+- Ghi bài học, `vn_error_rule`: chỉ service role. Dữ liệu người dùng: chủ nhân (`user_id = auth.uid()`); khóa ngoại tới `auth.users` ON DELETE CASCADE.
 - Chi tiết cột: `docs/plan/03-software-plan.md` mục 3.
 
 ## Âm thanh
@@ -59,3 +62,4 @@ Cấu trúc này được chốt dần qua E00-US01 và E00-US03; story nào tha
 
 - Biến công khai: tiền tố `NEXT_PUBLIC_`. Khóa dịch vụ chỉ dùng ở server.
 - Mọi biến mới ghi vào `.env.example`. `.env*` khác bị gitignore.
+- Supabase: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (công khai), `SUPABASE_SECRET_KEY` (chỉ server/script).

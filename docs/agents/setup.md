@@ -59,7 +59,8 @@ codex exec --help     # cần có -s/--sandbox, -o/--output-last-message và l�
 ```bash
 node scripts/agents/story.mjs next                 # story nên làm tiếp
 node scripts/agents/story.mjs resolve e00-us01     # xem nhánh, pha gợi ý
-node scripts/agents/verify.mjs                     # lint, types, test, schema, pipeline, build
+node scripts/agents/verify.mjs                     # lint, types, test, schema, seed, pipeline, build
+node scripts/agents/verify.mjs db                  # pgTAP + kiểu DB (cần npm run db:start)
 scripts/agents/codex-implement.sh                  # in cách dùng
 ```
 

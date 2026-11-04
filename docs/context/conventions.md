@@ -16,6 +16,8 @@
 
 - Unit: Vitest, file `*.test.ts` cạnh file nguồn (thiết lập ở E00-US01).
 - Python (pipeline): pytest trong `pipeline/tests/`.
+- RLS: pgTAP trong `supabase/tests/NN_<tên>.test.sql`; mỗi bảng mới có test "A không đọc/sửa/xóa được dữ liệu B". Chạy: `npm run db:test`.
+- Thêm migration → `npm run db:reset` rồi `npm run db:types`, commit cả `database.types.ts`.
 - E2E: Playwright trong `tests/e2e/`, đặt tên theo story: `e03-us04-player.spec.ts`.
 - Mỗi AC có ít nhất một kiểm thử tự động, trừ khi `cooking.md` ghi lý do chỉ kiểm tay.
 - Sửa `lesson.schema.json` → chạy `npm run schema:generate` và commit cả file kiểu sinh ra; thêm fixture đúng/sai trong `packages/lesson-schema/fixtures/`.
@@ -42,8 +44,9 @@
 | Kiểm tra kiểu | `npm run typecheck` |
 | Test | `npm test` |
 | Build | `npm run build` |
-| Kiểm tra toàn bộ (lint, kiểu, test, schema, pytest) | `npm run check` |
+| Kiểm tra toàn bộ (lint, kiểu, test, schema, seed, pytest) | `npm run check` |
 | Schema bài học | `npm run schema:check` · `npm run schema:generate` |
 | Pytest | `npm run pipeline:test` |
+| DB local | `npm run db:start` · `npm run db:reset` · `npm run db:types` · `npm run db:check` |
 | Tra story | `node scripts/agents/story.mjs resolve <ID>` |
 | Story tiếp theo (ưu tiên story đang dở) | `node scripts/agents/story.mjs next` |
