@@ -1,0 +1,42 @@
+{
+  "$comment": "Nguồn chuẩn của skill dùng chung. Sửa skill ở docs/agents/skills/<tên>/ rồi chạy: node scripts/agents/sync-skills.mjs. claude → .claude/skills/, codex → .agents/skills/. Skill trong 'local' là riêng từng agent (không đồng bộ).",
+  "local": ["run-story"],
+  "skills": {
+    "apple-design": {
+      "targets": ["claude", "codex"],
+      "use": "Pha 2 (cooking) story có UI; design-system.md thắng khi mâu thuẫn"
+    },
+    "receiving-code-review": {
+      "targets": ["claude", "codex"],
+      "use": "Pha 5b: kiểm chứng phát hiện review trước khi sửa (Codex: chế độ --review)",
+      "source": "https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/receiving-code-review",
+      "license": "MIT"
+    },
+    "systematic-debugging": {
+      "targets": ["claude", "codex"],
+      "use": "Lỗi khó hoặc test fail chưa rõ nguyên nhân (Codex: chế độ --fix)",
+      "source": "https://github.com/obra/superpowers/tree/22f0b463e7a5e579904dd6211a520321035526f7/skills/systematic-debugging",
+      "license": "MIT"
+    },
+    "react-best-practices": {
+      "targets": ["claude", "codex"],
+      "use": "Cooking/implement/review story React-Next: chỉ đọc SKILL.md và rules/<quy tắc> được cooking nêu; tài liệu Next trong node_modules/next/dist/docs/ thắng khi mâu thuẫn",
+      "source": "https://github.com/vercel-labs/agent-skills/tree/1a2c79d4e6c4a2283dc2c614b6538cbe1ed5ca62/skills/react-best-practices",
+      "license": "MIT",
+      "omitted": ["AGENTS.md (bản gộp 108 KB của rules/, bỏ để không nạp nhầm)"]
+    },
+    "composition-patterns": {
+      "targets": ["claude", "codex"],
+      "use": "Khi dựng component dùng chung (src/components/ui/, trình phát): chỉ đọc rules/<quy tắc> cần",
+      "source": "https://github.com/vercel-labs/agent-skills/tree/1a2c79d4e6c4a2283dc2c614b6538cbe1ed5ca62/skills/composition-patterns",
+      "license": "MIT",
+      "omitted": ["AGENTS.md (bản gộp của rules/)"]
+    },
+    "web-design-guidelines": {
+      "targets": ["claude"],
+      "use": "Kiểm tra UI (ui-verifier, story-reviewer) story có giao diện. Cần mạng để tải quy tắc nên không cài cho Codex",
+      "source": "https://github.com/vercel-labs/agent-skills/tree/1a2c79d4e6c4a2283dc2c614b6538cbe1ed5ca62/skills/web-design-guidelines",
+      "license": "MIT"
+    }
+  }
+}

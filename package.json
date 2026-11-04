@@ -26,7 +26,7 @@
     "db:types": "node supabase/scripts/db-types.mjs",
     "db:test": "supabase test db",
     "db:check": "node scripts/agents/verify.mjs db",
-    "check": "node scripts/agents/verify.mjs lint types test schema seed pipeline"
+    "check": "node scripts/agents/verify.mjs lint types test schema seed skills pipeline"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.118.0",

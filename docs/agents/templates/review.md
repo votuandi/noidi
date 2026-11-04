@@ -29,9 +29,11 @@ updated: <YYYY-MM-DD>
 
 ## Phát hiện
 
-| # | Mức | Vị trí | Vấn đề | Đề xuất | Người sửa |
-| --- | --- | --- | --- | --- | --- |
-| 1 | blocker / major / minor / nit | `src/...:42` | | | điều phối viên / implementer |
+| # | Mức | Vị trí | Vấn đề | Đề xuất | Người sửa | Trạng thái (vòng 2+) |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | blocker / major / minor / nit | `src/...:42` | | | điều phối viên / implementer | đã sửa / chưa sửa / hoãn / không còn áp dụng |
+
+Mốc diff của vòng này: `<SHA đầu>..<SHA cuối>`.
 
 ## Kiểm tra UI
 

@@ -49,6 +49,8 @@ Nguyên tắc: **agent mạnh về suy luận làm phần cần hiểu và quy�
 
 Vì sao Claude Code điều phối: pha 1–2 cần hỏi đáp với bạn và hiểu toàn bộ ngữ cảnh — nơi một lần suy nghĩ kỹ tiết kiệm nhiều lần sửa. Pha 3 là phần tốn token nhất; Codex làm theo `cooking.md` tự đủ nên không cần khám phá lại repo. Pha 5 do Claude làm để có cặp mắt khác với người viết code.
 
+Ranh giới khi Codex không chạy được một phần việc (sandbox không có Docker, không có mạng): điều phối viên **chỉ** làm phần cần Docker/mạng hoặc cần quyết định bảo mật (migration, policy, dữ liệu mẫu cần công cụ ngoài) và ghi vào mục **Đã chuẩn bị** của `cooking.md`; phần viết code thuần vẫn giao Codex. Bước xác minh cần Docker do điều phối viên chạy; lỗi lớn giao lại Codex bằng `--fix`.
+
 Vì sao Codex chỉ là dự phòng: trong sandbox trên Windows, Codex không có mạng, không dùng được `gh`, và `git` phải kèm `-c safe.directory=*`, nên pha 0, 4, 5 không tự chạy trọn được. Trong phiên tương tác, các lệnh đó cần bạn duyệt chạy ngoài sandbox.
 
 Không có Codex trên máy, hoặc Codex lỗi do hạn mức/đăng nhập: pha 3 do một subagent của Claude Code làm, chỉ nhận `cooking.md` làm đầu vào.
@@ -62,22 +64,24 @@ Hai agent không dùng chung phiên: mọi ngữ cảnh đi qua file trong `docs
 | Trạng thái pha | Frontmatter của story, `plan.md`, `cooking.md`, `review.md` | Commit ngay từ đầu pha 1 để đổi agent, đổi máy vẫn tiếp tục được |
 | Link PR | `pr:` trong frontmatter `cooking.md` | Cho biết pha 4 đã xong |
 | Báo cáo implement | `implement-report.md`, chỉ nối thêm vào cuối | Khối cuối là lần chạy mới nhất; Kiểm tra UI không bị đè |
-| Phiên Codex | `codex-session` (gitignore) | `--fix` và `--review` tiếp tục phiên này, không đọc lại từ đầu |
+| Phiên Codex | `codex-session` (gitignore), lịch sử ở `codex-sessions.log` | `--fix` và `--review` tiếp tục phiên này (giữ ngữ cảnh, không đọc lại file). Lần implement mặc định mở phiên mới (khởi động lạnh có chủ đích); id cũ vẫn còn trong `codex-sessions.log` |
 | Log xác minh | `verify.log` (gitignore) | Truyền đường dẫn cho `--fix`, không dán nội dung |
 
 ## Skill và MCP dùng ở đâu
 
 | Pha | Công cụ | Ghi chú |
 | --- | --- | --- |
-| 1 Plan | Subagent `Explore` (Claude) để quét code; tài liệu Next.js trong `node_modules/next/dist/docs/`; skill `engineering:architecture` (ADR) khi story cần chọn công nghệ, nếu có | Next.js 16.4 có thay đổi lớn — luôn đọc docs cục bộ |
-| 2 Cooking | Skill `apple-design`; [`docs/context/design-system.md`](../context/design-system.md); [`checklists/ui-spec.md`](checklists/ui-spec.md); skill `engineering:testing-strategy` nếu có | UI phải ghi đủ màu, bố cục, kích thước px, trạng thái. `apple-design` mâu thuẫn với `design-system.md` (ví dụ font hệ thống) → `design-system.md` thắng |
+| 1 Plan | Grep/Read trực tiếp khi repo nhỏ; subagent `Explore` (Claude) khi cần quét rộng; tài liệu Next.js trong `node_modules/next/dist/docs/`; skill `engineering:architecture` (ADR) khi story cần chọn công nghệ, nếu có | Next.js 16.4 có thay đổi lớn — luôn đọc docs cục bộ |
+| 2 Cooking | Skill `apple-design`; story React/Next: nêu quy tắc cụ thể của `react-best-practices` / `composition-patterns` để Codex áp dụng; [`docs/context/design-system.md`](../context/design-system.md); [`checklists/ui-spec.md`](checklists/ui-spec.md); skill `engineering:testing-strategy` nếu có | UI phải ghi đủ màu, bố cục, kích thước px, trạng thái. `apple-design` mâu thuẫn với `design-system.md` (ví dụ font hệ thống) → `design-system.md` thắng |
 | 3 Implement | Codex; `node scripts/agents/verify.mjs` | Gói npm mới do điều phối viên cài trước (sandbox Codex không có mạng, `npm`/`npx` báo EPERM) |
-| 3b Kiểm tra UI | Playwright MCP (subagent `ui-verifier`) | Chụp 375 / 768 / 1280 px, đọc lỗi console |
+| 3b Kiểm tra UI | Playwright MCP (subagent `ui-verifier`); skill `web-design-guidelines` | Chụp 375 / 768 / 1280 px, đọc lỗi console |
+| 3c Sửa lỗi | Skill `systematic-debugging` (cả Codex khi `--fix`) | Tìm nguyên nhân gốc trước khi sửa |
 | 4 PR | `gh` CLI | Rẻ token hơn MCP GitHub |
-| 5 Review | Subagent `story-reviewer`; skill `code-review` nếu có; [`checklists/review.md`](checklists/review.md) | Chỉ đọc diff + AC + `cooking.md` |
+| 5 Review | Subagent `story-reviewer`; [`checklists/review.md`](checklists/review.md) | Chỉ đọc diff (bỏ file sinh tự động) + AC + `cooking.md` |
+| 5b Sửa sau review | Skill `receiving-code-review` (cả Codex khi `--review`) | Kiểm chứng phát hiện trước khi sửa |
 | DB (từ E00-US03) | Supabase CLI; Supabase MCP chỉ ở chế độ read-only, project staging | Không bao giờ chạy lệnh ghi lên production |
 
-Skill ghi "nếu có" là skill cài theo người dùng, không nằm trong repo; thiếu thì playbook vẫn chạy nhờ checklist riêng. Trong repo chỉ có `run-story` và `apple-design`, có ở cả hai agent.
+Skill dùng chung nằm ở [`skills/`](skills/README.md) (nguồn chuẩn, đồng bộ sang `.claude/skills/` và `.agents/skills/` bằng `node scripts/agents/sync-skills.mjs`). `run-story` là skill riêng của từng agent. Skill ghi "nếu có" là skill cài theo người dùng, không nằm trong repo; thiếu thì playbook vẫn chạy nhờ checklist riêng.
 
 Cài đặt một lần: [`setup.md`](setup.md).
 
@@ -85,11 +89,20 @@ Cài đặt một lần: [`setup.md`](setup.md).
 
 1. Mỗi phiên một story; xong thì `/clear` (Claude Code) hoặc mở phiên mới (Codex).
 2. Chỉ đọc: file story, `docs/context/*.md`, và đoạn cần thiết của `docs/plan/*` (dùng `grep`, không đọc cả file).
-3. Quét code bằng subagent `Explore`, nhận lại đường dẫn + tóm tắt, không đổ cả file vào ngữ cảnh chính.
-4. `cooking.md` phải **tự đủ**: người implement không cần đọc plan hay khám phá repo.
-5. Review chỉ đọc `git diff main...HEAD`, AC và `cooking.md`.
-6. Lệnh kiểm tra in gọn: chỉ lấy phần lỗi (`| tail -n 60`).
+3. Quét code: repo còn nhỏ hoặc biết file cần đọc → Grep/Read trực tiếp vài file; chỉ dùng subagent `Explore` khi phải quét rộng, và chỉ nhận đường dẫn + tóm tắt.
+4. `cooking.md` phải **tự đủ** nhưng **không viết code hộ**: ghi chữ ký, file, giá trị bắt buộc, test; trỏ tới file đã có thay vì chép lại. Mục tiêu dưới khoảng 15 KB cho story 5 điểm.
+5. Review chỉ đọc diff (bỏ file sinh tự động, xem `05-review.md`), AC và `cooking.md`. Vòng sau: reviewer **mới** với diff kể từ vòng trước, không resume reviewer cũ.
+6. Lệnh kiểm tra in gọn: chỉ lấy phần lỗi (`| tail -n 60`). Lệnh CLI in dài (Supabase, build, Docker…) → ghi ra file rồi `grep`/`tail`, không đổ thẳng vào ngữ cảnh.
 7. Trạng thái lưu ra file, phiên sau tiếp tục từ file — không làm lại.
+
+## Quy tắc thao tác (cho điều phối viên)
+
+1. Sửa file bằng tool Edit/Write hoặc script viết ra file. Không dùng `node -e` dài với `String.replace` để sửa file (`$'`, `$&` trong chuỗi thay thế bị hiểu là ký hiệu đặc biệt; escape `
+` dễ sai) — cần thay chuỗi trong script thì dùng `split(a).join(b)`.
+2. Không gọi `python` trên máy Windows của repo (có thể treo chờ stdin); dùng `node`.
+3. Mỗi lệnh xác minh chạy riêng, đầu ra ghi vào file (`verify.log`…); không gộp nhiều bước dài bằng `&&` trong một lệnh.
+4. Lệnh chờ lâu (Codex, CI, `supabase start`) chạy nền và chờ tín hiệu xong, không thăm dò liên tục.
+5. Sau khi PR merge: `node scripts/agents/story.mjs cleanup` (về `main`, pull, xóa nhánh story đã merge).
 
 ## Quy tắc an toàn
 

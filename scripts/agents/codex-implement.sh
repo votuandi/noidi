@@ -6,6 +6,7 @@
 #   scripts/agents/codex-implement.sh <ID> --review        # sửa phát hiện trong review.md (người sửa: implementer)
 #
 # --fix và --review tiếp tục phiên Codex trước (lưu ở $WORK/codex-session) nên không phải đọc lại từ đầu.
+# Lần chạy mặc định mở phiên mới (khởi động lạnh có chủ đích); mọi id phiên được nối vào $WORK/codex-sessions.log.
 # Báo cáo mỗi lần chạy được nối vào cuối implement-report.md, không đè lên Kiểm tra UI hay link PR.
 #
 # Mã thoát: 0 xong · 2 sai tham số · 3 không có codex · 4 codex lỗi hoặc không báo cáo (xem $WORK/codex.log).
@@ -33,13 +34,16 @@ Quy tắc:
 - Không thêm tính năng, thư viện, file ngoài "Bản đồ thay đổi". Không sửa file trong mục "Không được làm".
 - Không cài gói (đã cài sẵn). Không commit, không push, không đổi nhánh.
 - Next.js 16.4 khác kiến thức cũ: tra node_modules/next/dist/docs/ khi dùng API Next.js.
-- Sandbox không có mạng và npm/npx báo EPERM. Xác minh bằng: node scripts/agents/verify.mjs [lint types test schema pipeline build]. Git chỉ dùng để đọc, dạng: git -c safe.directory=* status.
-- Spec sai hoặc bất khả thi: dừng ở bước đó, ghi vào mục "Chặn" của báo cáo, không tự thiết kế lại.
+- Sandbox không có mạng và npm/npx báo EPERM. Xác minh bằng: node scripts/agents/verify.mjs [lint types test schema seed skills pipeline build] (bước db cần Docker, không chạy trong sandbox). Git chỉ dùng để đọc, dạng: git -c safe.directory=* status.
+- Skill: chỉ mở skill mà cooking.md nêu tên (.agents/skills/<tên>/SKILL.md và đúng file rules/<quy tắc>.md được nêu), không tự khám phá skill khác. Chế độ --fix: dùng skill systematic-debugging. Chế độ --review: dùng skill receiving-code-review.
+- Lệch nhỏ so với spec (chỉ có một cách hợp lý): tự quyết, ghi dòng "Ruling: <quyết định> — <lý do> — <cái giá nếu sai>" trong mục Ghi chú cho reviewer, rồi làm tiếp.
+- Dừng ở bước đó và ghi mục "Chặn" (không tự thiết kế lại) CHỈ KHI: đụng bảo mật/phân quyền, phải đổi schema DB hoặc hợp đồng API, cần thư viện mới, thao tác phá hủy dữ liệu, hoặc spec sai đến mức mọi cách làm đều là đoán.
+- Bước cần Docker hoặc mạng: viết code, ghi "chưa xác minh được" trong báo cáo, không đánh [x].
 Không tự ghi implement-report.md. Tin nhắn cuối cùng của bạn CHÍNH LÀ báo cáo, gồm các mục:
 ### Các bước đã xong (số bước + file đã đổi)
-### Lệnh xác minh (lint, types, test, schema, pipeline, build: đạt/lỗi, trích lỗi ngắn)
+### Lệnh xác minh (lint, types, test, schema, seed, skills, pipeline, build: đạt/lỗi, trích lỗi ngắn)
 ### Chặn (để trống nếu không có)
-### Ghi chú cho reviewer (chỗ khó, giả định đã dùng)
+### Ghi chú cho reviewer (chỗ khó, giả định đã dùng, các dòng Ruling:)
 EOF
 
 case "$MODE" in
@@ -83,7 +87,10 @@ if [[ $STATUS -ne 0 || ! -s "$LAST" ]]; then
 fi
 
 NEW_SESSION="$(sed -n 's/^session id: //p' "$WORK/codex.log" | head -n 1 | tr -d '\r')"
-[[ -z "$NEW_SESSION" ]] || printf '%s\n' "$NEW_SESSION" > "$SESSION_FILE"
+if [[ -n "$NEW_SESSION" ]]; then
+  printf '%s\n' "$NEW_SESSION" > "$SESSION_FILE"
+  printf '%s %s %s\n' "$(date '+%Y-%m-%d %H:%M')" "${MODE:-implement}" "$NEW_SESSION" >> "$WORK/codex-sessions.log"
+fi
 
 {
   printf '\n## Codex · %s · %s\n\n' "${MODE:-implement}" "$(date '+%Y-%m-%d %H:%M')"

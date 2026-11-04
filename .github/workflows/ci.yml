@@ -32,6 +32,8 @@ jobs:
         run: npm test
       - name: Kiểm tra schema
         run: npm run schema:check
+      - name: Skill của agent khớp nguồn
+        run: node scripts/agents/sync-skills.mjs --check
       - name: Build
         run: npm run build
 

@@ -30,5 +30,5 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts"
   ],
-  "exclude": ["node_modules", "pipeline"]
+  "exclude": ["node_modules", "pipeline", "docs/agents/skills", ".claude/skills", ".agents/skills"]
 }

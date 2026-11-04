@@ -8,7 +8,7 @@ Mục tiêu: một `docs/work/<ID>/plan.md` mà bạn đã duyệt, không còn 
 - `docs/context/architecture.md`, `docs/context/conventions.md`; thêm `docs/context/design-system.md` nếu story có UI.
 - Story phụ thuộc: chỉ đọc phần **Tiêu chí chấp nhận** và `docs/work/<dep>/plan.md` mục Giải pháp nếu có.
 - Phần liên quan của `docs/plan/02-content-plan.md` hoặc `03-software-plan.md`: tìm bằng `grep -n`, chỉ đọc đoạn cần.
-- Code hiện có: dùng subagent `Explore` (Claude Code) hoặc `rg` có giới hạn, lấy về đường dẫn + tóm tắt.
+- Code hiện có: biết file cần đọc hoặc repo còn nhỏ → Grep/Read trực tiếp vài file (rẻ nhất); chỉ dùng subagent `Explore` (Claude Code) khi phải quét rộng nhiều thư mục; Codex dùng `rg` có giới hạn. Chỉ lấy về đường dẫn + tóm tắt.
 - Với Next.js: đọc hướng dẫn tương ứng trong `node_modules/next/dist/docs/` trước khi đề xuất API (bản 16.4 khác dữ liệu huấn luyện).
 
 ## Các bước
@@ -29,14 +29,15 @@ Mục tiêu: một `docs/work/<ID>/plan.md` mà bạn đã duyệt, không còn 
    - [ ] Biết mọi bảng/trường dữ liệu, API, file sẽ đụng tới.
    - [ ] UI (nếu có): biết các màn hình, trạng thái, nội dung chữ chính.
    - [ ] Biết dịch vụ ngoài, biến môi trường, khóa cần có — và bạn đã có hay chưa.
-   - [ ] Đã liệt kê rõ phần **ngoài phạm vi**.
+   - [ ] Đã liệt kê rõ phần **ngoài phạm vi** và một dòng **anti-goal** (điều gì khiến story thất bại dù vẫn chạy đúng kỹ thuật).
+   - [ ] Đã viết **Trọng tâm review**: 3–5 tình huống lỗi mà AC không nhắc nhưng dễ gặp, mỗi tình huống có cách kiểm thử. Story có dữ liệu riêng tư/phân quyền: luôn có câu "client có tự vượt qua giới hạn này được không (gọi thẳng API bằng khóa công khai + phiên của mình)?".
    - [ ] Không còn chữ `TODO`, `?`, `chưa rõ` trong plan.
 
-5. **Viết plan** theo mẫu: hiểu story, hiện trạng code, quyết định, phạm vi, giải pháp (kèm phương án đã loại và lý do), thiết kế mức khái niệm, bảng AC → cách đáp ứng → cách kiểm thử, rủi ro, chia bước lớn.
+5. **Viết plan** theo mẫu: hiểu story, hiện trạng code, quyết định, phạm vi (kèm anti-goal), giải pháp (kèm phương án đã loại và lý do), thiết kế mức khái niệm, bảng AC → cách đáp ứng → cách kiểm thử, trọng tâm review, rủi ro, chia bước lớn.
 
    Story cần chọn công nghệ (ví dụ E00-US05) → viết thêm ADR vào `docs/adr/NNNN-<tên>.md` (skill `architecture` nếu có).
 
-6. **Cổng duyệt.** Tóm tắt plan cho bạn trong 5–8 dòng, rồi hỏi: *Duyệt* / *Sửa (ghi chú)* / *Dừng*.
+6. **Cổng duyệt.** Tóm tắt plan cho bạn trong 5–8 dòng (mở đầu bằng một câu nhắc lại story bằng lời của mình để bạn thấy đã hiểu đúng), rồi hỏi: *Duyệt* / *Sửa (ghi chú)* / *Dừng*.
    - Sửa → cập nhật, hỏi lại.
    - Duyệt → `node scripts/agents/story.mjs mark docs/work/<ID>/plan.md status approved` và `node scripts/agents/story.mjs status <ID> cooking`.
 

@@ -51,6 +51,7 @@ __pycache__/
 /docs/work/*/codex.log
 /docs/work/*/codex-last-message.md
 /docs/work/*/codex-session
+/docs/work/*/codex-sessions.log
 /docs/work/*/verify.log
 /.playwright-mcp/
 /test-results/
