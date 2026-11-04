@@ -3,6 +3,7 @@ id: E00-US03
 status: implemented
 implementer: codex
 updated: 2026-11-03
+pr: https://github.com/votuandi/noidi/pull/4
 ---
 
 # Cooking · E00-US03 · Cơ sở dữ liệu, lưu trữ và phân quyền
