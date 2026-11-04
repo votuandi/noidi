@@ -20,11 +20,13 @@ Mục tiêu: biết chính xác đang làm story nào, ở pha nào, trên nhán
    | `kind` | Ý nghĩa | Làm gì |
    | --- | --- | --- |
    | `resume` | Có story đang làm dở trên một nhánh `story/*` chưa merge (ưu tiên nhánh đang đứng) | Báo một dòng "Làm tiếp <ID> · <tên>, đang ở pha <pha>" rồi chạy luôn |
-   | `new` | Không có gì dở dang; đây là story `todo` đầu tiên theo sprint có mọi phụ thuộc đã xong trên `main` | Hỏi xác nhận nhanh: story được chọn (khuyến nghị) và các story trong `picked.alternatives` |
+   | `new` | Không có gì dở dang; đây là story `todo` đầu tiên theo sprint có mọi phụ thuộc đã xong trên `main` | Hỏi xác nhận nhanh: story được chọn (khuyến nghị) và các story trong `picked.alternatives`. Trong câu hỏi nêu thêm 1–3 story đáng chú ý trong `picked.blocked` kèm lý do ("E00-US02 chờ E00-US03") để bạn khỏi phải hỏi vì sao không đề xuất |
    | `choose` | Nhiều story đang dở dang | Hỏi bạn chọn một trong `picked.candidates` |
    | `none` | Không còn story sẵn sàng | Báo `picked.reason` và dừng |
 
    `picked.waiting_merge` không rỗng → nhắc bạn các PR đã review xong đang chờ merge (chúng chặn story phụ thuộc).
+
+   `picked.merged_local` không rỗng (nhánh story đã merge vẫn còn ở local) → chạy `node scripts/agents/story.mjs cleanup` trước khi tạo nhánh mới (về `main`, pull, xóa nhánh đã merge bằng `git branch -d`).
 
 3. **Kiểm tra cây làm việc:** `git status --porcelain`. Có thay đổi chưa commit không thuộc story này → hỏi bạn (commit, stash, hay dừng). Không tự stash.
 

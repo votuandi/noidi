@@ -2,6 +2,8 @@
 
 Mục tiêu: `docs/work/<ID>/cooking.md` — danh sách việc cụ thể đến mức người implement **không cần đọc plan, không cần khám phá repo, không phải tự quyết định thiết kế**. Đây là đầu vào duy nhất của pha 3.
 
+**Cooking là các quyết định người implement không tự đưa ra được — không phải bản code viết sẵn.** Cooking dài hơn code nó mô tả là đã viết code hộ (tốn token output đắt nhất). Mỗi bước ghi đúng thứ làm cho cách làm trở nên duy nhất: chữ ký hàm, file, giá trị bắt buộc, tên test + assert, lệnh kiểm tra + kết quả mong đợi. Trỏ tới file đã có thay vì chép lại nội dung. Mục tiêu dưới khoảng 15 KB cho story 5 điểm.
+
 ## Đầu vào
 
 - `docs/work/<ID>/plan.md` đã `approved`.
@@ -12,7 +14,8 @@ Mục tiêu: `docs/work/<ID>/cooking.md` — danh sách việc cụ thể đến
 ## Viết `cooking.md` theo [mẫu](../templates/cooking.md)
 
 1. **Phạm vi:** trong/ngoài, chép từ plan, rút gọn.
-2. **Chuẩn bị:** gói npm/pip mới (tên + phiên bản), biến môi trường (tên, ví dụ giá trị giả, nơi lấy), dịch vụ cần bật. Điều phối viên sẽ cài gói trước pha 3.
+2. **Chuẩn bị:** gói npm/pip mới (tên + phiên bản, bản đã phát hành ≥ 2 tuần), biến môi trường (tên, ví dụ giá trị giả, nơi lấy), dịch vụ cần bật. Điều phối viên sẽ cài gói trước pha 3.
+   - Story cần Docker/mạng (DB, storage, dịch vụ ngoài): điều phối viên thử công cụ thật ngay trong pha này, làm sẵn **chỉ** phần Codex không làm được trong sandbox hoặc cần quyết định bảo mật, rồi ghi vào mục **Đã chuẩn bị và sự thật đã kiểm** (file đã có — không sửa; hành vi CLI đã kiểm). Phần còn lại vẫn giao Codex.
 3. **Bản đồ thay đổi:** bảng `đường dẫn | tạo/sửa/xóa | mục đích | bước`. Đường dẫn đầy đủ từ gốc repo.
 4. **Dữ liệu:** migration SQL đầy đủ (bảng, cột, kiểu, ràng buộc, index, RLS policy), seed, kiểu TypeScript tương ứng.
 5. **API / hợp đồng:** route, method, kiểu request/response, mã lỗi, ai được gọi.
@@ -20,18 +23,23 @@ Mục tiêu: `docs/work/<ID>/cooking.md` — danh sách việc cụ thể đến
 7. **Các bước thực hiện:** mỗi bước `### Bước N — <mục tiêu>` gồm:
    - File và hành động; chữ ký hàm/props/kiểu dữ liệu; khung code cho phần khó hoặc dễ sai.
    - Với file đang có: chỉ ra vị trí (tên hàm/khối) và đoạn trích ngắn của code hiện tại.
+   - Bước dùng hàm/kiểu của bước khác: dòng **Dùng / Tạo ra** ghi chữ ký chính xác, để mỗi bước tự đọc được.
+   - Story React/Next: dòng **Skill** nêu tên quy tắc cụ thể của `react-best-practices` / `composition-patterns` cần áp dụng (người implement chỉ mở các file quy tắc đó).
    - **Kiểm tra xong bước:** lệnh chạy được trong sandbox Codex và kết quả mong đợi. Không dùng `npm`, `npx`, lệnh cần mạng; dùng `node scripts/agents/verify.mjs <bước>` hoặc `node node_modules/...`.
    - AC được đáp ứng.
    - Ô `- [ ]` để người implement đánh dấu.
    Bước nhỏ (≤ khoảng 150 dòng thay đổi), theo thứ tự chạy được: dữ liệu → logic → API → UI → test.
-8. **Kiểm thử:** unit (file, ca kiểm thử), e2e Playwright (file spec, kịch bản theo user journey), kiểm tra tay; ánh xạ mỗi AC tới ít nhất một kiểm thử.
+8. **Kiểm thử:** unit (file, ca kiểm thử), e2e Playwright (file spec, kịch bản theo user journey), kiểm tra tay; ánh xạ mỗi AC **và mỗi dòng Trọng tâm review của plan** tới ít nhất một kiểm thử.
 9. **Lệnh xác minh cuối** (phải đạt): `node scripts/agents/verify.mjs`.
 10. **Không được làm:** file không được đụng, thư viện không được thêm, hành vi không được đổi.
 11. **Câu hỏi còn mở:** phải rỗng thì mới duyệt.
 
 ## Tự kiểm tra trước khi trình
 
-- Mọi AC trong story có ít nhất một bước và một kiểm thử.
+- Mọi AC và mọi dòng Trọng tâm review có ít nhất một bước và một kiểm thử.
+- Tên và kiểu nhất quán giữa các bước (hàm tạo ở bước 1 trùng tên, trùng chữ ký với chỗ bước 4 dùng).
+- Không có dòng "không quyết gì" ("xử lý lỗi phù hợp", "viết test cho phần trên") và không có thân hàm mà chữ ký + test đã quyết định.
+- Kích thước: dưới khoảng 15 KB cho story 5 điểm; dài hơn thì tìm chỗ đang chép code/nội dung file có sẵn.
 - Không còn chữ "tùy chọn", "có thể", "nếu cần" ở chỗ cần quyết định — chọn một.
 - Mọi màu/khoảng cách/kích cỡ chữ là token hoặc lớp Tailwind có trong design system.
 - Một người chưa từng thấy repo đọc xong làm được.

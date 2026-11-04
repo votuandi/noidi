@@ -7,7 +7,7 @@ updated: <YYYY-MM-DD>
 
 # Cooking · <ID> · <tiêu đề story>
 
-> Người implement: chỉ đọc file này và các file nó nêu. Làm lần lượt từng bước, đánh dấu `[x]` khi bước đạt kiểm tra. Spec sai hoặc không làm được → dừng và báo ở mục **Chặn**. Không commit.
+> Người implement: chỉ đọc file này và các file nó nêu. Làm lần lượt từng bước, đánh dấu `[x]` khi bước đạt kiểm tra. Lệch nhỏ so với spec → tự quyết và ghi `Ruling: <quyết định> — <lý do> — <cái giá nếu sai>` trong báo cáo. Dừng và báo ở mục **Chặn** chỉ khi: đụng bảo mật/phân quyền, phải đổi schema DB hoặc hợp đồng API, cần thư viện mới, thao tác phá hủy dữ liệu, hoặc spec sai đến mức mọi cách làm đều là đoán. Không commit.
 
 ## 1. Phạm vi
 
@@ -21,6 +21,20 @@ updated: <YYYY-MM-DD>
 | --- | --- | --- | --- |
 | npm | | | |
 | env | `NEXT_PUBLIC_...` | `example` | thêm vào `.env.example` |
+
+### Đã chuẩn bị và sự thật đã kiểm
+
+(Bỏ mục này nếu không có.) File điều phối viên đã làm sẵn — chỉ phần cần Docker/mạng hoặc quyết định bảo mật — **không sửa**, sai thì báo Chặn:
+
+| Đường dẫn | Nội dung |
+| --- | --- |
+| | |
+
+Sự thật đã kiểm trên máy (hành vi CLI/thư viện, định dạng output, mã lỗi) để người implement không phải đoán:
+
+-
+
+Bước cần Docker/mạng: người implement viết code, ghi "chưa xác minh được" trong báo cáo; điều phối viên chạy lệnh ở mục 9.
 
 ## 3. Bản đồ thay đổi
 
@@ -77,26 +91,29 @@ Wireframe (375 px):
 
 - [ ] Xong
 - **File:** `...` (tạo/sửa)
-- **Làm gì:**
-- **Code hiện tại liên quan:** (nếu sửa file có sẵn)
-
-```ts
-```
+- **Dùng:** <hàm/kiểu từ bước trước, kèm chữ ký> · **Tạo ra:** <hàm/kiểu bước sau dùng, kèm chữ ký>
+- **Làm gì:** chữ ký, giá trị bắt buộc, hành vi lỗi. Khung code chỉ cho thuật toán khó hoặc chuỗi phải chính xác — không viết sẵn thân hàm.
+- **Skill:** (nếu có) ví dụ `react-best-practices`: `async-parallel`, `bundle-dynamic-imports`
+- **Code hiện tại liên quan:** (nếu sửa file có sẵn) vị trí + đoạn trích ngắn
 
 - **Kiểm tra xong bước:** `<lệnh chạy được trong sandbox, không dùng npm/npx>` → `<kết quả mong đợi>`
 - **AC:** <số AC>
 
 ## 8. Kiểm thử
 
-| AC | Loại | File | Ca kiểm thử |
+| AC / Trọng tâm review | Loại | File | Ca kiểm thử |
 | --- | --- | --- | --- |
-| | unit / e2e | | |
+| | unit / e2e / pgTAP | | |
+
+Mỗi dòng **Trọng tâm review** của plan có ít nhất một ca kiểm thử ở đây.
 
 ## 9. Lệnh xác minh cuối
 
 ```bash
-node scripts/agents/verify.mjs
+node scripts/agents/verify.mjs            # trong sandbox
 ```
+
+Ngoài sandbox (điều phối viên, nếu story cần Docker/mạng): <lệnh, ví dụ `npm run db:reset && node scripts/agents/verify.mjs db`>
 
 ## 10. Không được làm
 

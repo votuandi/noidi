@@ -25,11 +25,13 @@ Luồng này là dự phòng; mặc định Claude Code điều phối. Trong sa
 | Hỏi người dùng (pha 1, các cổng duyệt) | Hỏi trong chat: danh sách đánh số, mỗi câu 2–4 lựa chọn, lựa chọn khuyến nghị đứng đầu. Tối đa 4 câu mỗi lượt. Chờ trả lời rồi mới làm tiếp |
 | Quét code | `rg` có giới hạn (`rg -n -m 20 ...`), đọc đoạn cần thiết, không đọc cả thư mục |
 | Viết code (pha 3) | Tự làm theo `cooking.md`, từng bước, đánh dấu `[x]`; nối báo cáo vào cuối `implement-report.md`. Xác minh bằng `node scripts/agents/verify.mjs` |
-| Thiết kế UI (pha 2) | Skill `apple-design`; mâu thuẫn với `docs/context/design-system.md` thì file đó thắng |
+| Thiết kế UI (pha 2) | Skill `apple-design`; mâu thuẫn với `docs/context/design-system.md` thì file đó thắng. Story React/Next: nêu quy tắc cụ thể của `react-best-practices` / `composition-patterns` trong dòng **Skill** của từng bước |
 | Gói mới | Cài trước khi code; sandbox chặn mạng thì xin người dùng cho phép hoặc nhờ họ chạy lệnh cài |
 | Kiểm tra UI | Playwright MCP (cấu hình ở `.codex/config.toml`, xem `docs/agents/setup.md`) |
 | Review (pha 5) | Dừng, nhờ người dùng chạy `/run-story <ID> --only review` trong Claude Code. Chỉ tự review theo `docs/agents/checklists/review.md` khi họ đồng ý, và ghi "tự review" |
-| Sửa sau review | Tự sửa các phát hiện blocker/major |
+| Sửa lỗi | Skill `systematic-debugging` khi chưa rõ nguyên nhân |
+| Sửa sau review | Kiểm chứng phát hiện trước (skill `receiving-code-review`), rồi tự sửa các phát hiện blocker/major |
+| Sau khi người dùng merge | `node scripts/agents/story.mjs cleanup` (cần mạng để pull: xin duyệt chạy ngoài sandbox) |
 | GitHub | `gh` CLI |
 
 ## Không được

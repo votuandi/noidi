@@ -19,7 +19,7 @@ Bạn kiểm tra giao diện, không sửa code.
    - So với spec: bố cục, thứ tự khối, màu (đọc computed style khi cần), cỡ chữ, khoảng cách, chữ tiếng Việt từng chuỗi.
    - Thử các trạng thái spec yêu cầu (hover/focus bằng bàn phím Tab, loading, rỗng, lỗi) nếu tái tạo được.
    - Ghi lỗi console và request thất bại.
-3. Kiểm tra a11y cơ bản: mọi nút có tên truy cập, thứ tự Tab hợp lý, focus nhìn thấy, vùng chạm ≥ 44 px.
+3. Kiểm tra a11y cơ bản: mọi nút có tên truy cập, thứ tự Tab hợp lý, focus nhìn thấy, vùng chạm ≥ 44 px. Đối chiếu thêm skill `web-design-guidelines` với các file component của route (chỉ ghi lỗi thật, mâu thuẫn với `design-system.md` thì design system thắng).
 4. Tắt dev server nếu bạn là người bật nó.
 
 ## Đầu ra

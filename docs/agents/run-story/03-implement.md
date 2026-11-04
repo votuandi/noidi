@@ -31,20 +31,25 @@ scripts/agents/codex-implement.sh <ID>
 Quy tắc cho người implement (dù là ai):
 
 - Làm đúng thứ tự bước; không thêm tính năng ngoài `cooking.md`.
-- Spec sai hoặc không làm được → dừng ở bước đó, ghi rõ vào `implement-report.md` mục **Chặn**, không tự thiết kế lại.
+- Lệch nhỏ so với spec (tên biến, thứ tự, chi tiết spec bỏ sót nhưng chỉ có một cách hợp lý) → tự quyết, ghi `Ruling: <quyết định> — <lý do> — <cái giá nếu sai>` trong báo cáo và làm tiếp.
+- Dừng ở bước đó, ghi mục **Chặn**, không tự thiết kế lại **chỉ khi**: đụng bảo mật/phân quyền, phải đổi schema DB hoặc hợp đồng API, cần thư viện mới, thao tác phá hủy dữ liệu, hoặc spec sai đến mức mọi cách làm đều là đoán.
+- Bước cần Docker/mạng (không chạy được trong sandbox): viết code, ghi "chưa xác minh được" trong báo cáo, không đánh `[x]`.
+- Test fail chưa rõ nguyên nhân: dùng skill `systematic-debugging` (tìm nguyên nhân gốc trước khi sửa).
 - Không sửa file trong mục **Không được làm**.
 - Không commit (điều phối viên commit ở pha 4).
 
 ## 3c. Xác minh (điều phối viên làm)
 
-1. Đọc khối cuối của `implement-report.md` (lần chạy mới nhất). Có mục **Chặn** → xử lý: lỗi spec nhỏ thì sửa `cooking.md` rồi chạy lại phần còn lại; thay đổi thiết kế → hỏi bạn.
+1. Đọc khối cuối của `implement-report.md` (lần chạy mới nhất). Đọc các dòng `Ruling:` — chấp nhận, hoặc sửa nếu sai. Có mục **Chặn** → xử lý: lỗi spec nhỏ thì sửa `cooking.md` rồi chạy lại phần còn lại; thay đổi thiết kế → hỏi bạn.
 2. Chạy lệnh xác minh, ghi log (mỗi bước một dòng, chỉ in phần lỗi):
 
    ```bash
    node scripts/agents/verify.mjs > docs/work/<ID>/verify.log 2>&1
    ```
 
-3. Lỗi → vòng sửa (tối đa 2 vòng):
+   Story có bước cần Docker/mạng: điều phối viên chạy thêm lệnh ngoài sandbox ghi ở mục 9 của `cooking.md` (ví dụ `npm run db:reset`, `node scripts/agents/verify.mjs db`), mỗi lệnh riêng, ghi log ra file rồi nối vào `verify.log`.
+
+3. Lỗi → vòng sửa (tối đa 2 vòng), tìm nguyên nhân gốc trước khi sửa (skill `systematic-debugging`):
    - Lỗi nhỏ, rõ nguyên nhân (≤ ~30 dòng): điều phối viên tự sửa.
    - Lỗi lớn: `scripts/agents/codex-implement.sh <ID> --fix docs/work/<ID>/verify.log` (tiếp tục phiên Codex trước, Codex tự đọc log).
    - Sau 2 vòng vẫn lỗi → dừng, báo bạn lỗi còn lại và đề xuất.
