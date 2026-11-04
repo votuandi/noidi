@@ -16,6 +16,7 @@ const eslintConfig = defineConfig([
     "coverage/**",
     "pipeline/**",
     "packages/lesson-schema/src/lesson.generated.ts",
+    "src/lib/supabase/database.types.ts",
   ]),
 ]);
 
