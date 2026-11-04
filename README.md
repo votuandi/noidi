@@ -9,10 +9,20 @@ Cần Node 24 (`nvm install 24 && nvm use 24`, xem `.nvmrc`) và [uv](https://do
 ```bash
 npm install
 uv --directory pipeline sync   # tạo pipeline/.venv, tự tải Python 3.12
-npm run dev                    # http://localhost:3000
+npm run dev                    # http://localhost:8050
 ```
 
-Kiểm tra toàn bộ trước khi mở PR — lint, kiểu, unit test, schema bài học, pytest:
+### Cơ sở dữ liệu local (Supabase)
+
+Cần Docker Desktop đang chạy. Lần đầu tải image mất vài phút.
+
+```bash
+npm run db:start      # Supabase local: API http://127.0.0.1:54321, Studio http://127.0.0.1:54323
+npm run db:reset      # dựng lại DB từ migration + seed 2 bài mẫu (audio, transcript, bài test)
+npx supabase status   # lấy URL và khóa để điền .env.local
+```
+
+Kiểm tra toàn bộ trước khi mở PR — lint, kiểu, unit test, schema bài học, seed, pytest:
 
 ```bash
 npm run check
@@ -24,6 +34,10 @@ npm run check
 | `npm run schema:check` | Schema hợp lệ, kiểu TS khớp schema, fixture đúng/sai |
 | `npm run schema:generate` | Sinh lại `packages/lesson-schema/src/lesson.generated.ts` sau khi sửa schema |
 | `npm run pipeline:test` | Pytest của pipeline |
+| `npm run db:reset` | Dựng lại DB local từ migration + seed |
+| `npm run db:types` | Sinh `src/lib/supabase/database.types.ts` sau khi thêm migration |
+| `npm run db:check` | pgTAP + kiểu DB khớp migration; cần DB đang chạy |
+| `npm run db:stop` | Dừng Supabase local |
 | `uv --directory pipeline run noidi validate <lesson.json>` | Kiểm tra một bài theo schema |
 | `npm run build` | Build production |
 
@@ -32,12 +46,14 @@ npm run check
 | Thư mục | Nội dung |
 | --- | --- |
 | `src/` | App Next.js |
+| `src/lib/supabase/` | Client và kiểu DB |
+| `supabase/` | Config, migration SQL, test pgTAP, seed (2 bài mẫu + script TTS tạo lại audio) |
 | `packages/lesson-schema/` | `lesson.schema.json` — hợp đồng dữ liệu bài học, nguồn chuẩn cho cả app và pipeline; kiểu TS sinh tự động |
 | `pipeline/` | CLI Python sản xuất nội dung (`uv`, Typer) |
 
 ## CI
 
-- **CI** (`.github/workflows/ci.yml`) chạy trên mỗi PR và mỗi lần push lên `main`: job `web` (lint, kiểu, unit test, schema, build) và `pipeline` (pytest).
+- **CI** (`.github/workflows/ci.yml`) chạy trên mỗi PR và mỗi lần push lên `main`: job `web` (lint, kiểu, unit test, schema, build), `pipeline` (pytest) và `db` (pgTAP, kiểu DB, seed).
 - **Không merge khi CI đỏ.** Repo private gói free không bật được branch protection, nên đây là quy tắc làm việc, không phải chặn tự động.
 - Không có khóa bí mật nào trong repo; biến môi trường ghi tên ở `.env.example`, giá trị thật để trong `.env.local`.
 - **Chưa triển khai:** giai đoạn này chỉ chạy local. Staging (preview mỗi PR trên Vercel + Supabase staging) là E08-US01 ở S3; production và quay về bản trước là E08-US02 ở S6.

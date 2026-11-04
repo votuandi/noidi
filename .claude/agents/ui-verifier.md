@@ -13,7 +13,7 @@ Bạn kiểm tra giao diện, không sửa code.
 
 ## Việc làm
 
-1. Đảm bảo dev server chạy: nếu `http://localhost:3000` không phản hồi, chạy `npm run dev` ở nền và chờ sẵn sàng.
+1. Đảm bảo dev server chạy: nếu `http://localhost:8050` không phản hồi, chạy `npm run dev` ở nền và chờ sẵn sàng.
 2. Với mỗi route trong spec và mỗi khổ 375, 768, 1280 px (công cụ Playwright MCP: resize, navigate, snapshot, screenshot, console):
    - Chụp màn hình vào `docs/work/<ID>/screens/<route>-<khổ>.png`.
    - So với spec: bố cục, thứ tự khối, màu (đọc computed style khi cần), cỡ chữ, khoảng cách, chữ tiếng Việt từng chuỗi.
