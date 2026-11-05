@@ -5,6 +5,8 @@
 
 Kiến trúc được chọn để một người vận hành được: không có server riêng, pipeline nội dung chạy trên máy bạn, ứng dụng là Next.js trên Vercel dùng Supabase làm DB, đăng nhập và lưu trữ. Chỉ có hai lời gọi AI lúc học: chấm phát âm và chấm tóm tắt.
 
+Admin CMS (`/admin`) là giao diện chính để sản xuất và quản lý nội dung. Khi app chạy ở máy local, các nút trong admin gọi CLI pipeline Python (cờ môi trường bật); trên staging và production, admin chỉ xem, sửa, duyệt, xuất bản và cấu hình, còn bước sinh nội dung làm ở máy local rồi đưa gói lên.
+
 ## 1. Kiến trúc
 
 ```mermaid
@@ -12,13 +14,14 @@ flowchart LR
   subgraph Cloud["Dịch vụ trên mạng"]
     B["Trình duyệt (PWA)<br/>trình phát, ghi âm, chữ chạy"]
     S["Chấm phát âm<br/>(ví dụ Azure Speech, sau adapter)"]
-    N["Next.js trên Vercel<br/>token, chấm tóm tắt, admin"]
+    N["Next.js trên Vercel<br/>token, chấm tóm tắt, Admin CMS"]
     DB["Supabase<br/>Postgres, Auth, Storage"]
     AI["Dịch vụ AI<br/>LLM, TTS"]
   end
   subgraph Local["Máy của bạn"]
     R["Repo nội dung (git)<br/>brief, kịch bản, gói bài"]
     C["CLI pipeline (Python)<br/>audio, chú thích, bài test"]
+    NL["Next.js chạy local<br/>Admin CMS: nút chạy pipeline"]
   end
   B <-- "audio / điểm" --> S
   B <-- "token / tóm tắt" --> N
@@ -26,6 +29,8 @@ flowchart LR
   N <--> DB
   N -- "chấm tóm tắt" --> AI
   R <-- "gói bài" --> C
+  NL -- "gọi CLI" --> C
+  NL <--> DB
   C -- "tải bài lên" --> DB
   C -- "kịch bản, TTS" --> AI
 ```
@@ -67,10 +72,13 @@ Nội dung bài học lưu dạng tài liệu JSONB chỉ đọc, có phiên b�
 | vn_error_rule | id, match (jsonb), title_vi, explain_vi, tip_vi, drill_segment_ids | Bảng lỗi đặc trưng người Việt |
 | score_report | attempt_id, user_id, reason, note | Báo chấm sai |
 
+Các story admin thêm vài bảng nhỏ (vai trò admin, cấu hình AI, lịch sử lượt chạy pipeline, checklist kiểm duyệt); tên và cột chốt ở plan của từng story.
+
 ## 4. Môi trường và quy trình làm việc
 
 - **Môi trường:** local (Supabase chạy local), preview (mỗi PR một bản trên Vercel, dùng project Supabase staging), production.
 - **Quản lý công việc:** GitHub Projects, mỗi sprint là một milestone, mỗi user story là một issue có AC dạng checklist.
+- **Thứ tự story:** Admin CMS trước; tính năng có cả hai phía làm phía admin rồi phía người học, trong một story hoặc hai story liền nhau (`order` trong frontmatter, bảng "Thứ tự làm" ở [05-roadmap.md](05-roadmap.md#thu-tu-lam)).
 - **Nhánh và PR:** một nhánh cho mỗi story; CI chạy lint, kiểm tra kiểu, unit test, kiểm tra schema; tự review theo checklist trước khi merge.
 - **Ghi quyết định:** mỗi quyết định kỹ thuật lớn (máy chấm, cách lưu nội dung) một trang ADR ngắn trong repo.
 - **Nhật ký dùng thử:** mỗi ngày bạn học xong ghi 1–3 dòng về chỗ vướng; cuối sprint biến thành issue. Đây là nguồn backlog quý nhất khi bạn là người dùng đầu tiên.

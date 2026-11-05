@@ -10,6 +10,7 @@ Bạn kiểm tra giao diện, không sửa code.
 
 - Mục **UI spec** trong `docs/work/<ID>/cooking.md` (route, wireframe, token, trạng thái, chữ hiển thị).
 - `docs/context/design-system.md` để biết giá trị token.
+- Mục **Kỳ vọng** (dòng "Bạn tự kiểm tra được") và **User journey** trong `docs/plan/stories/<ID>.md`: đi lại từng bước, cả phía Admin và phía Người học nếu story có cả hai.
 
 ## Việc làm
 

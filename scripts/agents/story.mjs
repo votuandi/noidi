@@ -19,7 +19,13 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const STORIES = path.join(ROOT, "docs/plan/stories");
 const WORK = path.join(ROOT, "docs/work");
 const STATUSES = ["todo", "planning", "cooking", "implementing", "in-review", "done", "blocked"];
-const SPRINT_ORDER = ["S0", "S1", "S2", "S3", "S4", "S5", "S6"];
+const SPRINT_ORDER = ["S0", "S1", "S2", "S3", "S4", "S5", "S6", "S7"];
+
+// Thứ tự làm: sprint → `order` trong frontmatter (thứ tự toàn cục ở 05-roadmap.md) → ID.
+function byPlan(a, b) {
+  const order = (s) => (s.order == null || s.order === "" ? Infinity : Number(s.order));
+  return SPRINT_ORDER.indexOf(a.sprint) - SPRINT_ORDER.indexOf(b.sprint) || order(a) - order(b) || a.id.localeCompare(b.id);
+}
 
 function fail(msg) {
   console.error(`story.mjs: ${msg}`);
@@ -228,9 +234,9 @@ function mergedLocalBranches() {
 function blockedStories(stories, statusOf, limit = 5) {
   return stories
     .filter((s) => s.status === "todo")
-    .map((s) => ({ id: s.id, title: s.title, sprint: s.sprint, waiting_for: (s.depends_on || []).filter((d) => statusOf[d] !== "done") }))
+    .map((s) => ({ id: s.id, title: s.title, sprint: s.sprint, order: s.order, waiting_for: (s.depends_on || []).filter((d) => statusOf[d] !== "done") }))
     .filter((s) => s.waiting_for.length)
-    .sort((a, b) => SPRINT_ORDER.indexOf(a.sprint) - SPRINT_ORDER.indexOf(b.sprint) || a.id.localeCompare(b.id))
+    .sort(byPlan)
     .slice(0, limit);
 }
 
@@ -276,7 +282,7 @@ export function pickNext() {
   const statusOf = Object.fromEntries(stories.map((s) => [s.id, s.status]));
   const ready = stories
     .filter((s) => s.status === "todo" && !waitingMerge.includes(s.id) && (s.depends_on || []).every((d) => statusOf[d] === "done"))
-    .sort((a, b) => SPRINT_ORDER.indexOf(a.sprint) - SPRINT_ORDER.indexOf(b.sprint) || a.id.localeCompare(b.id));
+    .sort(byPlan);
   if (ready.length) {
     const s = ready[0];
     return {
@@ -339,7 +345,7 @@ switch (cmd) {
     };
     const sprint = opt("--sprint");
     const status = opt("--status");
-    const rows = allStories().filter((s) => (!sprint || s.sprint === sprint) && (!status || s.status === status));
+    const rows = allStories().sort(byPlan).filter((s) => (!sprint || s.sprint === sprint) && (!status || s.status === status));
     console.log("| ID | Story | Sprint | Điểm | Trạng thái |\n| --- | --- | --- | --- | --- |");
     for (const s of rows) console.log(`| ${s.id} | ${s.title} | ${s.sprint} | ${s.points} | ${s.status} |`);
     break;

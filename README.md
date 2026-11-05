@@ -62,7 +62,7 @@ npm run check
 
 | Thư mục | Nội dung |
 | --- | --- |
-| [`docs/plan/`](docs/plan/README.md) | Kế hoạch sản phẩm, nội dung, phần mềm; 9 epic và 41 user story |
+| [`docs/plan/`](docs/plan/README.md) | Kế hoạch sản phẩm, nội dung, phần mềm; 9 epic và 46 user story (Admin CMS trước, admin và người học đi cặp) |
 | [`docs/context/`](docs/context/) | Kiến trúc, quy ước, design system — bản ngắn cho người và agent |
 | [`docs/agents/`](docs/agents/README.md) | Playbook `/run-story` cho Claude Code và Codex |
 | `docs/work/<ID>/` | Hồ sơ plan, cooking, review của từng story |

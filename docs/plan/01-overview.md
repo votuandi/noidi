@@ -5,19 +5,20 @@
 
 ## Tóm tắt
 
-Mục tiêu: sau 14 tuần có một ứng dụng web Luyện nghe + Shadowing mà chính bạn dùng mỗi ngày 15–20 phút, với 30 bài học về tiếng Anh công sở, và mở cho 10–20 người dùng thử. Kế hoạch giả định bạn làm một mình, bán thời gian khoảng 15–20 giờ mỗi tuần, chia sprint 2 tuần, bắt đầu thứ Hai 2/11/2026.
+Mục tiêu: sau 16 tuần có một ứng dụng web Luyện nghe + Shadowing mà chính bạn dùng mỗi ngày 15–20 phút, với 30 bài học về tiếng Anh công sở, và mở cho 10–20 người dùng thử. Kế hoạch giả định bạn làm một mình, bán thời gian khoảng 15–20 giờ mỗi tuần, chia sprint 2 tuần, bắt đầu thứ Hai 2/11/2026.
 
-Ba mốc chính:
+Bốn mốc chính (sắp xếp lại ngày 2026-11-05, xem [05-roadmap.md](05-roadmap.md)):
 
 | Mốc | Thời điểm | Bạn dùng được gì |
 | --- | --- | --- |
-| Dùng thử phần nghe | Cuối tuần 6 (13/12/2026) | Thư viện 15 bài, nghe 3 lượt, phụ đề, tra từ |
-| Dùng thử shadowing | Cuối tuần 12 (24/01/2027) | Bài test nghe, 4 chế độ shadowing, chấm phát âm, mẹo sửa lỗi tiếng Việt |
-| Beta 10–20 người | Cuối tuần 14 (07/02/2027) | Tiến độ, sổ từ, nhắc học, 30 bài |
+| Admin MVP | Cuối tuần 2 (15/11/2026) | Trang quản trị: đăng nhập admin, dashboard, menu trái; tạo brief, sinh và duyệt kịch bản trên giao diện |
+| Dùng thử phần nghe | Cuối tuần 6 (13/12/2026) | Thư viện 10 bài làm trọn trong admin, trình phát, phụ đề chữ chạy, học từ trước khi nghe; nghe 3 lượt và bài test thêm ở tuần 8 |
+| Dùng thử shadowing | Cuối tuần 14 (07/02/2027) | Bài test nghe, 4 chế độ shadowing, chấm phát âm, mẹo sửa lỗi tiếng Việt |
+| Beta 10–20 người | Cuối tuần 16 (21/02/2027) | Tiến độ, sổ từ, nhắc học, 30 bài; admin theo dõi người dùng thử |
 
-Nguyên tắc xuyên suốt: làm phần nghe trước vì không phụ thuộc máy chấm; nội dung được sản xuất song song với code ngay từ tuần 1; mỗi sprint kết thúc bằng một thứ bạn tự dùng được.
+Nguyên tắc xuyên suốt: có Admin CMS trước, rồi mỗi tính năng làm phía admin và phía người học trong một story hoặc hai story liền nhau, để mỗi lần merge bạn thử được một vòng trọn vẹn trên giao diện; làm phần nghe trước vì không phụ thuộc máy chấm; nội dung được sản xuất song song với code ngay từ tuần 1, trên chính trang quản trị; mỗi sprint kết thúc bằng một thứ bạn tự dùng được.
 
-Backlog gồm 9 epic, 41 user story. Ước lượng là tương đối, cần chỉnh theo tốc độ thực tế sau Sprint 1.
+Backlog gồm 9 epic, 46 user story. Ước lượng là tương đối, cần chỉnh theo tốc độ thực tế sau Sprint 1.
 
 ## Persona và bối cảnh
 
@@ -60,7 +61,7 @@ MVP gồm vòng học trọn vẹn trên một bài: học từ trước → ngh
 | Trắc nghiệm, điền từ, chép chính tả, tóm tắt chấm bằng AI | Bảng xếp hạng, tính năng cộng đồng |
 | 4 chế độ shadowing, chấm phát âm, mẹo sửa lỗi tiếng Việt | So sánh đường ngữ điệu (để giai đoạn sau MVP) |
 | Tiến độ, sổ từ ôn ngắt quãng, streak, nhắc học | Thanh toán, gói trả phí |
-| Trang quản trị và pipeline sản xuất bài | App iOS/Android gốc (dùng PWA) |
+| Admin CMS (dashboard, menu trái, mỗi tính năng một trang con) và pipeline sản xuất bài chạy từ đó | App iOS/Android gốc (dùng PWA) |
 | Video cho một phần bài học | Video cho mọi bài |
 
 Nguyên tắc:

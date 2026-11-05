@@ -21,8 +21,9 @@
 ```
 Trình duyệt (PWA) ──► Supabase (Postgres + Auth + Storage, bảo vệ bằng RLS)
        │   └──────► Dịch vụ chấm phát âm (token ngắn hạn, sau lớp adapter)
-       └──────────► Next.js trên Vercel (route handler: cấp token, chấm tóm tắt bằng LLM, trang /admin)
+       └──────────► Next.js trên Vercel (route handler: cấp token, chấm tóm tắt bằng LLM, Admin CMS /admin)
 CLI pipeline Python (máy local) ──► LLM/TTS ──► gói bài ──► Supabase Storage + DB
+Admin CMS chạy local ──► gọi CLI pipeline (chỉ khi cờ môi trường bật; bản deploy ẩn nút chạy)
 ```
 
 ## Cấu trúc thư mục đích
@@ -31,7 +32,7 @@ CLI pipeline Python (máy local) ──► LLM/TTS ──► gói bài ──►
 | --- | --- |
 | `src/app/(marketing)/` | Landing page hiện có (chuyển vào route group khi bắt đầu app) |
 | `src/app/(app)/` | Ứng dụng học: `today`, `library`, `lesson/[slug]`, `progress`, `settings` |
-| `src/app/admin/` | Trang quản trị nội dung |
+| `src/app/admin/` | Admin CMS: `/admin` → `/admin/dashboard`; layout chung có menu trái; mỗi tính năng một trang con (`lessons`, `settings/ai`, `error-rules`, `score-reports`, `learners`). Danh sách mục menu khai báo ở một chỗ. Bảng mục menu theo story: `docs/plan/04-epics.md` |
 | `src/app/api/` | Route handler: `speech-token`, `summary-grade`… |
 | `src/components/ui/` | Component dùng chung (nút, thẻ, dialog…) |
 | `src/features/<tên>/` | Code theo tính năng: `player`, `listening`, `tests`, `shadowing`, `scoring`, `progress`, `vocab` |

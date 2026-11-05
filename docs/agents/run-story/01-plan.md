@@ -27,7 +27,7 @@ Mục tiêu: một `docs/work/<ID>/plan.md` mà bạn đã duyệt, không còn 
 4. **Tiêu chí "đủ rõ"** — chỉ dừng hỏi khi mọi ô dưới đây đánh dấu được:
    - [ ] Mỗi AC có cách hiểu cụ thể và cách kiểm thử.
    - [ ] Biết mọi bảng/trường dữ liệu, API, file sẽ đụng tới.
-   - [ ] UI (nếu có): biết các màn hình, trạng thái, nội dung chữ chính.
+   - [ ] UI (nếu có): biết các màn hình, trạng thái, nội dung chữ chính, cho cả phía Admin và phía Người học theo mục User journey; mỗi dòng "Bạn tự kiểm tra được" trong mục Kỳ vọng có cách kiểm thử.
    - [ ] Biết dịch vụ ngoài, biến môi trường, khóa cần có — và bạn đã có hay chưa.
    - [ ] Đã liệt kê rõ phần **ngoài phạm vi** và một dòng **anti-goal** (điều gì khiến story thất bại dù vẫn chạy đúng kỹ thuật).
    - [ ] Đã viết **Trọng tâm review**: 3–5 tình huống lỗi mà AC không nhắc nhưng dễ gặp, mỗi tình huống có cách kiểm thử. Story có dữ liệu riêng tư/phân quyền: luôn có câu "client có tự vượt qua giới hạn này được không (gọi thẳng API bằng khóa công khai + phiên của mình)?". Story gửi dữ liệu ra dịch vụ ngoài (đo lường, LLM, log lỗi): luôn có câu "SDK/framework tự gắn gì vào payload (URL kèm query/hash, header, cookie, thuộc tính người dùng)?". Cổng chặn (trang dev, cờ, quyền): luôn có câu "thiếu biến môi trường thì cổng đóng hay mở?".

@@ -57,7 +57,7 @@ Không dùng: video YouTube tải về, podcast thương mại, bài nghe từ s
 
 ## 4. Pipeline sản xuất
 
-Pipeline là một bộ lệnh dòng lệnh (CLI) Python chạy trên máy bạn, nội dung lưu trong một repo git riêng để có lịch sử phiên bản.
+Pipeline là một bộ lệnh dòng lệnh (CLI) Python chạy trên máy bạn, nội dung lưu trong git để có lịch sử phiên bản. Từ S0 bạn làm các bước này trong Admin CMS: trang `/admin/lessons/[slug]` có một tab cho mỗi bước (Brief · Kịch bản · Audio · Chú thích · Bài test · Đưa lên), mỗi tab gọi đúng lệnh CLI tương ứng khi app chạy ở máy local. CLI vẫn dùng được song song.
 
 1. **Brief:** tạo `brief.yaml` gồm chủ đề, tình huống, trình độ, giọng, số người nói, điểm phát âm trọng tâm.
 2. **Sinh kịch bản:** LLM viết kịch bản theo template prompt cho từng trình độ; xuất JSON gồm lời thoại theo người nói, từ vựng mục tiêu, 3–5 ý chính.
@@ -68,7 +68,7 @@ Pipeline là một bộ lệnh dòng lệnh (CLI) Python chạy trên máy bạn
 7. **Chú thích:** IPA từ từ điển phát âm CMUdict, thêm g2p cho từ ngoài từ điển; trọng âm; nối âm theo luật phụ âm cuối + nguyên âm đầu; dạng yếu của từ chức năng; dịch tiếng Việt từng câu bằng LLM.
 8. **Sinh bài test:** LLM sinh theo schema, sau đó luật kiểm tra tự động (mục 5 bên dưới).
 9. **Đóng gói và kiểm tra schema:** tạo `lesson.json`, kiểm tra bằng JSON Schema; lỗi thì dừng.
-10. **Tải lên:** CLI đẩy media lên storage và dữ liệu vào DB với trạng thái `draft`.
+10. **Tải lên:** tab Đưa lên (hoặc CLI) đẩy media lên storage và dữ liệu vào DB với trạng thái `draft`.
 11. **Duyệt cuối trong trang quản trị:** nghe thử, xem chữ chạy, làm thử bài test, rồi bấm xuất bản.
 
 ## 5. Thiết kế bài test
