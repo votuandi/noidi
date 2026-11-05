@@ -1,0 +1,11 @@
+# Không ghi tên công ty, dự án, thông tin nội bộ thật.
+topic: meetings
+title: Cập nhật ngắn trong daily standup
+situation: A junior developer gives a short daily standup update to the team on a video call. She says what she finished yesterday, what she will do today, and that she is waiting for a review before she can merge her work.
+cefr: A2
+speakers:
+  - id: A
+    name: Linh
+    accent: en-US
+    role: Junior developer
+focus: [final-s]

@@ -1,0 +1,15 @@
+# Không ghi tên công ty, dự án, thông tin nội bộ thật.
+topic: meetings
+title: Xin lùi hạn khi phát hiện rủi ro
+situation: In a sprint check-in, a developer tells the engineering manager that a payment integration will not be ready by Friday because the partner's test environment keeps failing. They negotiate what can still ship, agree on a new date, and decide who will update the client.
+cefr: B2
+speakers:
+  - id: A
+    name: Sam
+    accent: en-GB
+    role: Engineering manager
+  - id: B
+    name: Huong
+    accent: en-AU
+    role: Developer
+focus: [weak-forms, linking-cv]

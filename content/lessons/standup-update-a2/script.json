@@ -1,0 +1,134 @@
+{
+  "id": "standup-update-a2",
+  "cefr": "A2",
+  "form": "monologue",
+  "speakers": [
+    {
+      "id": "A",
+      "name": "Linh",
+      "accent": "en-US",
+      "role": "Junior developer"
+    }
+  ],
+  "lines": [
+    {
+      "id": "s1",
+      "speaker": "A",
+      "text": "Good morning everyone."
+    },
+    {
+      "id": "s2",
+      "speaker": "A",
+      "text": "Here is my quick update for the daily standup meeting."
+    },
+    {
+      "id": "s3",
+      "speaker": "A",
+      "text": "Yesterday I fixed the login bug on the staging server."
+    },
+    {
+      "id": "s4",
+      "speaker": "A",
+      "text": "I also updated two API endpoints for our mobile app."
+    },
+    {
+      "id": "s5",
+      "speaker": "A",
+      "text": "All unit tests pass cleanly without any errors now."
+    },
+    {
+      "id": "s6",
+      "speaker": "A",
+      "text": "Today I will start working on the user profile settings page."
+    },
+    {
+      "id": "s7",
+      "speaker": "A",
+      "text": "I plan to finish the form validation by this afternoon."
+    },
+    {
+      "id": "s8",
+      "speaker": "A",
+      "text": "Right now I am waiting for a code review."
+    },
+    {
+      "id": "s9",
+      "speaker": "A",
+      "text": "The pull request needs two approvals before I can merge it."
+    },
+    {
+      "id": "s10",
+      "speaker": "A",
+      "text": "Once it gets approved, I will deploy the changes right away."
+    },
+    {
+      "id": "s11",
+      "speaker": "A",
+      "text": "I do not have any other blockers for my tasks today."
+    },
+    {
+      "id": "s12",
+      "speaker": "A",
+      "text": "Please let me know if you have any questions."
+    }
+  ],
+  "vocab": [
+    {
+      "term": "standup meeting",
+      "lineId": "s2"
+    },
+    {
+      "term": "staging server",
+      "lineId": "s3"
+    },
+    {
+      "term": "endpoints",
+      "lineId": "s4"
+    },
+    {
+      "term": "unit tests",
+      "lineId": "s5"
+    },
+    {
+      "term": "code review",
+      "lineId": "s8"
+    },
+    {
+      "term": "pull request",
+      "lineId": "s9"
+    },
+    {
+      "term": "approvals",
+      "lineId": "s9"
+    },
+    {
+      "term": "blockers",
+      "lineId": "s11"
+    }
+  ],
+  "keyPoints": [
+    "Linh completed bug fixes and updated API endpoints yesterday.",
+    "She is working on the user profile settings form today.",
+    "She needs two pull request approvals before merging her code."
+  ],
+  "focus": [
+    {
+      "point": "final-s",
+      "lineIds": [
+        "s4",
+        "s5",
+        "s6",
+        "s9",
+        "s10",
+        "s11"
+      ]
+    }
+  ],
+  "generator": {
+    "model": "gemini-3.5-flash",
+    "promptVersion": 1,
+    "createdAt": "2026-11-05T14:13:29.446366Z",
+    "revisions": 0
+  },
+  "status": "draft"
+}

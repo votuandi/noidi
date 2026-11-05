@@ -1,0 +1,138 @@
+{
+  "id": "push-back-deadline-b2",
+  "cefr": "B2",
+  "form": "dialogue",
+  "speakers": [
+    {
+      "id": "A",
+      "name": "Sam",
+      "accent": "en-GB",
+      "role": "Engineering manager"
+    },
+    {
+      "id": "B",
+      "name": "Huong",
+      "accent": "en-AU",
+      "role": "Developer"
+    }
+  ],
+  "lines": [
+    {
+      "id": "s1",
+      "speaker": "A",
+      "text": "Hi Huong, how are things looking for the sprint check-in? Are we still on track to ship the new payment gateway by Friday?"
+    },
+    {
+      "id": "s2",
+      "speaker": "B",
+      "text": "Um, to be honest, Sam, I'm gonna need to ask for a short extension on that. We ran into a blocker with the partner's test environment."
+    },
+    {
+      "id": "s3",
+      "speaker": "A",
+      "text": "Wait, do you mean their API sandbox is down again, or is it a problem on our side?"
+    },
+    {
+      "id": "s4",
+      "speaker": "B",
+      "text": "It's definitely on their end. Their server keeps throwing gateway errors whenever we process test credit cards. I mean, we've completed all our local logic, but we can't run end-to-end integration testing until their staging environment stabilizes."
+    },
+    {
+      "id": "s5",
+      "speaker": "A",
+      "text": "I see. That is frustrating. So, are you saying we can't launch any part of the payment module this week?"
+    },
+    {
+      "id": "s6",
+      "speaker": "B",
+      "text": "Well, not quite. We can still release the updated checkout user interface and the shopping cart refactoring on Friday as planned. We just wanna hold back the live payment integration itself."
+    },
+    {
+      "id": "s7",
+      "speaker": "A",
+      "text": "Okay, that makes sense. If we postpone the payment API switchover, when do you think we will be ready to deploy the full feature?"
+    },
+    {
+      "id": "s8",
+      "speaker": "B",
+      "text": "Assuming their team fixes the sandbox by tomorrow afternoon, I reckon we can complete testing by next Tuesday. So, could we move the deadline to Wednesday morning?"
+    },
+    {
+      "id": "s9",
+      "speaker": "A",
+      "text": "Wednesday morning works for me. That gives us a comfortable buffer for regression testing. You know, I'll email the client team right after this sync to update them on the revised timeline so they aren't caught off guard."
+    },
+    {
+      "id": "s10",
+      "speaker": "B",
+      "text": "Thanks, Sam. I'll drop the detailed incident log into our Slack channel so you have all the technical context for that client email."
+    }
+  ],
+  "vocab": [
+    {
+      "term": "sprint check-in",
+      "lineId": "s1"
+    },
+    {
+      "term": "blocker",
+      "lineId": "s2"
+    },
+    {
+      "term": "sandbox",
+      "lineId": "s3"
+    },
+    {
+      "term": "staging environment",
+      "lineId": "s4"
+    },
+    {
+      "term": "refactoring",
+      "lineId": "s6"
+    },
+    {
+      "term": "switchover",
+      "lineId": "s7"
+    },
+    {
+      "term": "regression testing",
+      "lineId": "s9"
+    },
+    {
+      "term": "incident log",
+      "lineId": "s10"
+    }
+  ],
+  "keyPoints": [
+    "Huong requests a deadline extension due to third-party sandbox environment issues blocking integration testing.",
+    "The team decides to split the release, shipping the checkout UI refactoring on Friday while pushing the payment integration back.",
+    "Sam agrees to move the payment integration deadline to Wednesday morning to allow adequate regression testing time.",
+    "Sam agrees to notify the client about the revised timeline, and Huong promises to share the technical incident log for context."
+  ],
+  "focus": [
+    {
+      "point": "weak-forms",
+      "lineIds": [
+        "s1",
+        "s2",
+        "s5",
+        "s9"
+      ]
+    },
+    {
+      "point": "linking-cv",
+      "lineIds": [
+        "s2",
+        "s4",
+        "s7",
+        "s8"
+      ]
+    }
+  ],
+  "generator": {
+    "model": "gemini-3.5-flash",
+    "promptVersion": 1,
+    "createdAt": "2026-11-05T14:16:20.162271Z",
+    "revisions": 0
+  },
+  "status": "draft"
+}
