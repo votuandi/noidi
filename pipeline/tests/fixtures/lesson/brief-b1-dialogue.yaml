@@ -1,0 +1,8 @@
+topic: daily-update
+title: Cập nhật buổi sáng
+situation: Two colleagues discuss work at a fictional technology company.
+cefr: B1
+speakers:
+  - {id: A, name: Priya, accent: en-IN, role: Developer}
+  - {id: B, name: Alex, accent: en-US, role: Team lead}
+focus: [final-s, linking-cv]

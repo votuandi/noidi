@@ -1,0 +1,15 @@
+# Không ghi tên công ty, dự án, thông tin nội bộ thật.
+topic: meetings
+title: Hỏi lại yêu cầu khi chưa nghe rõ
+situation: On a short call, a product manager explains a change to the sign-up form. The developer did not catch some details (the new required field and the deadline), asks the manager to repeat and confirms what she understood before ending the call.
+cefr: B1
+speakers:
+  - id: A
+    name: Priya
+    accent: en-IN
+    role: Product manager
+  - id: B
+    name: Minh
+    accent: en-US
+    role: Developer
+focus: [final-s, linking-cv]

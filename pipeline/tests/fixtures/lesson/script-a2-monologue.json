@@ -1,0 +1,95 @@
+{
+  "id": "a2-monologue",
+  "cefr": "A2",
+  "form": "monologue",
+  "speakers": [
+    {
+      "id": "A",
+      "name": "Alex",
+      "accent": "en-US"
+    }
+  ],
+  "lines": [
+    {
+      "id": "s1",
+      "speaker": "A",
+      "text": "Good morning, I have a short update for our team. We have a new page to check today."
+    },
+    {
+      "id": "s2",
+      "speaker": "A",
+      "text": "The page is ready for a small test this morning. I will check the page and write some notes."
+    },
+    {
+      "id": "s3",
+      "speaker": "A",
+      "text": "Please send your questions to me before our next call. I can read them and help you after lunch."
+    },
+    {
+      "id": "s4",
+      "speaker": "A",
+      "text": "We have time to finish our work before Friday. The team can start the next task on Monday."
+    },
+    {
+      "id": "s5",
+      "speaker": "A",
+      "text": "Thank you for your help with this work today. I will share the notes with the team this afternoon."
+    },
+    {
+      "id": "s6",
+      "speaker": "A",
+      "text": "Please tell me if you need more time for this. We can talk again tomorrow and make a new plan."
+    }
+  ],
+  "vocab": [
+    {
+      "term": "morning",
+      "lineId": "s1"
+    },
+    {
+      "term": "test",
+      "lineId": "s2"
+    },
+    {
+      "term": "questions",
+      "lineId": "s3"
+    },
+    {
+      "term": "Friday",
+      "lineId": "s4"
+    },
+    {
+      "term": "help",
+      "lineId": "s3"
+    },
+    {
+      "term": "plan",
+      "lineId": "s6"
+    }
+  ],
+  "keyPoints": [
+    "Share the daily work plan.",
+    "Confirm the next steps.",
+    "Ask the team to share questions."
+  ],
+  "focus": [
+    {
+      "point": "final-s",
+      "lineIds": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6"
+      ]
+    }
+  ],
+  "generator": {
+    "model": "fake",
+    "promptVersion": 1,
+    "createdAt": "2026-11-05T00:00:00Z",
+    "revisions": 0
+  },
+  "status": "draft"
+}

@@ -3,10 +3,19 @@ name = "noidi-pipeline"
 version = "0.1.0"
 description = "CLI sản xuất nội dung bài học NóiĐi"
 requires-python = ">=3.12,<3.13"
-dependencies = ["typer>=0.27", "jsonschema>=4.26"]
+dependencies = [
+    "typer>=0.27",
+    "jsonschema>=4.26",
+    "anthropic==2.1.0",
+    "pyyaml>=6.0.3",
+    "wordfreq>=3.1.1",
+    "openai==3.36.0",
+    "google-genai==2.32.0",
+]
 
 [project.scripts]
 noidi = "noidi_pipeline.cli:app"
+lesson = "noidi_pipeline.lesson.cli:app"
 
 [dependency-groups]
 dev = ["pytest>=9.2"]
