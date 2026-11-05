@@ -15,6 +15,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "analytics:dashboard": "node --env-file-if-exists=.env.local scripts/analytics/posthog-dashboard.mjs",
     "schema:generate": "node packages/lesson-schema/scripts/generate.mjs",
     "schema:check": "node packages/lesson-schema/scripts/check.mjs",
     "pipeline:test": "uv --directory pipeline run pytest",
