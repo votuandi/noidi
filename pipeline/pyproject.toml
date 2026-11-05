@@ -3,7 +3,13 @@ name = "noidi-pipeline"
 version = "0.1.0"
 description = "CLI sản xuất nội dung bài học NóiĐi"
 requires-python = ">=3.12,<3.13"
-dependencies = ["typer>=0.27", "jsonschema>=4.26"]
+dependencies = [
+    "typer>=0.27",
+    "jsonschema>=4.26",
+    "anthropic==2.1.0",
+    "pyyaml>=6.0.3",
+    "wordfreq>=3.1.1",
+]
 
 [project.scripts]
 noidi = "noidi_pipeline.cli:app"
