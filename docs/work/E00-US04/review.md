@@ -1,12 +1,12 @@
 ---
 id: E00-US04
-verdict: changes-requested
-round: 2
+verdict: approved
+round: 3
 reviewer: claude
 updated: 2026-11-05
 ---
 
-# Review · E00-US04 · vòng 2
+# Review · E00-US04 · vòng 3
 
 ## Tóm tắt
 
@@ -78,3 +78,20 @@ Vòng này không chạy lại Playwright. Thay đổi UI chỉ gồm một chu�
 | 14 | Gộp vào #11: test hệ thống lặp đủ 7 sự kiện catalog. |
 
 Xác minh: lint, types, test (71 ca), build đạt; gzip landing 302,7 KB. Đã hết 2 vòng review theo playbook — vòng kiểm lại bản sửa này chờ người dùng quyết.
+
+## Vòng 3
+
+Mốc diff: `c0e569f..HEAD`. `node scripts/agents/verify.mjs lint types test`: lint, types, test đều ĐẠT.
+
+| # | Mức | Trạng thái | Bằng chứng |
+| --- | --- | --- | --- |
+| 11 | blocker | Đã sửa | `posthog-config.ts` `SDK_PROPERTIES` giữ `token`, `distinct_id`, `app_env`, `app_release`; test lặp 7 sự kiện catalog qua `sampleEvent`. |
+| 12 | minor | Đã sửa | `track.ts` `expectAnalytics()` + `PENDING_LIMIT = 20`, xả một lần trong `initAnalytics` rồi `pending = null` nên không gửi trùng; `instrumentation-client.ts` gọi trước `import()`. Nếu import thất bại, chỉ giữ ≤ 20 phần tử trong bộ nhớ (chấp nhận). 2 test. |
+| 13 | minor | Đã sửa | Regex `/^\$.*(_url\|referrer)$/` chỉ khớp khóa `$...` kết thúc bằng `_url` hoặc `referrer`, bỏ qua `$direct`; áp dụng cả trong `$set`/`$set_once` lồng và top-level. Không cắt nhầm `$title`, `$referring_domain`, `$pathname`. |
+| 14 | nit | Đã sửa | Gộp vào #11. |
+
+Hồi quy: không có. `$pageview` không thuộc `EVENT_SCHEMA` nên đi đường `{ ...base, properties }`, giữ nguyên `token`, `distinct_id`, `title`. Sự kiện catalog bỏ `$set`/`$set_once` top-level theo ý định.
+
+Phát hiện mới: không có blocker, major, minor. Nit: thuộc tính tùy ý kết thúc bằng `_url` có tiền tố `$` bị cắt query, hợp lý cho đo lường riêng tư.
+
+Verdict: approved.
