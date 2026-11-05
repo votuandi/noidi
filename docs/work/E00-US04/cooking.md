@@ -3,6 +3,7 @@ id: E00-US04
 status: implemented
 implementer: codex
 updated: 2026-11-04
+pr: https://github.com/votuandi/noidi/pull/6
 ---
 
 # Cooking · E00-US04 · Đo lường hành vi và theo dõi lỗi
