@@ -3,6 +3,7 @@ id: E01-US01
 status: implemented
 implementer: codex
 updated: 2026-11-05
+pr: https://github.com/votuandi/noidi/pull/9
 ---
 
 # Cooking · E01-US01 · Sinh kịch bản từ brief
