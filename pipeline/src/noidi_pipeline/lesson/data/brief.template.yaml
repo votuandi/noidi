@@ -1,0 +1,25 @@
+# Không ghi tên công ty, dự án, thông tin nội bộ thật.
+# Chủ đề dạng slug.
+topic: daily-update
+# Tiêu đề tiếng Việt.
+title: Cập nhật công việc buổi sáng
+# Tình huống giả định đủ ngữ cảnh.
+situation: Two colleagues at a fictional technology company discuss their daily work and confirm the next steps.
+# Trình độ nghe tiếng Anh.
+cefr: B1
+# Người nói: mã, tên hư cấu, giọng và vai trò.
+speakers:
+  - id: A
+    name: Priya
+    accent: en-IN
+    role: Developer
+  - id: B
+    name: Alex
+    accent: en-US
+    role: Team lead
+# Một hoặc hai trọng tâm phát âm.
+focus: [final-s, linking-cv]
+# Tốc độ tùy chọn, số từ mỗi phút.
+# wpm: 140
+# Lưu ý tùy chọn cho người viết.
+notes: Use fictional names and a friendly workplace tone.

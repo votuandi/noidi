@@ -35,6 +35,14 @@ def apply_patch(base, set_, remove):
     return data
 
 
+@pytest.fixture(autouse=True)
+def _no_real_env_local(monkeypatch, tmp_path_factory):
+    """Test không bao giờ đọc .env.local thật (có khóa API)."""
+    from noidi_pipeline.lesson import cli as lesson_cli
+
+    monkeypatch.setattr(lesson_cli, "ENV_LOCAL_PATH", tmp_path_factory.mktemp("env") / "missing.env")
+
+
 @pytest.fixture
 def valid_fixtures() -> list[tuple[str, dict]]:
     return [

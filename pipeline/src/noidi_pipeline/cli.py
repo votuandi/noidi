@@ -6,14 +6,18 @@ from typing import Annotated
 
 import typer
 
+from .env import ensure_utf8_output
 from .schema import validate_lesson
+from .lesson.cli import app as lesson_app
 
 app = typer.Typer(help="Pipeline sản xuất nội dung NóiĐi.", no_args_is_help=True)
+app.add_typer(lesson_app, name="lesson")
 
 
 @app.callback()
 def main() -> None:
     """Pipeline sản xuất nội dung NóiĐi."""
+    ensure_utf8_output()
 
 
 @app.command()

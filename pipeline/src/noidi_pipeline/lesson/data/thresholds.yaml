@@ -1,0 +1,6 @@
+turn_pause_ms: 400
+rare_zipf: 3.5
+levels:
+  A2: {duration_s: [45, 90], wpm: [110, 130], max_sentence_words: 12, rare_ratio: 0.03, natural: null}
+  B1: {duration_s: [60, 120], wpm: [130, 150], max_sentence_words: 18, rare_ratio: 0.05, natural: {contractions: 3, fillers: 2, clarifications: 1}}
+  B2: {duration_s: [90, 180], wpm: [150, 170], max_sentence_words: null, rare_ratio: 0.08, natural: {contractions: 3, fillers: 2, clarifications: 1}}
