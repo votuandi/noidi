@@ -9,10 +9,13 @@ dependencies = [
     "anthropic==2.1.0",
     "pyyaml>=6.0.3",
     "wordfreq>=3.1.1",
+    "openai==3.36.0",
+    "google-genai==2.32.0",
 ]
 
 [project.scripts]
 noidi = "noidi_pipeline.cli:app"
+lesson = "noidi_pipeline.lesson.cli:app"
 
 [dependency-groups]
 dev = ["pytest>=9.2"]
