@@ -1,35 +1,25 @@
 ---
 id: E00-US04
 verdict: changes-requested
-round: 1
+round: 2
 reviewer: claude
 updated: 2026-11-05
 ---
 
-# Review · E00-US04 · vòng 1
+# Review · E00-US04 · vòng 2
 
 ## Tóm tắt
 
-Code đúng spec ở hầu hết các điểm. Danh mục sự kiện có lọc runtime chặt, PostHog đã tắt mọi chế độ thu tự động, Sentry xóa body/cookie/authorization (header IP đã được SDK bỏ vì `sendDefaultPii: false`). `/dev/telemetry` và route POST đóng ở production nhờ `env` trong `next.config.ts`, giá trị này được inline lúc build cho cả server lẫn client. Không có khóa bí mật trong `.next/static`, và tunnel `/monitoring` cùng rewrite `/ingest` có mặt trong `routes-manifest.json`. Còn **1 major**: chunk telemetry nạp ở mọi trang, kể cả landing, nặng khoảng 223 KB gzip, vượt xa ngân sách 80 KB mà plan đặt ra, và implement-report không có số đo. Ngoài ra có vài minor về lớp phòng thủ thứ hai của `before_send` và URL trong `$pageview`. Việc kiểm tay với tài khoản thật (AC1–3) vẫn chưa có bằng chứng.
+Bản sửa vòng 1 đúng hướng. Tám phát hiện đã sửa và có test, #6 được hoãn. Nhưng khi đọc lại pipeline `capture` của posthog-js 1.438.13, reviewer thấy một **blocker** có từ vòng 1 mà vòng 1 bỏ sót (#11). Với 7 sự kiện catalog, `before_send` vứt `token` và `distinct_id`, hai thuộc tính không bắt đầu bằng `$` mà SDK tự thêm vào `properties`. Khi có khóa thật, PostHog sẽ từ chối các sự kiện học tập, và có thể từ chối cả batch chứa chúng. Vì vậy AC1 không đạt khi chạy thật. Các test hiện tại lại khóa đúng hành vi sai này. Bản sửa chỉ khoảng 2 dòng cộng test. Ngoài ra còn 3 minor mới và 1 nit.
 
 ## AC
 
 | AC | Kết quả | Bằng chứng |
 | --- | --- | --- |
-| 1. Ghi 7 sự kiện (`step_completed` có bước, `test_submitted` có loại + điểm, `sentence_recorded` có chế độ + điểm…) | đạt (mức thư viện + trang dev; việc gắn vào luồng học nằm ngoài phạm vi theo cooking §1) | `src/lib/analytics/catalog.ts:1-41` (`EVENT_NAMES`, `EVENT_SCHEMA`); `track.ts:19-31`; test `catalog.test.ts` "accepts %s and strips arbitrary learner data", "rejects invalid enums, durations and scores"; `track.test.ts` "sanitizes events…", "is a no-op before initialization"; `src/app/dev/telemetry/samples.ts` |
-| 2. Dashboard: phút học theo ngày, phễu các bước, điểm TB theo tuần | đạt ở mức code/unit; **chưa kiểm** với PostHog thật | `scripts/analytics/dashboard-spec.mjs:5-56`; `posthog-dashboard.mjs:27-43` (luồng idempotent); `dashboard-spec.test.ts` (4 ca); `active-timer.test.ts` (4 ca); script không có biến → thông báo đúng, `exit=1` (đã chạy lại) |
-| 3. Lỗi client và server vào Sentry kèm phiên bản | đạt ở mức code/unit; **chưa kiểm** với Sentry thật | `next.config.ts:4-20,24,52-61` (release là một chuỗi, dùng chung cho `env` và `withSentryConfig`); `instrumentation.ts:5-11` (`onRequestError`); `instrumentation-client.ts:10-25`; `global-error.tsx:9`; `sentry-options.ts:22-34`; test `release.test.ts`, `sentry-options.test.ts` "…preserves release and environment" |
-| 4. Không gửi audio, tóm tắt, đáp án | đạt (lớp chính là `track` + `sanitizeEventProps`; lớp phụ `before_send` còn hở, xem #2 và #3) | `catalog.ts:52-65`; `posthog-config.ts:9-48`; `sentry-options.ts:4-20,32-33`; test `catalog.test.ts` (cast `as never` với `summary_text/answer/audio/transcript`), `posthog-config.test.ts` (3 ca), `sentry-options.test.ts` (3 ca) |
-
-Trọng tâm review trong plan §8:
-
-| Trọng tâm | Kết quả | Bằng chứng |
-| --- | --- | --- |
-| Không có khóa | đạt | `track.test.ts` "is a no-op…"; `env.test.ts` "disables unconfigured clients…"; build xanh khi không có biến (điều phối viên) |
-| Cast `as never` | đạt | `catalog.test.ts:22-31`, `track.test.ts:20-21` |
-| `active_ms` | đạt | `active-timer.test.ts` (ẩn/hiện, chặn trần 4 giờ, `stop()` gọi hai lần) |
-| Trang dev ở production | đạt | `env.test.ts` "hides dev tools only in production"; `page.tsx:13`, `route.ts:4-6`; `NEXT_PUBLIC_APP_ENV` lấy từ `VERCEL_ENV` lúc build, inline qua `env` (docs `01-next-config-js/env.md`: "replace … at build time"). Mặc định fail-open, xem #4 |
-| Lộ khóa bí mật | đạt | reviewer đã chạy `grep -rl "SENTRY_AUTH_TOKEN\|POSTHOG_PERSONAL_API_KEY\|sntrys_\|phx_" .next/static` → rỗng; `env` chỉ chứa `NEXT_PUBLIC_APP_RELEASE`, `NEXT_PUBLIC_APP_ENV` |
+| 1. Ghi 7 sự kiện | **chưa đạt khi chạy thật** (#11); ở mức unit vẫn đạt | `track.ts:26-31`; `posthog-config.ts:28-33` bỏ `token`/`distinct_id`; posthog-js `lib/src/posthog-core.js:1811` (`properties['token'] = this.config.token`), `:1922` (gộp `persistence.properties()`, trong đó có `distinct_id` đã `register`), `lib/src/request.js:545` (`api_key` = `batch[0].properties.token`) |
+| 2. Dashboard | đạt ở mức code/unit; chưa kiểm thật (#6 hoãn) | như vòng 1; `posthog-dashboard.mjs:20` có timeout |
+| 3. Sentry kèm phiên bản | đạt ở mức code/unit; chưa kiểm thật (#6 hoãn) | như vòng 1; `sentry-options.ts` không còn `tracesSampleRate` |
+| 4. Không gửi audio, tóm tắt, đáp án | đạt; lớp thứ hai đã kiểm cả giá trị | `posthog-config.ts:27-33`; test "validates values of catalog events sent directly…", "strips query and hash…". Còn khe hở nhỏ ở #13 |
 
 ## Lệnh xác minh
 
@@ -38,54 +28,53 @@ Trọng tâm review trong plan §8:
 | lint | đạt (reviewer chạy lại) |
 | types | đạt (reviewer chạy lại) |
 | test | đạt (reviewer chạy lại) |
-| build | đạt (điều phối viên chạy ngoài sandbox; reviewer không build lại, chỉ soi `.next/` hiện có) |
+| build | đạt (điều phối viên chạy ngoài sandbox; `.next/server/app/dev/telemetry.meta` → 404 với build local) |
 
 ## Phát hiện
 
-| # | Mức | Vị trí | Vấn đề | Đề xuất | Người sửa |
-| --- | --- | --- | --- | --- | --- |
-| 1 | major | `src/instrumentation-client.ts:1-2,16-22` | `posthog-js` (bản `dist/module.mjs` đầy đủ, khoảng 108 KB gzip, gồm cả code surveys/recorder) và `@sentry/nextjs` được import tĩnh, nên được gói vào `static/chunks/0dynz766n1c40.js`, **223 KB gzip**, có trong `index.html` của landing. Bản build này không có khóa nào, nên người dùng vẫn tải chunk dù PostHog/Sentry đang tắt. Plan §9 cho phép tăng tối đa khoảng 80 KB gzip, "vượt thì tải PostHog lười"; implement-report không có số đo First Load. | Chỉ tải PostHog khi có khóa và tải lười: `if (env.posthogKey) void import("posthog-js").then(({ default: posthog }) => { posthog.init(…); initAnalytics(posthog); })` (bọc `catch`). Khi đó `TelemetryPanel` không còn dựa được vào việc init đồng bộ (`telemetry-panel.tsx:11-13`): cho `track.ts` một `subscribe` (listener khi `initAnalytics` chạy) và dùng nó trong `useSyncExternalStore`. Cân nhắc thêm `posthog-js/dist/module.slim` (khoảng 52 KB gzip), nhưng phải kiểm xem bản slim có đủ capture/pageview không. Ghi số đo First Load trước/sau vào implement-report. | implementer |
-| 2 | minor | `src/lib/analytics/posthog-config.ts:11-19` | Với 7 sự kiện catalog, `before_send` chỉ lọc **khóa**, không lọc **giá trị**. Nó cũng giữ mọi khóa bắt đầu bằng `$`, kể cả `$set`/`$set_once`. Một lời gọi thẳng `posthog.capture("test_submitted", { …, type: "<câu trả lời>" })` hoặc `{ $set: { email } }`, không qua `track`, vẫn lọt. Lớp `track` vẫn đúng, nên đây chỉ là chỗ hở của lớp phòng thủ thứ hai. | Trong nhánh catalog: `const clean = sanitizeEventProps(name, cr.properties); if (!clean) return null;`, rồi ghép `clean` với các khóa `$` (trừ `$set`, `$set_once`, `$unset`) cùng `app_env`, `app_release`. Thêm ca test: enum sai đi thẳng vào `before_send` → `null`; `$set` bị bỏ. | điều phối viên |
-| 3 | minor | `src/lib/analytics/posthog-config.ts:20` | `$pageview`/`$pageleave`/`$identify`/`$set` đi qua nguyên vẹn. `$current_url`, `$referrer`, `$initial_current_url` giữ cả query và hash. Khi có đăng nhập Supabase (`?code=…`, `#access_token=…`) hoặc trang tìm kiếm, mã và chuỗi người dùng nhập sẽ vào PostHog. Hiện chưa có route nào như vậy. | Trong `before_send`, cắt `?…`/`#…` khỏi các thuộc tính URL (`$current_url`, `$referrer`, `$initial_current_url`, `$initial_referrer`) cho mọi sự kiện, kèm 1 ca test. Không làm thì tối thiểu ghi vào `docs/context/analytics.md` như việc bắt buộc trước story đăng nhập. | điều phối viên |
-| 4 | minor | `src/lib/analytics/release.mjs:10-18`, `src/lib/analytics/env.ts:22-24` | Cổng chặn trang dev **fail-open**: thiếu `VERCEL_ENV` lúc build (host không phải Vercel, hoặc tắt "expose system env vars") cho ra `local`, và khi đó `/dev/telemetry` cùng `POST /dev/telemetry/server-error` mở ở bản production. Ngoài ra preview của Vercel là URL công khai, ai cũng có thể bấm liên tục để đốt quota Sentry. | Kiến trúc đã chốt Vercel, nên chỉ cần ghi rõ vào checklist E08 ("kiểm `/dev/telemetry` trả 404 trên production"). Hoặc fail-closed: trong `next.config.ts`, khi `process.env.NODE_ENV === "production"` mà không có `VERCEL_ENV` thì chỉ coi là `local` nếu có cờ rõ ràng (ví dụ `NOIDI_ALLOW_DEV_TOOLS=1`). | điều phối viên |
-| 5 | minor | `src/lib/observability/sentry-options.ts:28` | `tracesSampleRate: 0` **không** tắt tracing: `@sentry/core` `hasSpansEnabled` kiểm `tracesSampleRate != null`, nên vẫn tạo span (không lấy mẫu), vẫn gắn header `sentry-trace`/`baggage` vào fetch cùng origin, và `browserTracingIntegration` vẫn nằm trong bundle. Cách này lệch ý "không bật tracing" (cooking §10), dù trùng chữ của bước 5. | Bỏ hẳn khóa `tracesSampleRate` (để `undefined`) và sửa test `sentry-options.test.ts:13-16` cho khớp. Lưu ý `bundleSizeOptimizations.excludeTracing` chỉ có tác dụng với webpack, Turbopack không dùng được. | điều phối viên |
-| 6 | minor | cooking §8 dòng "AC1–3 thật" | Chưa có bằng chứng kiểm với tài khoản thật: 7 sự kiện + 2 phiên trong PostHog Activity, 2 issue Sentry có `release`, script chạy 2 lần → 1 dashboard, 3 insight. Định dạng payload chưa được thử với API thật (`trendsFilter.formula` so với `formulaNodes` mới hơn; đường dẫn `/api/projects/:id/` so với `/api/environments/:id/`). | Bạn hoặc điều phối viên kiểm trước khi merge, rồi ghi kết quả vào `implement-report.md` hoặc `pr-body.md`. Script lỗi thì sửa `dashboard-spec.mjs`. | điều phối viên |
-| 7 | nit | `scripts/analytics/dashboard-spec.mjs:1` | Import `catalog.ts` từ Node khiến mỗi lần chạy in cảnh báo `MODULE_TYPELESS_PACKAGE_JSON`. | Chấp nhận được. Muốn sạch thì đưa `LESSON_STEPS` vào một `.mjs` dùng chung, hoặc chạy script với `--disable-warning=MODULE_TYPELESS_PACKAGE_JSON` trong `package.json`. | điều phối viên |
-| 8 | nit | `scripts/analytics/posthog-dashboard.mjs:16-20` | `fetch` không có timeout, nên script treo khi mạng nghẽn. | Thêm `signal: AbortSignal.timeout(30_000)`. | điều phối viên |
-| 9 | nit | `src/app/global-error.tsx:14` | `min-h-full` trên `<body>` không có tác dụng vì `<html>` không có chiều cao, nên thẻ lỗi không được canh giữa theo chiều dọc. Cách viết này theo đúng spec. | Đổi thành `min-h-dvh`. | điều phối viên |
-| 10 | nit | `src/app/dev/telemetry/telemetry-panel.tsx:50-52` | Khi lỗi mạng, panel báo `Server trả 0, không gây được lỗi`, câu này dễ hiểu nhầm (ruling đã ghi trong implement-report). | Giữ nguyên hoặc đổi thành `Không gọi được server`. | điều phối viên |
+| # | Mức | Vị trí | Vấn đề | Đề xuất | Người sửa | Trạng thái (vòng 2+) |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | major | `src/instrumentation-client.ts` | `posthog-js` được import tĩnh nên landing tải 223 KB gzip. | Import động khi có khóa, thêm `subscribeAnalytics`, panel dùng `useSyncExternalStore`. | implementer | **đã sửa**. `instrumentation-client.ts:15-23`: `import("posthog-js")` chỉ chạy khi có khóa, `init` và `buildPostHogConfig` nằm trong `.then`, `.catch` nuốt lỗi. `track.ts:10-20,59`; `telemetry-panel.tsx:28`; 2 test mới trong `track.test.ts`. Số đo: 413.652 → 309.642 byte gzip. Plan §9 ghi "vượt thì tải PostHog lười", việc này đã làm. Sentry vẫn import tĩnh theo quyết định #1, và mức tăng so với bản chưa có telemetry chưa được đo. Reviewer chấp nhận. |
+| 2 | minor | `posthog-config.ts` | `before_send` chỉ lọc khóa, không lọc giá trị, và còn giữ `$set`. | `sanitizeEventProps`, bỏ `$set*`. | điều phối viên | **đã sửa** (`:27-33`, test "validates values…"). Còn khe hở ở top-level `cr.$set` / `cr.$set_once`, xem #13. |
+| 3 | minor | `posthog-config.ts` | URL giữ query và hash. | Cắt `?`/`#` ở 5 thuộc tính URL. | điều phối viên | **đã sửa** (`:9-20,24`, test "strips query and hash…", `$direct` giữ nguyên). Còn thiếu `$session_entry_referrer`, xem #13. |
+| 4 | minor | `env.ts` | Cổng chặn trang dev fail-open. | Fail-closed theo `NODE_ENV`. | điều phối viên | **đã sửa** (`env.ts:23-25`, test 8 tổ hợp, `analytics.md:33`). `process.env.NODE_ENV` được Next thay bằng hằng lúc build cho cả bundle server lẫn client. Hàm chỉ được gọi ở server (`page.tsx:13`, `route.ts:4`), còn vitest chạy với `NODE_ENV=test` nên vẫn mở. Đúng ý đồ. |
+| 5 | minor | `sentry-options.ts` | `tracesSampleRate: 0` vẫn bật span. | Bỏ khóa này. | điều phối viên | **đã sửa** (test `"tracesSampleRate" in … === false`). |
+| 6 | minor | cooking §8 | Chưa kiểm với tài khoản thật. | Kiểm trước khi merge. | điều phối viên | **hoãn** (chờ khóa thật). Lần kiểm này sẽ làm lộ #11 nếu #11 chưa được sửa. |
+| 7 | nit | `package.json` | Cảnh báo `MODULE_TYPELESS_PACKAGE_JSON`. | `--disable-warning`. | điều phối viên | **đã sửa** |
+| 8 | nit | `posthog-dashboard.mjs` | `fetch` không có timeout. | `AbortSignal.timeout(30_000)`. | điều phối viên | **đã sửa** (`:20`) |
+| 9 | nit | `global-error.tsx` | `min-h-full` không có tác dụng. | `min-h-dvh`. | điều phối viên | **đã sửa** (`:14`) |
+| 10 | nit | `telemetry-panel.tsx` | Thông báo lỗi mạng dễ hiểu nhầm. | "Không gọi được server". | điều phối viên | **đã sửa** (`:49`) |
+| 11 | **blocker** | `src/lib/analytics/posthog-config.ts:30-32`; test `posthog-config.test.ts:30,39` | Với sự kiện catalog, `system` chỉ giữ khóa bắt đầu bằng `$` cùng `app_env`/`app_release`. Hai thuộc tính SDK tự thêm vào `properties` vì thế bị vứt: `token` (`posthog-core.js:1811`) và `distinct_id` (super-property được `register`, `posthog-core.js:1922`; `persistence-key-policy` không loại nó). posthog-js lấy `api_key` của batch từ `batch[0].properties.token` (`request.js:545`). Nếu sự kiện đầu batch là sự kiện catalog thì cả batch không có khóa, kể cả `$pageview` đi cùng. Còn lại thì sự kiện catalog thiếu `distinct_id`. Cả hai trường hợp đều bị endpoint capture từ chối. Lỗi đã có từ vòng 1 (bộ lọc khóa cũ cũng như vậy) và vòng 1 bỏ sót. Test "strips custom free text…" và "validates values…" dùng `toEqual` chính xác nên đang khóa hành vi sai. | Trong filter `system`, thêm `key === "token" \|\| key === "distinct_id"`. Hai giá trị này do SDK đặt, không phải dữ liệu người học. Sửa 2 test: thêm `token: "phc_test", distinct_id: "anon-1"` vào input và kỳ vọng. Thêm 1 assert: sự kiện catalog giữ nguyên `token` và `distinct_id`. Khi làm #6, xác nhận trong PostHog Activity rằng 7 sự kiện đều có mặt. | điều phối viên | mới |
+| 12 | minor | `src/lib/analytics/track.ts:26-27`, `src/instrumentation-client.ts:15-23` | Từ khi PostHog tải lười, mọi `track()` gọi trước khi `import()` xong đều bị bỏ im lặng. Hiện chưa có luồng nào bị ảnh hưởng. Story gắn `lesson_started` sẽ bị: sự kiện đó gọi lúc trang bài học mount, nên khi người dùng vào thẳng bài học thì dễ rơi trước lúc PostHog sẵn sàng, và mất bước đầu của phễu (AC2). `$pageview` không bị ảnh hưởng, vì SDK tự bắn sau `init`. | Thêm hàng đợi ngắn trong `track.ts`: `expectAnalytics()` được gọi đồng bộ trong `instrumentation-client.ts` khi có khóa. Khi đã "expect" mà chưa có client thì đẩy `{ name, props đã sanitize }` vào mảng (tối đa 20 phần tử), rồi `initAnalytics` xả hàng đợi. Không có khóa thì vẫn no-op, không tích lũy. Thêm 1 test. Hoặc tối thiểu ghi vào `docs/context/analytics.md` mục "Gắn vào luồng học" rằng sự kiện trước khi tải xong sẽ mất. | điều phối viên | mới |
+| 13 | minor | `src/lib/analytics/posthog-config.ts:9-10,24-33` | Còn hai khe hở của #2 và #3. (a) `URL_PROPERTIES` thiếu `$session_entry_referrer`: SDK sinh khóa này bằng tiền tố `$session_entry_` + `$referrer` (`session-props.js` `getSessionProps`), và nó giữ nguyên query của trang trước. (b) `before_send` chỉ sửa `cr.properties`. Top-level `cr.$set` (từ `posthog.capture(name, props, { $set })`) và `cr.$set_once` thì đi qua nguyên vẹn. Khi đã `identify`, `$set_once` mang các thuộc tính person ban đầu (`$initial_current_url`… lấy từ `$initial_person_info.u`, URL đầy đủ). Hiện chưa có `identifyUser` nào được gọi. | (a) Cắt theo mẫu khóa thay vì danh sách: mọi khóa chuỗi khớp `/(_url\|referrer)$/`. (b) Với sự kiện catalog thì `delete` top-level `$set`, `$set_once`, `$unset`. Với mọi sự kiện, chạy `stripUrlProperties` trên `cr.$set` và `cr.$set_once` nếu có. Thêm 1 ca test. Có thể dời sang story đăng nhập, nhưng nếu dời thì phải ghi vào `analytics.md`. | điều phối viên | mới |
+| 14 | nit | `src/lib/analytics/posthog-config.test.ts:15-19` | Test "allows only catalog and required system events" bị nới lỏng. Trước đây nó cho cả 7 sự kiện catalog đi qua, nay chỉ còn `EVENT_NAMES[0]` với props tối thiểu. Lý do là sự kiện catalog với props rỗng giờ bị chặn, và việc chặn đó đúng. Nhưng 6 sự kiện còn lại không còn test nào chứng minh `before_send` cho qua dữ liệu hợp lệ. | Lặp `for (const name of EVENT_NAMES) { const { props } = sampleEvent(name); expect(posthogBeforeSend(capture(name, { ...props, token: "t", distinct_id: "d" }))?.properties).toMatchObject(props); }` (import `sampleEvent` từ `@/app/dev/telemetry/samples`). Gộp chung với lần sửa #11. | điều phối viên | mới |
 
 Đã kiểm và **không** thành phát hiện:
 
-- Sentry tự bỏ các header IP (`X-Forwarded-For`…) khi `include.ip = false` (`@sentry/core` `requestdata.js:176-180`).
-- Source map trình duyệt bị xóa sau upload: `getFinalConfigObjectBundlerUtils.js:123-147` tự đặt `deleteSourcemapsAfterUpload: true` cho Turbopack.
-- `@sentry/nextjs/config` là export hợp lệ của 11.8.
-- Props `{ error, retry }` của `global-error` khớp docs Next 16.4 (`error.md`).
-- `env` của `next.config` inline cho cả bundle server, nên `route.ts` và `page.tsx` đọc được `NEXT_PUBLIC_APP_ENV`.
-- Luồng idempotent của script: tìm dashboard theo tên (bỏ `deleted`) → `tiles[].insight` → `PATCH` bản trùng tên, `POST` kèm `dashboards: [id]` cho bản mới. Lỗi được che khóa và in tối đa 300 ký tự body.
+- `$pageview`, `$pageleave`, `$identify`, `$set`, `$create_alias` đi qua với toàn bộ thuộc tính, chỉ bị cắt query/hash ở các khóa URL. `$pathname`, `$host`, `$session_id`, `$window_id`, `token`, `distinct_id` vẫn còn (`posthog-config.ts:25`).
+- `sanitizeEventProps` nhận cả `properties` (đã có khóa `$…`) và chỉ trả khóa thuộc schema. `score` được làm tròn và `clean` ghi đè `system`, nên giá trị đã chuẩn hóa thắng.
+- `useSyncExternalStore(subscribeAnalytics, isAnalyticsEnabled, () => false)`: `subscribeAnalytics` là hàm cấp module nên ổn định giữa các lần render, snapshot là boolean. Lúc hydrate dùng server snapshot `false`, rồi render lại khi listener chạy. Không có lệch hydration.
+- `import()` động trong `instrumentation-client.ts`: lỗi `init` hoặc `buildPostHogConfig` ném ra trong `.then` đều được `.catch` bắt.
 
-Mốc diff của vòng này: `c68d581..99ede95`.
+Mốc diff của vòng này: `99ede95..c0e569f`.
 
 ## Kiểm tra UI
 
-Reviewer không chạy lại Playwright, vì điều phối viên đã kiểm (ảnh `docs/work/E00-US04/screens/dev-telemetry-{375,768,1280}.png`, kết quả trong implement-report §Kiểm tra UI). Đọc code: chữ tiếng Việt, cấu trúc h1/h2/`section aria-labelledby`, `role="status"`, lưới 1/2 cột, nút `type="button"` cao 52 px, reduced-motion đều khớp cooking §6.
+Vòng này không chạy lại Playwright. Thay đổi UI chỉ gồm một chuỗi thông báo (`telemetry-panel.tsx:49`) và lớp `min-h-dvh` (`global-error.tsx:14`).
 
 | Màn hình | 375 px | 768 px | 1280 px | Ghi chú |
 | --- | --- | --- | --- | --- |
-| `/dev/telemetry` (không có khóa) | đạt | đạt | đạt | theo ui-verifier; chưa kiểm focus bằng bàn phím và `global-error` |
+| `/dev/telemetry` (không có khóa) | đạt | đạt | đạt | kết quả vòng 1, chưa đổi bố cục |
 
-## Quyết định của điều phối viên (vòng 1)
+## Điều phối viên sửa sau vòng 2
 
-Đã kiểm chứng: #1 đúng (chunk `0dynz766n1c40.js` 686 KB thô có trong landing); #5 đúng (`hasSpansEnabled` kiểm `!= null`). Giao implementer sửa **#1, #2, #3, #4, #5, #7, #8, #9, #10** theo đúng các quyết định sau; #6 là kiểm tay với tài khoản thật, làm sau khi bạn có khóa.
+Đã kiểm chứng #11 trong mã nguồn posthog-js (`posthog-core.js:1811` đặt `properties.token`, `:1819` đặt `properties.distinct_id`; `request.js:545` lấy `api_key` từ `batch[0].properties.token`) — đúng là blocker.
 
-| # | Quyết định |
+| # | Đã sửa |
 | --- | --- |
-| 1 | `instrumentation-client.ts`: bỏ import tĩnh `posthog-js`; khi có `env.posthogKey` thì `import("posthog-js")` động, `init` + `initAnalytics` trong `.then`, `.catch` nuốt lỗi. **Không** dùng bản slim. `track.ts` thêm `subscribeAnalytics(listener: () => void): () => void` (gọi listener khi `initAnalytics` chạy; `__resetAnalyticsForTest` xóa listener); `TelemetryPanel` dùng `useSyncExternalStore(subscribeAnalytics, isAnalyticsEnabled, () => false)`. Test: listener được gọi sau `initAnalytics`, hủy đăng ký thì không. Sentry giữ import tĩnh. Ghi số đo vào implement-report: tổng byte gzip các chunk JS mà `.next/server/app/index.html` tham chiếu, trước (đo trên commit `99ede95`) và sau. |
-| 2 | Theo đề xuất reviewer: trong `posthogBeforeSend`, sự kiện catalog → `sanitizeEventProps(name, props)`; `null` → bỏ sự kiện; ghép kết quả với khóa `$` (trừ `$set`, `$set_once`, `$unset`) + `app_env`, `app_release`. Thêm 2 ca test như đề xuất. |
-| 3 | Với mọi sự kiện, các thuộc tính `$current_url`, `$referrer`, `$initial_current_url`, `$initial_referrer`, `$session_entry_url` nếu là chuỗi thì cắt phần từ `?` hoặc `#` đầu tiên trở đi (giữ nguyên `$direct` và chuỗi không có `?`/`#`). 1 ca test. |
-| 4 | Fail-closed, không đổi nhãn `app_env`: `isDevToolsEnabled(appEnv: AppEnv, nodeEnv: string \| undefined = process.env.NODE_ENV)` = `appEnv === "preview" \|\| appEnv === "development" \|\| (appEnv === "local" && nodeEnv !== "production")`. Test 4 env × 2 nodeEnv. Ghi vào `docs/context/analytics.md`: bản `next build` local không có trang dev, dùng `npm run dev`. |
-| 5 | Bỏ khóa `tracesSampleRate` khỏi options và kiểu trả về; test assert `"tracesSampleRate" in options === false`. |
-| 7 | Script `analytics:dashboard` thêm `--disable-warning=MODULE_TYPELESS_PACKAGE_JSON`. |
-| 8 | `fetch` thêm `signal: AbortSignal.timeout(30_000)`. |
-| 9 | `global-error.tsx`: `min-h-full` → `min-h-dvh`. |
-| 10 | Lỗi mạng (fetch ném) → `Không gọi được server`; vẫn giữ `Server trả <status>, không gây được lỗi` cho status khác 500. |
+| 11 | `posthog-config.ts`: `SDK_PROPERTIES` giữ `token`, `distinct_id`, `app_env`, `app_release`. Test lặp cả 7 sự kiện catalog (qua `sampleEvent`) assert `token`, `distinct_id` còn nguyên; 2 test `toEqual` cũ cập nhật. |
+| 12 | `track.ts`: `expectAnalytics()` (gọi trong `instrumentation-client.ts` trước `import("posthog-js")`) bật hàng đợi tối đa `PENDING_LIMIT = 20`; `initAnalytics` gửi theo thứ tự rồi xóa. Không có khóa → không xếp hàng. 2 test mới. Ghi vào `docs/context/analytics.md`. |
+| 13 | Cắt query/hash theo mẫu `/^\$.*(_url\|referrer)$/` (gồm `$session_entry_referrer`), giữ `$direct`; áp cả cho `properties.$set`/`$set_once` và top-level `cr.$set`/`cr.$set_once`; sự kiện catalog bỏ top-level `$set`/`$set_once`. Test với `$identify` + `$set_once`. |
+| 14 | Gộp vào #11: test hệ thống lặp đủ 7 sự kiện catalog. |
+
+Xác minh: lint, types, test (71 ca), build đạt; gzip landing 302,7 KB. Đã hết 2 vòng review theo playbook — vòng kiểm lại bản sửa này chờ người dùng quyết.

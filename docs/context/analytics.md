@@ -48,7 +48,7 @@ track("step_completed", {
 
 Tạo timer khi bắt đầu bước và gọi `stop()` cả khi rời bước. Timer chỉ đếm lúc tab hiện, tối đa bốn giờ. Không cộng thêm `lesson_completed.active_ms` vào phút học: dashboard cộng `step_completed.active_ms`. Không bao giờ truyền chữ người học, đáp án, tóm tắt, transcript, audio, email hoặc tên vào telemetry. `identifyUser` chỉ nhận UUID; việc gọi khi đăng nhập thuộc story sau.
 
-PostHog tắt autocapture, replay, thu thập lỗi và hiệu năng; bộ lọc runtime bỏ thuộc tính ngoài schema. Sentry bỏ request body/cookie/authorization, chỉ giữ `user.id`, bỏ breadcrumb console/input. Không đưa dữ liệu cá nhân vào thông báo lỗi.
+PostHog tải lười sau khi trang chạy; `track()` gọi trong lúc đó được giữ tối đa 20 sự kiện rồi gửi khi PostHog sẵn sàng, nên `lesson_started` lúc vào thẳng trang bài không bị mất. PostHog tắt autocapture, replay, thu thập lỗi và hiệu năng; bộ lọc runtime bỏ thuộc tính ngoài schema; `before_send` kiểm lại giá trị và giữ `token`, `distinct_id` mà SDK cần. Sentry bỏ request body/cookie/authorization, chỉ giữ `user.id`, bỏ breadcrumb console/input. Không đưa dữ liệu cá nhân vào thông báo lỗi.
 
 Khi thêm `proxy.ts`, phải loại `/ingest` và `/monitoring` khỏi `matcher` để proxy telemetry không mắc vào luồng đăng nhập.
 

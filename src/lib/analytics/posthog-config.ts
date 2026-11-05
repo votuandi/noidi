@@ -6,31 +6,51 @@ const allowedEvents = new Set<string>([
   ...EVENT_NAMES, "$pageview", "$pageleave", "$identify", "$set", "$create_alias",
 ]);
 
-const URL_PROPERTIES = ["$current_url", "$referrer", "$initial_current_url", "$initial_referrer", "$session_entry_url"];
+const URL_PROPERTY = /^\$.*(_url|referrer)$/;
 const PERSON_PROPERTIES = new Set(["$set", "$set_once", "$unset"]);
+/** Khóa SDK tự thêm không có tiền tố `$`; thiếu `token` thì PostHog từ chối cả batch. */
+const SDK_PROPERTIES = new Set(["token", "distinct_id", "app_env", "app_release"]);
 
-/** Cắt query và hash: mã đăng nhập, chữ tìm kiếm không được vào PostHog. */
-function stripUrlProperties(properties: Record<string, unknown>): Record<string, unknown> {
-  const result = { ...properties };
-  for (const key of URL_PROPERTIES) {
-    const value = result[key];
-    if (typeof value === "string") result[key] = value.split(/[?#]/, 1)[0];
+type Properties = Record<string, unknown>;
+const isRecord = (value: unknown): value is Properties =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** Cắt query và hash khỏi mọi thuộc tính URL, kể cả trong `$set`/`$set_once`: mã đăng nhập, chữ tìm kiếm không vào PostHog. */
+function stripUrlProperties(properties: Properties): Properties {
+  const result: Properties = {};
+  for (const [key, value] of Object.entries(properties)) {
+    if (typeof value === "string" && URL_PROPERTY.test(key) && value !== "$direct") {
+      result[key] = value.split(/[?#]/, 1)[0];
+    } else if (PERSON_PROPERTIES.has(key) && isRecord(value)) {
+      result[key] = stripUrlProperties(value);
+    } else {
+      result[key] = value;
+    }
   }
+  return result;
+}
+
+function stripPersonProperties(cr: CaptureResult): CaptureResult {
+  const result = { ...cr };
+  if (isRecord(result.$set)) result.$set = stripUrlProperties(result.$set);
+  if (isRecord(result.$set_once)) result.$set_once = stripUrlProperties(result.$set_once);
   return result;
 }
 
 export function posthogBeforeSend(cr: CaptureResult | null): CaptureResult | null {
   if (!cr || !allowedEvents.has(cr.event)) return null;
+  const base = stripPersonProperties(cr);
   const properties = stripUrlProperties(cr.properties ?? {});
-  if (!Object.hasOwn(EVENT_SCHEMA, cr.event)) return { ...cr, properties };
+  if (!Object.hasOwn(EVENT_SCHEMA, cr.event)) return { ...base, properties };
 
   // Lớp thứ hai: kiểm cả giá trị, kể cả khi ai đó gọi posthog.capture thẳng, không qua track().
   const clean = sanitizeEventProps(cr.event as EventName, properties);
   if (!clean) return null;
   const system = Object.fromEntries(Object.entries(properties).filter(([key]) =>
-    (key.startsWith("$") && !PERSON_PROPERTIES.has(key)) || key === "app_env" || key === "app_release",
+    (key.startsWith("$") && !PERSON_PROPERTIES.has(key)) || SDK_PROPERTIES.has(key),
   ));
-  return { ...cr, properties: { ...system, ...clean } };
+  const { $set: _set, $set_once: _setOnce, ...rest } = base;
+  return { ...rest, properties: { ...system, ...clean } };
 }
 
 export function buildPostHogConfig(env: TelemetryEnv): Partial<PostHogConfig> {
