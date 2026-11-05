@@ -7,9 +7,35 @@ export type AnalyticsClient = {
 };
 
 let client: AnalyticsClient | undefined;
+const listeners = new Set<() => void>();
+/** Sự kiện gọi trong lúc PostHog đang tải lười; null = không chờ client nào. */
+let pending: Array<[EventName, Record<string, unknown>]> | null = null;
+export const PENDING_LIMIT = 20;
+
+/** Gọi khi đã có khóa và đang tải PostHog: track() giữ tối đa PENDING_LIMIT sự kiện, gửi khi initAnalytics chạy. */
+export function expectAnalytics(): void {
+  if (!client && !pending) pending = [];
+}
+
+export function subscribeAnalytics(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
 
 export function initAnalytics(analyticsClient: AnalyticsClient): void {
   client = analyticsClient;
+  const queued = pending ?? [];
+  pending = null;
+  for (const [name, props] of queued) send(name, props);
+  for (const listener of listeners) listener();
+}
+
+function send(name: EventName, props: Record<string, unknown>): void {
+  try {
+    client?.capture(name, props);
+  } catch {
+    // Đo lường không được làm gián đoạn luồng học.
+  }
 }
 
 export function isAnalyticsEnabled(): boolean {
@@ -17,14 +43,15 @@ export function isAnalyticsEnabled(): boolean {
 }
 
 export function track<N extends EventName>(name: N, props: EventProps<N>): void {
-  if (!client) return;
+  if (!client && !pending) return;
   try {
     const clean = sanitizeEventProps(name, props);
     if (!clean) {
       if (process.env.NODE_ENV !== "production") console.warn("NóiĐi: sự kiện đo lường không hợp lệ", name);
       return;
     }
-    client.capture(name, clean);
+    if (client) send(name, clean);
+    else if (pending && pending.length < PENDING_LIMIT) pending.push([name, clean]);
   } catch {
     // Đo lường không được làm gián đoạn luồng học.
   }
@@ -49,4 +76,6 @@ export function resetUser(): void {
 
 export function __resetAnalyticsForTest(): void {
   client = undefined;
+  pending = null;
+  listeners.clear();
 }

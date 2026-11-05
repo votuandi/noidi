@@ -51,7 +51,7 @@ Hướng dẫn tạo tài khoản và cài đặt dự án (bỏ IP): `docs/cont
 ### Rủi ro và việc còn lại
 
 - Định dạng query insight của PostHog API mới chỉ thử với API giả lập; cần chạy thật một lần.
-- Script dashboard import `catalog.ts` bằng trình chạy TS gốc của Node nên in cảnh báo `MODULE_TYPELESS_PACKAGE_JSON`; script vẫn chạy đúng.
+- Sentry vẫn import tĩnh, vì Turbopack không có `excludeTracing`. Chưa đo mức tăng so với bản trước khi có telemetry.
 - `proxy.ts` ở E00-US02 phải loại `/ingest` và `/monitoring` khỏi `matcher`.
 - Lọc dashboard theo `app_env = production` và thông báo dữ liệu cá nhân trước beta là việc của E08.
 
@@ -61,6 +61,11 @@ Hướng dẫn tạo tài khoản và cài đặt dự án (bỏ IP): `docs/cont
 
 ### Review
 
-Đang chờ.
+**approved** sau 3 vòng (`story-reviewer`; vòng 3 do bạn đồng ý thêm). Chi tiết: [`review.md`](https://github.com/votuandi/noidi/blob/story/e00-us04-do-luong-hanh-vi-va-theo-doi-loi/docs/work/E00-US04/review.md).
+
+- **Vòng 1:** 1 major (bundle) và 5 minor. Đã sửa: PostHog tải sau khi có khóa (JS trang chủ 404 → 303 KB gzip), `before_send` lọc cả giá trị, cắt query/hash khỏi URL, bỏ tracing Sentry, trang dev đóng mặc định ở bản build production.
+- **Vòng 2:** 1 blocker (`before_send` vứt mất `token` và `distinct_id`, nên PostHog từ chối sự kiện). Đã sửa, kèm hàng đợi 20 sự kiện trong lúc PostHog đang tải.
+- **Vòng 3:** đạt, không có phát hiện mới.
+- **Hoãn #6:** kiểm với tài khoản PostHog/Sentry thật.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
