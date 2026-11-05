@@ -53,6 +53,6 @@ Không có (CLI).
 
 ### Review
 
-Chưa review.
+**approved** sau 2 vòng (`story-reviewer`: opus vòng 1, sonnet vòng 2). Vòng 1: 0 blocker, 1 major (model trong env dùng chung giữa các nhà cung cấp), 7 minor; đã sửa major và 6 minor, hoãn 1 minor (test nội dung prompt). Vòng 2: không hồi quy, 1 nit đã sửa. Chi tiết: [review.md](https://github.com/votuandi/noidi/blob/story/e01-us01-sinh-kich-ban-tu-brief/docs/work/E01-US01/review.md).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)

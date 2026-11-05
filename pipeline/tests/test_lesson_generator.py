@@ -498,6 +498,7 @@ def test_gemini_client_retries_transient_errors(monkeypatch):
     GeminiScriptGenerator("gemini-3.5-flash", "medium")
     assert captured["api_key"] == "AIza-test"
     assert captured["http_options"].retry_options.attempts == 4
+    assert captured["http_options"].timeout == 600_000
 
 
 def test_env_model_belongs_to_env_provider(monkeypatch):
