@@ -43,6 +43,8 @@ Chưa có: nhà cung cấp LLM, thư mục nội dung, `docs/adr/`.
 | 12 | "Câu hỏi lại" ở độc thoại? | B1+ hội thoại: cần cả viết tắt, từ đệm, câu hỏi lại. B1+ độc thoại: cần viết tắt và từ đệm; câu hỏi lại không bắt buộc | Suy ra (độc thoại không có người để hỏi lại) |
 | 13 | "Không bước tiếp theo nào chạy được" khi chưa có bước tiếp theo? | Hàm cổng `require_approved_script(lesson_dir)` dùng chung; story sau (E01-US02+) bắt buộc gọi ở đầu lệnh. Duyệt lưu SHA-256 của nội dung kịch bản; sửa sau khi duyệt → cổng đóng, phải duyệt lại. Kiểm thử bằng một lệnh giả trong test | Suy ra từ AC |
 | 14 | Danh sách điểm phát âm trọng tâm | Danh mục cố định trong package (slug + mô tả cho prompt): `final-s`, `final-ed`, `final-consonants`, `linking-cv`, `weak-forms`, `th-sounds`, `word-stress`, `v-w`. Brief chỉ được chọn trong danh mục, 1–2 điểm | Suy ra (schema chỉ ràng buộc slug; prompt cần mô tả) |
+| 15 | (Đổi phạm vi sau implement) Bạn chỉ có khóa OpenAI | Thêm `OpenAIScriptGenerator` (Responses API, structured outputs strict, `store=False`) sau cùng interface; chọn bằng `NOIDI_LLM_PROVIDER` = `anthropic` (mặc định) | `openai`; khóa `OPENAI_API_KEY`; model mặc định cho OpenAI `gpt-6.1-sol`. Lần chạy thật dùng OpenAI | Bạn |
+| 16 | (Đổi phạm vi) Bạn chưa có credit API, cần nhà cung cấp miễn phí; admin chọn model, hỗ trợ nhiều SDK | Bảng `PROVIDERS` (thêm SDK = một adapter + một dòng); cờ `--provider`/`--model` cho `lesson script` thắng env. Thêm provider thứ ba `gemini` (SDK `google-genai`, gói free của AI Studio, khóa `GEMINI_API_KEY`, model mặc định `gemini-3.5-flash`). Lần chạy thật dùng Gemini | Bạn |
 
 ## 4. Phạm vi
 
@@ -52,7 +54,7 @@ Chưa có: nhà cung cấp LLM, thư mục nội dung, `docs/adr/`.
 - Schema `brief` và `script` (JSON Schema draft-07 trong package pipeline), validate bằng `jsonschema`.
 - Template prompt A2/B1/B2 × hội thoại/độc thoại; danh mục điểm phát âm.
 - Bộ kiểm tra: lỗi (schema + tham chiếu) và cảnh báo (thời lượng dự kiến, độ dài câu, tốc độ mục tiêu, tỷ lệ từ hiếm, yếu tố nói tự nhiên B1+).
-- Adapter LLM: `AnthropicScriptGenerator` + bản giả cho test.
+- Adapter LLM: `AnthropicScriptGenerator`, `OpenAIScriptGenerator` (chọn bằng `NOIDI_LLM_PROVIDER`) + bản giả cho test.
 - Hàm cổng `require_approved_script()`.
 - Biến môi trường mới trong `.env.example`; ADR chọn LLM.
 - Một lần chạy thật 3 brief mẫu khi có khóa (ghi vào `implement-report.md`).
@@ -94,7 +96,7 @@ Phương án đã cân nhắc và loại:
   - Bảng ngưỡng (file cấu hình trong package): thời lượng, khoảng wpm, độ dài câu tối đa (A2 12, B1 18, B2 không giới hạn), ngưỡng từ hiếm, mức tối thiểu yếu tố tự nhiên B1+ (≥ 3 viết tắt, ≥ 2 từ đệm, ≥ 1 câu hỏi lại cho hội thoại).
 - **CLI:** `lesson new | script | check | approve`, mỗi lệnh nhận `<slug>` và `--root`. `script` có `--force` (ghi đè kịch bản đã có). Mã thoát: 0 đạt (có thể còn cảnh báo), 1 còn lỗi, 2 lỗi đầu vào/cấu hình/LLM, 3 cổng duyệt đóng.
 - **UI:** không có (CLI, thông báo tiếng Việt).
-- **Dịch vụ ngoài, biến môi trường:** Anthropic API — `ANTHROPIC_API_KEY` (chưa có, bạn sẽ thêm), `NOIDI_LLM_MODEL` (mặc định `claude-opus-5-5`), `NOIDI_CONTENT_DIR` (mặc định `content/lessons`). CLI đọc `.env.local` ở gốc repo nếu có (không ghi đè biến đã đặt). Gói mới: `anthropic`, `pyyaml`, `wordfreq` (điều phối viên cài trước pha implement).
+- **Dịch vụ ngoài, biến môi trường:** Anthropic API — `ANTHROPIC_API_KEY` (chưa có, bạn sẽ thêm), `NOIDI_LLM_MODEL` (mặc định `claude-opus-5-5`), `NOIDI_CONTENT_DIR` (mặc định `content/lessons`). CLI đọc `.env.local` ở gốc repo nếu có (không ghi đè biến đã đặt). OpenAI API — `OPENAI_API_KEY`, chọn bằng `NOIDI_LLM_PROVIDER=openai` (quyết định 15). Gemini API (gói free) — `GEMINI_API_KEY`, `NOIDI_LLM_PROVIDER=gemini` (quyết định 16). Gói mới: `anthropic`, `openai`, `google-genai`, `pyyaml`, `wordfreq` (điều phối viên cài trước pha implement).
 
 ## 7. AC → cách đáp ứng → cách kiểm thử
 

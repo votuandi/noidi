@@ -1,6 +1,6 @@
 ---
 id: E01-US01
-status: approved
+status: implemented
 implementer: codex
 updated: 2026-11-05
 ---
@@ -26,6 +26,11 @@ updated: 2026-11-05
 | env | `NOIDI_LLM_MODEL` | `claude-opus-5-5` | mặc định khi trống |
 | env | `NOIDI_LLM_EFFORT` | `medium` | `low`/`medium`/`high`/`xhigh`/`max` |
 | env | `NOIDI_CONTENT_DIR` | `content/lessons` | tương đối → tính từ gốc repo |
+| pip | `openai` | `==3.36.0` | bước 9; đã `uv add` |
+| env | `NOIDI_LLM_PROVIDER` | `anthropic` | `anthropic` (mặc định khi trống) hoặc `openai`; bước 9 |
+| env | `OPENAI_API_KEY` | `sk-proj-xxx` | bước 9 |
+| pip | `google-genai` | `==2.32.0` | bước 10; đã `uv add` |
+| env | `GEMINI_API_KEY` | `AIza-xxx` | bước 10; lấy free ở aistudio.google.com |
 
 ### Sự thật đã kiểm
 
@@ -33,6 +38,8 @@ updated: 2026-11-05
 - `anthropic.transform_schema(schema: dict) -> dict` được export (`.venv/Lib/site-packages/anthropic/__init__.py:59`, thân ở `anthropic/lib/_parse/_transform.py:54-174`): giữ `type`, `enum`, `description`, `properties`, `required`, `items`, `minItems` chỉ khi 0/1, `format` date-time/date/time; ép `additionalProperties: false`; từ khóa khác (`pattern`, `maxItems`, `minLength`, `minItems` ≥ 2, `uniqueItems`) chuyển vào `description`. Chỉ xử lý `$defs`/`$ref` kiểu `$defs` → **schema kịch bản viết inline, không dùng `$ref`/`definitions`**.
 - `client.beta.messages.create(...)` nhận `fallbacks: list | Literal["default"]` (`anthropic/resources/beta/messages/messages.py:134`, kiểu ở `anthropic/types/beta/beta_fallbacks_param.py`), `output_config: {effort, format}` (`anthropic/types/beta/beta_output_config_param.py`), `betas=[...]` có `"server-side-fallback-2026-07-01"` (`anthropic/types/anthropic_beta_param.py:41`). `fallbacks="default"` đi với header `-2026-07-01`.
 - `stop_reason` có `end_turn`, `max_tokens`, `refusal`, `model_context_window_exceeded`… (`anthropic/types/beta/beta_stop_reason.py`). Lớp lỗi: `anthropic.AuthenticationError`, `RateLimitError`, `APIStatusError` (có `.status_code`), `APIConnectionError` (cha của `APITimeoutError`) — `anthropic/_exceptions.py`.
+- `openai` 3.36.0 (bước 9): `client.responses.create(...)` nhận `instructions`, `input`, `max_output_tokens`, `reasoning`, `store`, `text` (`openai/resources/responses/responses.py:137`). `text.format` = `{"type": "json_schema", "name", "schema", "strict"}` (`openai/types/responses/response_format_text_json_schema_config_param.py`). `ReasoningEffort` nhận `none|minimal|low|medium|high|xhigh|max` (`openai/types/shared/reasoning_effort.py`) — 5 giá trị của `NOIDI_LLM_EFFORT` đều hợp lệ. `response.status` ∈ `completed|failed|in_progress|cancelled|queued|incomplete` (`openai/types/responses/response_status.py`); `response.incomplete_details.reason` ∈ `max_output_tokens|max_messages|content_filter|steered` (`openai/types/responses/response.py:60`); `response.output_text` gộp các `output_text` của item `message` (`response.py:556`); từ chối là content `type == "refusal"` trong item `message` (`openai/types/responses/response_output_refusal.py`); `response.usage.input_tokens/output_tokens` (`usage` có thể `None`). Lớp lỗi `openai.AuthenticationError`, `RateLimitError` (con của `APIStatusError`), `APIConnectionError` (`openai/_exceptions.py`); SDK dùng `httpx2` như `anthropic`.
+- `google-genai` 2.32.0 (bước 10): `genai.Client(api_key=...)` (`google/genai/client.py:290`; truyền khóa tường minh vì SDK ưu tiên `GOOGLE_API_KEY` hơn `GEMINI_API_KEY` — `google/genai/_api_client.py:131-141`). `client.models.generate_content(model=, contents=, config=)` (`google/genai/models.py:6172`); `types.GenerateContentConfig` có `system_instruction`, `response_mime_type`, `response_json_schema` (nhận dict JSON Schema, `types.py:4884`), `max_output_tokens`, `thinking_config=types.ThinkingConfig(thinking_level=...)` với `ThinkingLevel` ∈ `MINIMAL|LOW|MEDIUM|HIGH` (`types.py:375`). Kết quả: `response.text` (có thể `None`), `response.prompt_feedback.block_reason`, `response.candidates[0].finish_reason` ∈ `STOP|MAX_TOKENS|SAFETY|RECITATION|BLOCKLIST|PROHIBITED_CONTENT|SPII|OTHER…` (`types.py` `class FinishReason`), `response.usage_metadata.prompt_token_count/candidates_token_count/thoughts_token_count` (`types.py:8605-8621`, có thể `None`). Lỗi: `google.genai.errors.APIError` có `.code` (HTTP) và `.status` (vd `RESOURCE_EXHAUSTED`), con `ClientError`/`ServerError` (`google/genai/errors.py:46-299`); lỗi mạng là `httpx.HTTPError` (SDK dùng `httpx`, `_api_client.py:50`).
 - Quy ước lesson schema để dùng lại: slug `^[a-z0-9]+(-[a-z0-9]+)*$` (maxLength 80), id câu `^s[1-9][0-9]*$`, CEFR `A2|B1|B2`, giọng `^en-[A-Z]{2}$`.
 - `node scripts/agents/verify.mjs pipeline` chạy `pipeline/.venv/Scripts/python.exe -m pytest` trong `pipeline/`.
 
@@ -112,7 +119,7 @@ Không có (CLI).
 
 ### Bước 1 — Đường dẫn, env, dữ liệu tĩnh, schema
 
-- [ ] Xong
+- [x] Xong
 - **Tạo ra:** `REPO_ROOT: Path` (`Path(__file__).resolve().parents[3]`, cùng cách `P/schema.py`); `resolve_content_root(cli_root: Path | None) -> Path` — thứ tự `cli_root` > env `NOIDI_CONTENT_DIR` (bỏ qua nếu rỗng) > `REPO_ROOT/"content"/"lessons"`; đường dẫn tương đối nối vào `REPO_ROOT`. `load_env_local(path: Path) -> None` — đọc `KEY=VALUE`, bỏ dòng trống/`#`, bỏ cặp nháy bao ngoài, **không ghi đè** biến đã có, file không có thì thôi. `load_json_schema(name: str) -> dict` và `load_yaml_data(name: str) -> dict` (cache, đọc `P/lesson/data/`, UTF-8) đặt trong `P/lesson/brief.py` hoặc module `P/lesson/data_files.py` — chọn một, ghi Ruling.
 - Viết các file dữ liệu ở mục 4.
 - **Kiểm tra xong bước:** `test_lesson_data.py`: hai schema qua `Draft7Validator.check_schema`; `brief.template.yaml` hợp lệ theo brief schema; `script.schema.json` không chứa `$ref`/`definitions`; `anthropic.transform_schema` chạy được trên subset `LLM_KEYS`; `focus.yaml` đúng 8 khóa; `resolve_content_root` (3 nguồn + tương đối); `load_env_local` không ghi đè. → `node scripts/agents/verify.mjs pipeline` xanh.
@@ -120,7 +127,7 @@ Không có (CLI).
 
 ### Bước 2 — Đọc brief
 
-- [ ] Xong
+- [x] Xong
 - **File:** `P/lesson/brief.py`
 - **Tạo ra:** `@dataclass(frozen=True) class Speaker(id, name, accent, role: str | None)`; `@dataclass(frozen=True) class Brief(slug, topic, title, situation, cefr, speakers: tuple[Speaker, ...], focus: tuple[str, ...], wpm: int | None, notes: str | None)` với thuộc tính `form -> "monologue" nếu 1 người nói, ngược lại "dialogue"`; `class BriefError(Exception)` mang `errors: list[str]`; `load_brief(lesson_dir: Path) -> Brief` (slug = tên thư mục).
 - Lỗi gom hết rồi ném một lần: file không có; YAML hỏng; vi phạm schema (dạng `"<đường dẫn>: <message>"`); `speakers[].id` trùng; `focus` ngoài danh mục (nêu danh mục hợp lệ); slug thư mục sai mẫu.
@@ -129,7 +136,7 @@ Không có (CLI).
 
 ### Bước 3 — Template prompt
 
-- [ ] Xong
+- [x] Xong
 - **File:** `P/lesson/prompts/common.md`, `a2.md`, `b1.md`, `b2.md`, `dialogue.md`, `monologue.md`, `revise.md`; `P/lesson/prompts.py`
 - **Tạo ra:** `PROMPT_VERSION = 1`; `build_prompt(brief: Brief) -> tuple[str, str]` (system, user); `build_revision_prompt(brief: Brief, previous: dict, issues: list[Issue]) -> tuple[str, str]` (system giống `build_prompt`, user = `revise.md` + JSON cũ + danh sách vấn đề `- [code] message`).
 - Template viết **tiếng Anh**, thay biến bằng `string.Template.substitute` (`$name`). Dòng đầu mỗi file trình độ đúng `# Level: A2` / `# Level: B1` / `# Level: B2`; dạng `# Form: dialogue` / `# Form: monologue`. system = `common` + trình độ + dạng nối bằng dòng trống.
@@ -140,7 +147,7 @@ Không có (CLI).
 
 ### Bước 4 — Bộ kiểm tra
 
-- [ ] Xong
+- [x] Xong
 - **File:** `P/lesson/checks.py`
 - **Tạo ra:** `@dataclass(frozen=True) class Issue(level: Literal["error","warning"], code: str, message: str, path: str)`; `@dataclass class CheckReport(issues: list[Issue], metrics: dict)` có `errors`, `warnings`, `score -> (len(errors), len(warnings))`; `tokenize(text: str) -> list[Token]` (`Token(text, lower, sentence_start: bool)`); `check_script(script: dict, brief: Brief) -> CheckReport`.
 - Tách từ: đổi `’` thành `'`; regex `[A-Za-z0-9]+(?:'[A-Za-z]+)*`; câu tách bằng `(?<=[.!?])\s+`; token đầu câu `sentence_start=True`. Một bộ tách dùng cho mọi số liệu.
@@ -154,7 +161,7 @@ Không có (CLI).
 
 ### Bước 5 — Adapter LLM
 
-- [ ] Xong
+- [x] Xong
 - **File:** `P/lesson/generator.py`
 - **Tạo ra:** `class GenerationError(Exception)` (thông báo tiếng Việt); `class ScriptGenerator(Protocol): model: str; def complete(self, system: str, user: str) -> tuple[dict, dict]` (phần LLM của kịch bản, usage `{"input_tokens", "output_tokens"}`); `llm_output_schema() -> dict` = `anthropic.transform_schema({"type": "object", "properties": {k: script_schema["properties"][k] for k in LLM_KEYS}, "required": list(LLM_KEYS), "additionalProperties": False})`; `class AnthropicScriptGenerator(model: str, effort: str, client: anthropic.Anthropic | None = None)`; `generator_from_env() -> AnthropicScriptGenerator` — `ANTHROPIC_API_KEY` trống → `GenerationError("Thiếu ANTHROPIC_API_KEY. Thêm vào .env.local ở gốc repo.")` **trước** khi tạo client; model `NOIDI_LLM_MODEL or "claude-opus-5-5"`; effort `NOIDI_LLM_EFFORT or "medium"`, ngoài 5 giá trị → `GenerationError`.
 - Lời gọi (đúng tham số):
@@ -174,7 +181,7 @@ Không có (CLI).
 
 ### Bước 6 — Vòng sinh/sửa, ghi file, `script.md`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `P/lesson/workflow.py`
 - **Dùng:** `build_prompt`, `build_revision_prompt`, `check_script`, `ScriptGenerator.complete`.
 - **Tạo ra:** `@dataclass class GenerationResult(script: dict, report: CheckReport, revisions: int, usage: dict, revision_errors: list[str])`; `generate_script(brief: Brief, generator: ScriptGenerator, *, max_revisions: int = 2, now: Callable[[], datetime] = <UTC now>) -> GenerationResult`; `write_json_atomic(path: Path, data: dict) -> None`; `write_text_atomic(path: Path, text: str) -> None`; `render_markdown(script: dict, brief: Brief, report: CheckReport, state: str) -> str`.
@@ -186,7 +193,7 @@ Không có (CLI).
 
 ### Bước 7 — Duyệt và cổng
 
-- [ ] Xong
+- [x] Xong
 - **File:** `P/lesson/approval.py`
 - **Tạo ra:** `content_hash(script: dict) -> str` — SHA-256 hex của `json.dumps({k: v for k, v in script.items() if k not in ("status", "approval")}, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")`; `approval_state(script: dict) -> Literal["draft", "approved", "modified"]` (`approved` chỉ khi `status == "approved"`, có `approval`, hash khớp; `status == "approved"` mà hash lệch/thiếu `approval` → `modified`); `approve(script: dict, by: str, accepted_warnings: str | None, now: datetime) -> dict` (bản mới, không sửa tại chỗ); `class ScriptNotApproved(Exception)`; `require_approved_script(lesson_dir: Path) -> dict` — ném `ScriptNotApproved` khi: không có `script.json` ("Chưa có script.json — chạy lesson script trước"), JSON hỏng, sai schema, `draft` ("Kịch bản chưa được duyệt — chạy lesson approve"), `modified` ("Kịch bản đã sửa sau khi duyệt — chạy lại lesson approve"); `gate_or_exit(lesson_dir: Path) -> dict` — in thông báo ra stderr và `raise typer.Exit(3)`.
 - Docstring của `require_approved_script` ghi: mọi lệnh sau bước kịch bản (E01-US02 trở đi) phải gọi `gate_or_exit` đầu tiên.
@@ -195,7 +202,7 @@ Không có (CLI).
 
 ### Bước 8 — CLI, đóng gói, tài liệu
 
-- [ ] Xong
+- [x] Xong
 - **File:** `P/lesson/cli.py` (tạo), `P/cli.py` (sửa), `pipeline/pyproject.toml`, `package.json`, `.env.example`, `docs/context/architecture.md`
 - **Làm gì:** `app = typer.Typer(help="Sinh và duyệt kịch bản bài học.", no_args_is_help=True)` với 4 lệnh theo mục 5; `--root` kiểu `Path | None`. Hàm cấp module `make_generator() -> ScriptGenerator` gọi `load_env_local(REPO_ROOT / ".env.local")` rồi `generator_from_env()` — test monkeypatch `make_generator`. `GenerationError`/`BriefError` → stderr + `typer.Exit(2)`. Thời gian đo bằng `time.monotonic()`.
 - `P/cli.py`: thêm `app.add_typer(lesson_app, name="lesson")` (import `from .lesson.cli import app as lesson_app`); giữ nguyên lệnh `validate`.
@@ -205,6 +212,40 @@ Không có (CLI).
 - `architecture.md`: dòng `pipeline/` thêm `lesson new | script | check | approve` (brief.yaml → script.json bằng Claude, cổng duyệt `gate_or_exit`), thư mục `content/lessons/`; mục "Bí mật và môi trường" thêm 4 biến; nhắc ADR `docs/adr/0001-llm-sinh-kich-ban.md`.
 - **Kiểm tra xong bước:** `test_lesson_cli.py` (CliRunner trên `noidi_pipeline.lesson.cli.app`, `--root tmp_path`): `new` tạo brief, lần hai → 2, slug sai → 2; `script` với `FakeGenerator` → 0, có `script.json` + `script.md`, stdout có `Thời gian:`; chạy lại không `--force` → 2 và file giữ nguyên (cả khi đã duyệt); `--force` → 0; `GenerationError` → 2 và không có `script.json`; root không tồn tại → 2 và không bị tạo; `check` sau sửa tay → báo `đã sửa sau khi duyệt`, `script.json` không đổi; `approve` khi còn cảnh báo không cờ → 1, có cờ → 0 và `acceptedWarnings` được lưu; còn lỗi → 1; `noidi lesson --help` chạy qua app gốc. → `node scripts/agents/verify.mjs pipeline` xanh.
 - **AC:** 1–5
+
+### Bước 9 — Adapter OpenAI (đổi phạm vi)
+
+- [x] Xong
+- **File:** `P/lesson/generator.py` (sửa), `pipeline/tests/test_lesson_generator.py` (sửa), `.env.example`, `docs/context/architecture.md`
+- **Dùng:** `ScriptGenerator`, `GenerationError`, `llm_output_schema()`, `LLM_KEYS`, `EFFORTS` trong `generator.py`.
+- **Tạo ra:** `class OpenAIScriptGenerator(model: str, effort: str, client: openai.OpenAI | None = None)` thỏa `ScriptGenerator`; `generator_from_env() -> ScriptGenerator` (đổi kiểu trả về).
+- Lời gọi (đúng tham số):
+
+  ```python
+  client.responses.create(
+      model=self.model, instructions=system, input=user, max_output_tokens=16000,
+      reasoning={"effort": self.effort}, store=False,
+      text={"format": {"type": "json_schema", "name": "lesson_script", "schema": llm_output_schema(), "strict": True}},
+  )
+  ```
+
+  Không gửi `temperature`/`top_p`. Xử lý: có content `type == "refusal"` trong output → `GenerationError` từ chối (cùng câu với Claude, thay chữ "Model"); `status == "incomplete"` với `reason == "content_filter"` → từ chối; `reason` khác → bị cắt; `status` khác `completed` → `GenerationError`; `output_text` rỗng → `GenerationError`; rồi `json.loads` + kiểm đúng 4 khóa như adapter Claude. Usage lấy `input_tokens`/`output_tokens`, `usage is None` → 0. Lỗi SDK theo thứ tự `AuthenticationError` (thông báo nêu `OPENAI_API_KEY`) → `RateLimitError` → `APIStatusError` → `APIConnectionError`, thông báo nêu "OpenAI" thay "Claude". Phần dùng chung (kiểm JSON + 4 khóa) tách thành một hàm private dùng cho cả hai adapter.
+- `generator_from_env()`: `provider = (NOIDI_LLM_PROVIDER or "anthropic").strip().lower()`; ngoài `anthropic`/`openai` → `GenerationError("NOIDI_LLM_PROVIDER phải là anthropic hoặc openai.")`. `anthropic`: giữ nguyên. `openai`: `OPENAI_API_KEY` trống → `GenerationError("Thiếu OPENAI_API_KEY. Thêm vào .env.local ở gốc repo.")` trước khi tạo client; model `NOIDI_LLM_MODEL or "gpt-6.1-sol"`; cùng kiểm `NOIDI_LLM_EFFORT`.
+- `.env.example`: trong khối Anthropic, thêm trước `ANTHROPIC_API_KEY` dòng `NOIDI_LLM_PROVIDER=anthropic` (comment: `# anthropic (mặc định) hoặc openai.`), sau `ANTHROPIC_API_KEY` thêm `OPENAI_API_KEY=sk-proj-xxx`; sửa comment đầu khối thành nhắc cả hai nhà cung cấp. `architecture.md`: mục pipeline và "Bí mật và môi trường" nêu `NOIDI_LLM_PROVIDER`, `OPENAI_API_KEY`, model mặc định từng nhà cung cấp.
+- **Kiểm tra xong bước:** `test_lesson_generator.py` thêm, với client giả có `responses.create` ghi kwargs và trả `SimpleNamespace(status, incomplete_details, output=[SimpleNamespace(type="message", content=[SimpleNamespace(type="output_text"|"refusal", text=..., refusal=...)])], output_text, usage)`: kwargs có `store is False`, `text.format.strict is True`, `name == "lesson_script"`, schema không có `pattern`; refusal; `incomplete` + `content_filter`; `incomplete` + `max_output_tokens`; `failed`; text rỗng; JSON hỏng; thiếu khóa; 4 lỗi SDK (dựng bằng `httpx2`); `generator_from_env` chọn đúng lớp và model mặc định theo provider; provider lạ → lỗi; thiếu `OPENAI_API_KEY` không tạo client. → `node scripts/agents/verify.mjs pipeline` xanh.
+- **AC:** 2 · **Trọng tâm review:** lỗi LLM, dữ liệu gửi ra ngoài (`store=False`), thiếu biến
+
+### Bước 10 — Adapter Gemini (đổi phạm vi)
+
+- [x] Xong
+- **File:** `P/lesson/generator.py`, `pipeline/tests/test_lesson_generator.py`, `.env.example`, `docs/context/architecture.md`
+- **Dùng:** `ScriptGenerator`, `GenerationError`, `llm_output_schema()`, hàm private kiểm JSON + 4 khóa (bước 9), bảng `PROVIDERS`/`Provider(key_env, default_model, factory)` và `generator_from_env(provider=None, model=None)` đã có trong `generator.py` (điều phối viên thêm sau bước 9 — đọc trước khi sửa).
+- **Tạo ra:** `class GeminiScriptGenerator(model: str, effort: str, client: genai.Client | None = None)`; khi `client is None` tạo `genai.Client(api_key=os.environ["GEMINI_API_KEY"])`. Thêm `"gemini": Provider("GEMINI_API_KEY", "gemini-3.5-flash", GeminiScriptGenerator)` vào `PROVIDERS`.
+- Lời gọi: `client.models.generate_content(model=self.model, contents=user, config=types.GenerateContentConfig(system_instruction=system, response_mime_type="application/json", response_json_schema=llm_output_schema(), max_output_tokens=16000, thinking_config=types.ThinkingConfig(thinking_level=LEVEL)))`, `LEVEL` = `LOW` cho `low`, `MEDIUM` cho `medium`, `HIGH` cho `high|xhigh|max`.
+- Xử lý: `prompt_feedback.block_reason` có giá trị → từ chối (câu như Claude, thay "Gemini"); không có candidate → `GenerationError`; `finish_reason` `MAX_TOKENS` → bị cắt; thuộc `SAFETY|RECITATION|BLOCKLIST|PROHIBITED_CONTENT|SPII` → từ chối; khác `STOP` → `GenerationError`; `response.text` rỗng/`None` → `GenerationError`; rồi hàm kiểm JSON + 4 khóa. Usage: `input_tokens = prompt_token_count or 0`, `output_tokens = (candidates_token_count or 0) + (thoughts_token_count or 0)`. Lỗi: `errors.APIError` với `code in (401, 403)` hoặc `code == 400` mà `status == "INVALID_ARGUMENT"` và chuỗi lỗi có `API_KEY` → thông báo nêu `GEMINI_API_KEY`; `code == 429` → `"Hết hạn mức Gemini (gói free giới hạn lượt/phút và lượt/ngày). Chờ rồi chạy lại, xem hạn mức tại aistudio.google.com/rate-limit."`; `APIError` khác → nêu `code`; `httpx.HTTPError` → không kết nối được Gemini. Không đưa chuỗi lỗi gốc của SDK vào thông báo.
+- `.env.example`: thêm `GEMINI_API_KEY=AIza-xxx` sau `OPENAI_API_KEY`; comment của `NOIDI_LLM_PROVIDER` liệt kê `anthropic (mặc định), openai, gemini`. `architecture.md`: thêm Gemini, model mặc định, cờ `--provider/--model`.
+- **Kiểm tra xong bước:** test với client giả có `models.generate_content` ghi kwargs, trả `SimpleNamespace(text, prompt_feedback, candidates=[SimpleNamespace(finish_reason=...)], usage_metadata)`: config có `response_json_schema` không chứa `pattern`, `response_mime_type == "application/json"`, `system_instruction == system`; ánh xạ effort; block_reason; `MAX_TOKENS`; `SAFETY`; text rỗng; JSON hỏng; lỗi khóa, 429, 500 (dựng `errors.ClientError(code, {"error": {"code": code, "status": ..., "message": "SECRET"}})`), `httpx.ConnectError`; thông báo không chứa `SECRET`; `generator_from_env("gemini")` thiếu `GEMINI_API_KEY` → lỗi trước khi tạo client, có khóa → `GeminiScriptGenerator` model `gemini-3.5-flash`; lỗi provider lạ liệt kê cả `gemini`. → `node scripts/agents/verify.mjs pipeline` xanh.
+- **AC:** 2 · **Trọng tâm review:** lỗi LLM, thiếu biến, dữ liệu gửi ra ngoài
 
 ## 8. Kiểm thử
 
@@ -221,6 +262,8 @@ Không có (CLI).
 | Lỗi LLM, không file dở | unit | `test_lesson_generator.py`, `test_lesson_cli.py` | refusal, max_tokens, JSON hỏng, 4 lỗi SDK |
 | Dữ liệu gửi ra ngoài | unit | `test_lesson_workflow.py`, `test_lesson_generator.py` | prompt không chứa đường dẫn; kwargs không có khóa |
 | Tách từ | unit | `test_lesson_checks.py` | bảng ca |
+| Adapter Gemini (bước 10) | unit | `test_lesson_generator.py` | config, finish_reason, lỗi SDK, provider |
+| Adapter OpenAI (bước 9) | unit | `test_lesson_generator.py` | kwargs, refusal, incomplete, lỗi SDK, chọn provider |
 | Thiếu biến → đóng | unit | `test_lesson_generator.py`, `test_lesson_cli.py` | thiếu khóa → 2; root lạ → 2 |
 
 ## 9. Lệnh xác minh cuối
@@ -235,7 +278,7 @@ Ngoài sandbox (điều phối viên, cần `ANTHROPIC_API_KEY` trong `.env.loca
 ## 10. Không được làm
 
 - Không sửa `P/schema.py`, `packages/lesson-schema/**`, app Next.js, `supabase/**`.
-- Không thêm thư viện ngoài 3 gói ở mục 2; không chạy `uv add`/`uv sync`.
+- Không thêm thư viện ngoài 5 gói ở mục 2; không chạy `uv add`/`uv sync`.
 - Không gọi API Anthropic thật trong test; không đọc `.env.local` thật trong test.
 - Không ghi khóa API, nội dung request đầy đủ vào log/stdout.
 
