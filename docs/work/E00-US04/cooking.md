@@ -1,6 +1,6 @@
 ---
 id: E00-US04
-status: approved
+status: implemented
 implementer: codex
 updated: 2026-11-04
 ---
@@ -136,7 +136,7 @@ Chữ trên giao diện (chép đúng):
 
 ### Bước 1 — Release, môi trường, cấu hình Next
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/lib/analytics/release.mjs` (tạo, JSDoc kiểu), `src/lib/analytics/release.test.ts`, `next.config.ts`, `.env.example`
 - **Tạo ra:** `buildRelease(version: string, sha: string | undefined): string` → `noidi@<version>+<sha 7 ký tự đầu>`, sha rỗng/undefined → `noidi@<version>+local`. `resolveAppEnv(vercelEnv: string | undefined): "production" | "preview" | "development" | "local"` (giá trị lạ → `local`).
 - **next.config.ts:** import `./src/lib/analytics/release.mjs` (có đuôi). Version đọc `package.json` bằng `readFileSync`; sha = `VERCEL_GIT_COMMIT_SHA` hoặc `git rev-parse HEAD` (`execSync`, `stdio: ["ignore","pipe","ignore"]`, lỗi → undefined). Thêm `env: { NEXT_PUBLIC_APP_RELEASE, NEXT_PUBLIC_APP_ENV }`, `skipTrailingSlashRedirect: true`, `async rewrites()` theo mục 5 (static trước). Export `withSentryConfig(nextConfig, { org: SENTRY_ORG, project: SENTRY_PROJECT, authToken: SENTRY_AUTH_TOKEN, silent: !process.env.CI, telemetry: false, tunnelRoute: "/monitoring", release: { name: release, create: Boolean(SENTRY_AUTH_TOKEN) }, sourcemaps: { disable: !SENTRY_AUTH_TOKEN } })`. Giữ nguyên `cacheComponents`, `partialPrefetching`, `turbopack`.
@@ -146,7 +146,7 @@ Chữ trên giao diện (chép đúng):
 
 ### Bước 2 — Biến công khai và danh mục sự kiện
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/lib/analytics/env.ts`, `env.test.ts`, `src/lib/analytics/catalog.ts`, `catalog.test.ts`
 - **Tạo ra:**
   - `type TelemetryEnv = { posthogKey: string | null; posthogHost: string; sentryDsn: string | null; appEnv: AppEnv; release: string }`; `getTelemetryEnv(): TelemetryEnv` — đọc **literal** `process.env.NEXT_PUBLIC_…` (để Next inline); chuỗi rỗng → `null`; `posthogHost` mặc định `/ingest`; release mặc định `noidi@0.0.0+local`; `isDevToolsEnabled(appEnv: AppEnv): boolean` = `appEnv !== "production"`.
@@ -157,7 +157,7 @@ Chữ trên giao diện (chép đúng):
 
 ### Bước 3 — `track` và cấu hình PostHog
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/lib/analytics/track.ts`, `track.test.ts`, `src/lib/analytics/posthog-config.ts`, `posthog-config.test.ts`
 - **Dùng:** `sanitizeEventProps`, `EVENT_NAMES`, `TelemetryEnv` · **Tạo ra:**
   - `type AnalyticsClient = { capture(name: string, props: Record<string, unknown>): unknown; identify(id: string): unknown; reset(): unknown }`
@@ -169,7 +169,7 @@ Chữ trên giao diện (chép đúng):
 
 ### Bước 4 — Bộ đếm thời gian học
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/lib/analytics/active-timer.ts`, `active-timer.test.ts`
 - **Tạo ra:** `type VisibilitySource = { isVisible(): boolean; subscribe(onChange: () => void): () => void }`; `createActiveTimer(options?: { now?: () => number; visibility?: VisibilitySource; maxMs?: number }): { elapsedMs(): number; stop(): number }`. Mặc định `now = performance.now`, `visibility` từ `document.visibilityState` + `visibilitychange` khi có `document`, không có thì luôn hiện; `maxMs = 14_400_000`. Đếm chỉ lúc hiện; kết quả số nguyên ms, chặn trần `maxMs`; `stop()` hủy đăng ký, gọi lại trả cùng giá trị.
 - **Kiểm tra xong bước:** `node scripts/agents/verify.mjs test` → xanh
@@ -177,7 +177,7 @@ Chữ trên giao diện (chép đúng):
 
 ### Bước 5 — Sentry và khởi tạo
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/lib/observability/sentry-options.ts` + test, `src/instrumentation-client.ts`, `src/instrumentation.ts`, `src/app/global-error.tsx`
 - **Tạo ra:** `buildSentryOptions(env: TelemetryEnv): { dsn: string | undefined; enabled: boolean; release: string; environment: AppEnv; sendDefaultPii: false; tracesSampleRate: 0; beforeSend; beforeBreadcrumb }`. `scrubSentryEvent(event)` xóa `request.data`, `request.cookies`, `request.headers.cookie`, `request.headers.authorization`, `user` trừ `user.id`. `beforeBreadcrumb` bỏ category `console` và `ui.input`.
 - **instrumentation-client.ts:** `getTelemetryEnv()`; có DSN → `Sentry.init(buildSentryOptions(env))`; có key → `posthog.init(key, buildPostHogConfig(env))` rồi `initAnalytics(posthog)`; mỗi khối bọc `try/catch`. `export const onRouterTransitionStart = Sentry.captureRouterTransitionStart`.
@@ -189,7 +189,7 @@ Chữ trên giao diện (chép đúng):
 
 ### Bước 6 — Nút dùng chung và trang `/dev/telemetry`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/components/ui/button-tones.ts` (chuyển object `tones` từ `button-link.tsx` sang, export `buttonTones`, `type ButtonTone`, `buttonBase` = chuỗi lớp chung hiện có của `ButtonLink` cộng `motion-reduce:transition-none motion-reduce:hover:translate-y-0`), `button-link.tsx` dùng lại (giao diện không đổi), `src/components/ui/button.tsx` (`export function Button(props: { tone?: ButtonTone; onClick?: () => void; disabled?: boolean; className?: string; children: ReactNode })`, luôn `type="button"`, disabled theo mục 6).
 - `src/app/dev/telemetry/samples.ts`: `SAMPLE_LESSON = { lesson_slug: "dev-sample", lesson_version: 1 }`; `sampleEvent(name)` trả một cặp hợp lệ cho từng sự kiện; `FULL_SESSION` (theo thứ tự: `lesson_started`, `vocab_saved` pre_listen, `step_completed` vocab 120000, `listen_pass_completed` 1/2/3, `step_completed` listen 480000, `test_submitted` mcq 80 + dictation 65, `step_completed` test 300000, `sentence_recorded` repeat 72 + shadow_text 68, `step_completed` shadowing 360000, `lesson_completed` 1260000); `ABANDONED_SESSION` (đến hết `step_completed` listen). Kiểu là danh sách `{ name, props }` hợp lệ theo `EventProps`.
 - `page.tsx` (server): `if (!isDevToolsEnabled(getTelemetryEnv().appEnv)) notFound();` `metadata.title = "Công cụ đo lường · NóiĐi"`, `robots: { index: false }`; render khung + `<TelemetryPanel release appEnv sentryEnabled />`.
@@ -201,7 +201,7 @@ Chữ trên giao diện (chép đúng):
 
 ### Bước 7 — Dashboard
 
-- [ ] Xong
+- [x] Xong
 - **File:** `scripts/analytics/dashboard-spec.mjs`, `scripts/analytics/posthog-dashboard.mjs`, `src/lib/analytics/dashboard-spec.test.ts` (import `../../../scripts/analytics/dashboard-spec.mjs`), `package.json` thêm `"analytics:dashboard": "node --env-file-if-exists=.env.local scripts/analytics/posthog-dashboard.mjs"`
 - **Tạo ra:** `DASHBOARD_NAME = "NóiĐi · Học tập"`; `buildInsights(): Array<{ name: string; description: string; query: object }>` gồm đúng 3 insight (định dạng `{ kind: "InsightVizNode", source: … }`):
   1. `Phút học theo ngày` — `TrendsQuery`, series `EventsNode` `step_completed` `math: "sum"`, `math_property: "active_ms"`; `interval: "day"`; `trendsFilter: { formula: "A / 60000", display: "ActionsBar" }`; `dateRange: { date_from: "-30d" }`.
@@ -213,7 +213,7 @@ Chữ trên giao diện (chép đúng):
 
 ### Bước 8 — Tài liệu
 
-- [ ] Xong
+- [x] Xong
 - **File:** `docs/context/analytics.md` (tạo, ≤ 5 KB): tạo tài khoản PostHog EU + Sentry; cài đặt dự án PostHog "Discard client IP data"; biến môi trường; chạy `npm run analytics:dashboard` và scope khóa cần (`dashboard:write`, `insight:write`, `project:read`); cách gắn sự kiện ở story sau (gọi `track` + `createActiveTimer`, không bao giờ truyền chữ người học); lọc `app_env` khi có production; `proxy.ts` sau này phải loại `/ingest` và `/monitoring` khỏi `matcher`; luật dữ liệu cá nhân trước beta (E08). Không chép lại bảng sự kiện — trỏ tới `catalog.ts`.
 - `docs/context/architecture.md`: mục "Hiện trạng repo" thêm 1 dòng PostHog/Sentry + `src/lib/analytics/`; mục "Bí mật và môi trường" thêm tên biến. `docs/context/design-system.md` bảng component thêm `Button` (`src/components/ui/button.tsx`).
 - **Kiểm tra xong bước:** `node scripts/agents/verify.mjs lint` → xanh
