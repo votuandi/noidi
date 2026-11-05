@@ -17,6 +17,7 @@ async function main() {
       method,
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      signal: AbortSignal.timeout(30_000),
     });
     if (!response.ok) {
       throw new Error(`${method} ${path} ${response.status}: ${(await response.text()).slice(0, 300)}`);

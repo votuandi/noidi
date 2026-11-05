@@ -19,6 +19,7 @@ export function getTelemetryEnv(): TelemetryEnv {
   };
 }
 
-export function isDevToolsEnabled(appEnv: AppEnv): boolean {
-  return appEnv !== "production";
+/** Đóng mặc định: bản build production chỉ mở trang dev khi chắc chắn là preview của Vercel. */
+export function isDevToolsEnabled(appEnv: AppEnv, nodeEnv: string | undefined = process.env.NODE_ENV): boolean {
+  return appEnv === "preview" || appEnv === "development" || (appEnv === "local" && nodeEnv !== "production");
 }

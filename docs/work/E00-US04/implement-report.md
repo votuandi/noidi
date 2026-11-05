@@ -46,3 +46,38 @@ Chung: một h1, hai h2 (đúng thứ tự). Chữ tiếng Việt khớp spec. d
 - Chưa kiểm: thứ tự Tab/focus ring bằng bàn phím, màu computed, global-error.
 
 Số chỗ lệch: nghiêm trọng 0, trung bình 0, nhẹ 0.
+
+## Codex · --review · 2026-11-05 09:06
+
+### Các bước đã xong (số bước + file đã đổi)
+
+Cập nhật phần liên quan bước **3, 5, 6**, gồm 4 file:
+
+- [track.ts](/D:/Workspace/Projects/noi-di/src/lib/analytics/track.ts) và [track.test.ts](/D:/Workspace/Projects/noi-di/src/lib/analytics/track.test.ts).
+- [instrumentation-client.ts](/D:/Workspace/Projects/noi-di/src/instrumentation-client.ts).
+- [telemetry-panel.tsx](/D:/Workspace/Projects/noi-di/src/app/dev/telemetry/telemetry-panel.tsx).
+
+### Lệnh xác minh
+
+- `node scripts/agents/verify.mjs`: **đạt** lint, types, test, schema, seed, skills, pipeline, build.
+- Hai test mới kiểm tra thông báo khởi tạo, hủy đăng ký và xóa listener: **đạt**.
+- Mô phỏng bootstrap: thiếu key không tải PostHog; có key khởi tạo bất đồng bộ; lỗi import/init được nuốt: **đạt**.
+- `git diff --check`: **đạt**.
+
+### Chặn
+
+### Ghi chú cho reviewer
+
+Tổng gzip từng chunk JS duy nhất được `.next/server/app/index.html` tham chiếu, build với biến PostHog/Sentry rỗng:
+
+| Bản | Byte gzip |
+| --- | ---: |
+| Trước — `99ede95` | 413.652 |
+| Sau sửa | 309.642 |
+| Giảm | **104.010 (25,1%)** |
+
+Sentry giữ import tĩnh theo quyết định #1. Số đo này chưa chứng minh mức tăng so với bản chưa có telemetry nằm trong ngân sách 80 KB. Chưa kiểm với tài khoản thật.
+
+### Đã sửa theo review (số phát hiện → thay đổi)
+
+- **#1 →** Tải động PostHog khi có key, bắt lỗi bất đồng bộ; thêm `subscribeAnalytics` và nối với `useSyncExternalStore` để panel cập nhật sau khởi tạo. Chỉ sửa phát hiện #1 theo bộ lọc mức độ và người sửa bạn yêu cầu.

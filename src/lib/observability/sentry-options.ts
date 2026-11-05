@@ -26,7 +26,6 @@ export function buildSentryOptions(env: TelemetryEnv) {
     release: env.release,
     environment: env.appEnv,
     sendDefaultPii: false as const,
-    tracesSampleRate: 0,
     beforeSend: scrubSentryEvent,
     beforeBreadcrumb: (breadcrumb: Breadcrumb): Breadcrumb | null =>
       breadcrumb.category === "console" || breadcrumb.category === "ui.input"

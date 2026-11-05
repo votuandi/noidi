@@ -7,9 +7,16 @@ export type AnalyticsClient = {
 };
 
 let client: AnalyticsClient | undefined;
+const listeners = new Set<() => void>();
+
+export function subscribeAnalytics(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
 
 export function initAnalytics(analyticsClient: AnalyticsClient): void {
   client = analyticsClient;
+  for (const listener of listeners) listener();
 }
 
 export function isAnalyticsEnabled(): boolean {
@@ -49,4 +56,5 @@ export function resetUser(): void {
 
 export function __resetAnalyticsForTest(): void {
   client = undefined;
+  listeners.clear();
 }

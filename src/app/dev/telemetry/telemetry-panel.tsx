@@ -5,11 +5,9 @@ import { useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { EVENT_NAMES } from "@/lib/analytics/catalog";
 import type { AppEnv } from "@/lib/analytics/env";
-import { isAnalyticsEnabled, track } from "@/lib/analytics/track";
+import { isAnalyticsEnabled, subscribeAnalytics, track } from "@/lib/analytics/track";
 import { ABANDONED_SESSION, FULL_SESSION, sampleEvent, type SampleEvent } from "./samples";
 
-// Instrumentation initializes synchronously before hydration; its state is then stable.
-const subscribe = () => () => {};
 const serverSnapshot = () => false;
 
 function TelemetryStatus({ enabled }: { enabled: boolean }) {
@@ -27,7 +25,7 @@ export function TelemetryPanel({ release, appEnv, sentryEnabled }: {
   appEnv: AppEnv;
   sentryEnabled: boolean;
 }) {
-  const analyticsEnabled = useSyncExternalStore(subscribe, isAnalyticsEnabled, serverSnapshot);
+  const analyticsEnabled = useSyncExternalStore(subscribeAnalytics, isAnalyticsEnabled, serverSnapshot);
   const [result, setResult] = useState("");
 
   function sendEvent(event: SampleEvent) {
@@ -48,7 +46,7 @@ export function TelemetryPanel({ release, appEnv, sentryEnabled }: {
         ? "Đã gây lỗi server — xem Sentry"
         : `Server trả ${response.status}, không gây được lỗi`);
     } catch {
-      setResult("Server trả 0, không gây được lỗi");
+      setResult("Không gọi được server");
     }
   }
 

@@ -12,8 +12,10 @@ describe("Sentry options", () => {
   it("disables collection without a DSN and preserves release and environment", () => {
     expect(buildSentryOptions(env)).toMatchObject({
       dsn: undefined, enabled: false, release: env.release,
-      environment: "preview", sendDefaultPii: false, tracesSampleRate: 0,
+      environment: "preview", sendDefaultPii: false,
     });
+    // tracesSampleRate: 0 vẫn bật span trong Sentry (chỉ kiểm != null) — khóa phải vắng hẳn.
+    expect("tracesSampleRate" in buildSentryOptions(env)).toBe(false);
     expect(buildSentryOptions({ ...env, sentryDsn: "https://public@example.com/1" }))
       .toMatchObject({ enabled: true, dsn: "https://public@example.com/1" });
   });

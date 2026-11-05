@@ -30,7 +30,7 @@ npm run analytics:dashboard
 
 Script tạo hoặc cập nhật dashboard **NóiĐi · Học tập** cùng ba insight; chạy lại không tạo bản sao theo tên. Chỉ chạy khi có mạng và tài khoản thật. Khi có production, lọc `app_env = production` để tách dữ liệu thử.
 
-Ở local/preview/development, mở `/dev/telemetry`: gửi bảy sự kiện và hai phiên mẫu, kiểm tra PostHog Activity; gây lỗi client/server, kiểm tra issue Sentry và release. Trang và route lỗi thử trả 404 khi `appEnv` là `production`. Kiểm tra source map bằng một build có token bên ngoài sandbox.
+Ở local/preview/development, mở `/dev/telemetry`: gửi bảy sự kiện và hai phiên mẫu, kiểm tra PostHog Activity; gây lỗi client/server, kiểm tra issue Sentry và release. Trang và route lỗi thử đóng mặc định: chỉ mở khi `appEnv` là `preview`/`development`, hoặc `local` mà chạy `npm run dev`; bản `next build` local và production trả 404. PostHog cắt query/hash khỏi URL trong `before_send`, nên mã đăng nhập (`?code=`, `#access_token=`) không vào PostHog. Kiểm tra source map bằng một build có token bên ngoài sandbox.
 
 ## Gắn vào luồng học ở story sau
 

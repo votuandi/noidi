@@ -26,10 +26,12 @@ describe("telemetry environment", () => {
     });
   });
 
-  it("hides dev tools only in production", () => {
-    expect(isDevToolsEnabled("production")).toBe(false);
-    for (const env of ["local", "development", "preview"] as const) {
-      expect(isDevToolsEnabled(env)).toBe(true);
-    }
+  it.each([
+    ["production", "development", false], ["production", "production", false],
+    ["preview", "development", true], ["preview", "production", true],
+    ["development", "development", true], ["development", "production", true],
+    ["local", "development", true], ["local", "production", false],
+  ] as const)("dev tools for appEnv=%s, NODE_ENV=%s → %s", (appEnv, nodeEnv, expected) => {
+    expect(isDevToolsEnabled(appEnv, nodeEnv)).toBe(expected);
   });
 });

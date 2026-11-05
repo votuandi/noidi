@@ -12,9 +12,11 @@ describe("PostHog privacy configuration", () => {
     for (const event of ["$autocapture", "$exception", "unknown"]) {
       expect(posthogBeforeSend(capture(event))).toBeNull();
     }
-    for (const event of [...EVENT_NAMES, "$pageview", "$pageleave", "$identify", "$set", "$create_alias"]) {
+    for (const event of ["$pageview", "$pageleave", "$identify", "$set", "$create_alias"]) {
       expect(posthogBeforeSend(capture(event))?.event).toBe(event);
     }
+    const lesson = { lesson_slug: "dev-sample", lesson_version: 1 };
+    expect(posthogBeforeSend(capture(EVENT_NAMES[0], lesson))?.event).toBe(EVENT_NAMES[0]);
   });
 
   it("strips custom free text while preserving SDK metadata and schema properties", () => {
@@ -26,6 +28,28 @@ describe("PostHog privacy configuration", () => {
       ...props, transcript: "private", summary_text: "private", answer: "private", audio: "private", score: 90,
     }));
     expect(result?.properties).toEqual(props);
+  });
+
+  it("validates values of catalog events sent directly to PostHog and drops person properties", () => {
+    const valid = { lesson_slug: "dev-sample", lesson_version: 1, type: "mcq", score: 80 };
+    expect(posthogBeforeSend(capture("test_submitted", { ...valid, type: "my free-text answer" }))).toBeNull();
+    const result = posthogBeforeSend(capture("test_submitted", {
+      ...valid, $set: { email: "private@example.com" }, $set_once: { name: "x" }, $unset: ["a"], $lib: "web",
+    }));
+    expect(result?.properties).toEqual({ ...valid, $lib: "web" });
+  });
+
+  it("strips query and hash from URL properties of every event", () => {
+    const result = posthogBeforeSend(capture("$pageview", {
+      $current_url: "https://noidi.app/auth/callback?code=secret#access_token=secret",
+      $referrer: "https://noidi.app/library#q=private", $initial_referrer: "$direct",
+      $initial_current_url: "https://noidi.app/today", $session_entry_url: "https://noidi.app/?search=x",
+    }));
+    expect(result?.properties).toEqual({
+      $current_url: "https://noidi.app/auth/callback", $referrer: "https://noidi.app/library",
+      $initial_referrer: "$direct", $initial_current_url: "https://noidi.app/today",
+      $session_entry_url: "https://noidi.app/",
+    });
   });
 
   it("disables automatic collection and registers deployment metadata", () => {

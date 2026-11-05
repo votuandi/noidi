@@ -1,23 +1,36 @@
 import type { CaptureResult, PostHogConfig } from "posthog-js";
-import { EVENT_NAMES, EVENT_SCHEMA, type EventName } from "./catalog";
+import { EVENT_NAMES, EVENT_SCHEMA, sanitizeEventProps, type EventName } from "./catalog";
 import type { TelemetryEnv } from "./env";
 
 const allowedEvents = new Set<string>([
   ...EVENT_NAMES, "$pageview", "$pageleave", "$identify", "$set", "$create_alias",
 ]);
 
+const URL_PROPERTIES = ["$current_url", "$referrer", "$initial_current_url", "$initial_referrer", "$session_entry_url"];
+const PERSON_PROPERTIES = new Set(["$set", "$set_once", "$unset"]);
+
+/** Cắt query và hash: mã đăng nhập, chữ tìm kiếm không được vào PostHog. */
+function stripUrlProperties(properties: Record<string, unknown>): Record<string, unknown> {
+  const result = { ...properties };
+  for (const key of URL_PROPERTIES) {
+    const value = result[key];
+    if (typeof value === "string") result[key] = value.split(/[?#]/, 1)[0];
+  }
+  return result;
+}
+
 export function posthogBeforeSend(cr: CaptureResult | null): CaptureResult | null {
   if (!cr || !allowedEvents.has(cr.event)) return null;
-  if (Object.hasOwn(EVENT_SCHEMA, cr.event)) {
-    const schema = EVENT_SCHEMA[cr.event as EventName];
-    return {
-      ...cr,
-      properties: Object.fromEntries(Object.entries(cr.properties).filter(([key]) =>
-        key.startsWith("$") || key === "app_env" || key === "app_release" || Object.hasOwn(schema, key),
-      )),
-    };
-  }
-  return cr;
+  const properties = stripUrlProperties(cr.properties ?? {});
+  if (!Object.hasOwn(EVENT_SCHEMA, cr.event)) return { ...cr, properties };
+
+  // Lớp thứ hai: kiểm cả giá trị, kể cả khi ai đó gọi posthog.capture thẳng, không qua track().
+  const clean = sanitizeEventProps(cr.event as EventName, properties);
+  if (!clean) return null;
+  const system = Object.fromEntries(Object.entries(properties).filter(([key]) =>
+    (key.startsWith("$") && !PERSON_PROPERTIES.has(key)) || key === "app_env" || key === "app_release",
+  ));
+  return { ...cr, properties: { ...system, ...clean } };
 }
 
 export function buildPostHogConfig(env: TelemetryEnv): Partial<PostHogConfig> {
