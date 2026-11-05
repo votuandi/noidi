@@ -15,6 +15,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "analytics:dashboard": "node --env-file-if-exists=.env.local scripts/analytics/posthog-dashboard.mjs",
     "schema:generate": "node packages/lesson-schema/scripts/generate.mjs",
     "schema:check": "node packages/lesson-schema/scripts/check.mjs",
     "pipeline:test": "uv --directory pipeline run pytest",
@@ -29,10 +30,12 @@
     "check": "node scripts/agents/verify.mjs lint types test schema seed skills pipeline"
   },
   "dependencies": {
+    "@sentry/nextjs": "11.8.0",
     "@supabase/supabase-js": "2.118.0",
     "lucide-react": "^1.65.0",
     "motion": "^14.9.0",
     "next": "16.4.3",
+    "posthog-js": "1.438.13",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },
