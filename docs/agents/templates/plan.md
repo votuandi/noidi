@@ -59,7 +59,7 @@ Phương án đã cân nhắc và loại:
 
 ## 8. Trọng tâm review
 
-Tình huống lỗi mà AC không nhắc nhưng dễ gặp (3–5 dòng, dễ gặp nhất trước). Mỗi dòng: tình huống → hành vi mong đợi → kiểm thử. Story có phân quyền: luôn có "client tự gọi API bằng khóa công khai + phiên của mình".
+Tình huống lỗi mà AC không nhắc nhưng dễ gặp (3–5 dòng, dễ gặp nhất trước). Mỗi dòng: tình huống → hành vi mong đợi → kiểm thử. Story có phân quyền: luôn có "client tự gọi API bằng khóa công khai + phiên của mình". Story gửi dữ liệu ra dịch vụ ngoài: luôn có "dữ liệu SDK/framework tự gắn vào payload (URL kèm query/hash, header, thuộc tính người dùng)". Có cổng chặn: luôn có "thiếu biến môi trường → cổng phải đóng".
 
 | Tình huống | Hành vi mong đợi | Kiểm thử |
 | --- | --- | --- |

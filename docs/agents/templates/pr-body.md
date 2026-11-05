@@ -35,7 +35,8 @@ npm run dev
 
 ### Trước khi merge
 
-- [ ] CI xanh (`web`, `pipeline`) — không merge khi CI đỏ
+- [ ] Review đạt (PR đã bỏ nháp) — không merge PR nháp
+- [ ] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
 
 ### Review
 

@@ -30,7 +30,8 @@ Mục tiêu: một `docs/work/<ID>/plan.md` mà bạn đã duyệt, không còn 
    - [ ] UI (nếu có): biết các màn hình, trạng thái, nội dung chữ chính.
    - [ ] Biết dịch vụ ngoài, biến môi trường, khóa cần có — và bạn đã có hay chưa.
    - [ ] Đã liệt kê rõ phần **ngoài phạm vi** và một dòng **anti-goal** (điều gì khiến story thất bại dù vẫn chạy đúng kỹ thuật).
-   - [ ] Đã viết **Trọng tâm review**: 3–5 tình huống lỗi mà AC không nhắc nhưng dễ gặp, mỗi tình huống có cách kiểm thử. Story có dữ liệu riêng tư/phân quyền: luôn có câu "client có tự vượt qua giới hạn này được không (gọi thẳng API bằng khóa công khai + phiên của mình)?".
+   - [ ] Đã viết **Trọng tâm review**: 3–5 tình huống lỗi mà AC không nhắc nhưng dễ gặp, mỗi tình huống có cách kiểm thử. Story có dữ liệu riêng tư/phân quyền: luôn có câu "client có tự vượt qua giới hạn này được không (gọi thẳng API bằng khóa công khai + phiên của mình)?". Story gửi dữ liệu ra dịch vụ ngoài (đo lường, LLM, log lỗi): luôn có câu "SDK/framework tự gắn gì vào payload (URL kèm query/hash, header, cookie, thuộc tính người dùng)?". Cổng chặn (trang dev, cờ, quyền): luôn có câu "thiếu biến môi trường thì cổng đóng hay mở?".
+   - [ ] Mỗi ràng buộc định lượng (ngân sách bundle, thời gian, số request) có cách đo và ngưỡng, để cooking biến thành một bước kiểm.
    - [ ] Không còn chữ `TODO`, `?`, `chưa rõ` trong plan.
 
 5. **Viết plan** theo mẫu: hiểu story, hiện trạng code, quyết định, phạm vi (kèm anti-goal), giải pháp (kèm phương án đã loại và lý do), thiết kế mức khái niệm, bảng AC → cách đáp ứng → cách kiểm thử, trọng tâm review, rủi ro, chia bước lớn.
