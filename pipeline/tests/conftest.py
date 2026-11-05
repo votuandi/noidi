@@ -41,6 +41,10 @@ def _no_real_env_local(monkeypatch, tmp_path_factory):
     from noidi_pipeline.lesson import cli as lesson_cli
 
     monkeypatch.setattr(lesson_cli, "ENV_LOCAL_PATH", tmp_path_factory.mktemp("env") / "missing.env")
+    # Shell của dev có thể đã đặt provider/khóa thật: xóa để không test nào gọi API thật.
+    for name in ("NOIDI_LLM_PROVIDER", "NOIDI_LLM_MODEL", "NOIDI_LLM_EFFORT", "NOIDI_CONTENT_DIR",
+                 "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
 
 
 @pytest.fixture

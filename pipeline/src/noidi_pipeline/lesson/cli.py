@@ -106,7 +106,7 @@ def script(
     slug: str,
     root: RootOption = None,
     force: Annotated[bool, typer.Option(help="Ghi đè kịch bản hiện có.")] = False,
-    provider: Annotated[str | None, typer.Option(help="Nhà cung cấp LLM (anthropic, openai); mặc định theo NOIDI_LLM_PROVIDER.")] = None,
+    provider: Annotated[str | None, typer.Option(help="Nhà cung cấp LLM (anthropic, openai, gemini); mặc định theo NOIDI_LLM_PROVIDER.")] = None,
     model: Annotated[str | None, typer.Option(help="Model; mặc định theo NOIDI_LLM_MODEL hoặc model mặc định của nhà cung cấp.")] = None,
 ) -> None:
     """Sinh kịch bản và tự sửa tối đa hai lần."""

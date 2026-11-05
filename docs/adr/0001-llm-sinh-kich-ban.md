@@ -26,7 +26,7 @@ Người vận hành phải chọn được nhà cung cấp và model. Nhà cung
 
 | Phương án | Lý do không chọn |
 | --- | --- |
-| OpenAI / Gemini | Không có lợi thế rõ cho viết hội thoại tự nhiên; adapter cho phép đổi sau nếu cần |
+| OpenAI / Gemini làm mặc định | Không có lợi thế rõ cho viết hội thoại tự nhiên; vẫn có adapter cho cả hai (xem hai mục Bổ sung) để người vận hành tự chọn |
 | Pydantic + `messages.parse()` | Thêm hệ schema thứ hai bên cạnh JSON Schema đang là quy ước của repo |
 | Danh sách NGSL/BSL commit vào repo | Phải tự xử lý biến thể từ (số nhiều, chia động từ); `wordfreq` có sẵn |
 

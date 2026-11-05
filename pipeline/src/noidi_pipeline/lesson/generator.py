@@ -69,6 +69,8 @@ class AnthropicScriptGenerator:
             raise GenerationError(f"Dịch vụ Claude trả lỗi HTTP {error.status_code}. Vui lòng thử lại sau.") from None
         except anthropic.APIConnectionError:
             raise GenerationError("Không kết nối được Claude hoặc yêu cầu đã hết thời gian chờ.") from None
+        except anthropic.APIError:
+            raise GenerationError("Phản hồi của Claude không đúng định dạng SDK mong đợi. Vui lòng thử lại.") from None
         if result.stop_reason == "refusal":
             raise GenerationError("Model từ chối viết kịch bản này. Hãy điều chỉnh tình huống trong brief.")
         if result.stop_reason in ("max_tokens", "model_context_window_exceeded"):
@@ -108,6 +110,8 @@ class OpenAIScriptGenerator:
             raise GenerationError(f"Dịch vụ OpenAI trả lỗi HTTP {error.status_code}. Vui lòng thử lại sau.") from None
         except openai.APIConnectionError:
             raise GenerationError("Không kết nối được OpenAI hoặc yêu cầu đã hết thời gian chờ.") from None
+        except openai.APIError:
+            raise GenerationError("Phản hồi của OpenAI không đúng định dạng SDK mong đợi. Vui lòng thử lại.") from None
         refused = any(
             content.type == "refusal"
             for item in result.output if item.type == "message"
@@ -137,7 +141,7 @@ class GeminiScriptGenerator:
         self.client = client if client is not None else genai.Client(
             api_key=os.environ["GEMINI_API_KEY"],
             # SDK Gemini không tự thử lại khi không đặt retry_options; gói free hay trả 503 khi quá tải.
-            http_options=types.HttpOptions(retry_options=types.HttpRetryOptions(attempts=4, initial_delay=2.0, max_delay=30.0)),
+            http_options=types.HttpOptions(timeout=600_000, retry_options=types.HttpRetryOptions(attempts=4, initial_delay=2.0, max_delay=30.0)),
         )
 
     def complete(self, system: str, user: str) -> tuple[dict, dict]:
@@ -161,6 +165,8 @@ class GeminiScriptGenerator:
             raise GenerationError(f"Dịch vụ Gemini trả lỗi HTTP {error.code}. Vui lòng thử lại sau.") from None
         except httpx.HTTPError:
             raise GenerationError("Không kết nối được Gemini hoặc yêu cầu đã hết thời gian chờ.") from None
+        except errors.UnknownApiResponseError:
+            raise GenerationError("Phản hồi của Gemini không đúng định dạng SDK mong đợi. Vui lòng thử lại.") from None
         refusal_message = "Gemini từ chối viết kịch bản này. Hãy điều chỉnh tình huống trong brief."
         if result.prompt_feedback is not None and result.prompt_feedback.block_reason:
             raise GenerationError(refusal_message)
@@ -203,12 +209,18 @@ DEFAULT_PROVIDER = "anthropic"
 
 
 def generator_from_env(provider: str | None = None, model: str | None = None) -> ScriptGenerator:
-    """Tham số (cờ CLI) thắng biến môi trường NOIDI_LLM_PROVIDER / NOIDI_LLM_MODEL."""
-    name = (provider or os.environ.get("NOIDI_LLM_PROVIDER") or DEFAULT_PROVIDER).strip().lower()
+    """Tham số (cờ CLI) thắng biến môi trường NOIDI_LLM_PROVIDER / NOIDI_LLM_MODEL.
+
+    NOIDI_LLM_MODEL thuộc về nhà cung cấp trong NOIDI_LLM_PROVIDER: cờ --provider chọn nhà cung cấp khác
+    mà không kèm --model thì dùng model mặc định của nhà cung cấp đó, không gửi tên model của bên kia.
+    """
+    env_name = (os.environ.get("NOIDI_LLM_PROVIDER") or DEFAULT_PROVIDER).strip().lower()
+    name = (provider or env_name).strip().lower()
     if name not in PROVIDERS:
         raise GenerationError(f"NOIDI_LLM_PROVIDER phải là một trong: {', '.join(sorted(PROVIDERS))}.")
     spec = PROVIDERS[name]
     effort = os.environ.get("NOIDI_LLM_EFFORT") or "medium"
     if not os.environ.get(spec.key_env, "").strip():
         raise GenerationError(f"Thiếu {spec.key_env}. Thêm vào .env.local ở gốc repo.")
-    return spec.factory((model or os.environ.get("NOIDI_LLM_MODEL") or spec.default_model).strip(), effort)
+    env_model = os.environ.get("NOIDI_LLM_MODEL") if name == env_name else None
+    return spec.factory((model or env_model or spec.default_model).strip(), effort)

@@ -26,11 +26,13 @@ def test_clean(tmp_path, level, form):
     assert set(report.metrics) == {"word_count", "target_wpm", "estimated_duration_ms", "longest_sentence_words", "rare_ratio", "rare_words", "contractions", "fillers", "clarifications"}
 
 
-@pytest.mark.parametrize("code", ["schema", "speakers-mismatch", "form-mismatch", "line-id-order", "ref-speaker", "ref-line", "vocab-not-in-line", "focus-mismatch", "focus-lines-count", "wpm", "duration", "sentence-length", "rare-words", "speaker-silent", "natural-contractions", "natural-fillers", "natural-clarifications"])
+@pytest.mark.parametrize("code", ["schema", "id-mismatch", "cefr-mismatch", "speakers-mismatch", "form-mismatch", "line-id-order", "ref-speaker", "ref-line", "vocab-not-in-line", "focus-mismatch", "focus-lines-count", "wpm", "duration", "sentence-length", "rare-words", "speaker-silent", "natural-contractions", "natural-fillers", "natural-clarifications"])
 def test_issues(tmp_path, code):
     brief, script = fixture(tmp_path)
     script = deepcopy(script)
     if code == "schema": del script["lines"]
+    elif code == "id-mismatch": script["id"] = "other-lesson"
+    elif code == "cefr-mismatch": script["cefr"] = "B2"
     elif code == "speakers-mismatch": script["speakers"][0]["name"] = "Other"
     elif code == "form-mismatch": script["form"] = "monologue"
     elif code == "line-id-order": script["lines"][-1]["id"] = "s20"

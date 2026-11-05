@@ -79,6 +79,10 @@ def check_script(script: dict, brief: Brief) -> CheckReport:
     expected_speakers = [{k: v for k, v in asdict(s).items() if v is not None} for s in brief.speakers]
     if script["speakers"] != expected_speakers:
         add("error", "speakers-mismatch", "Người nói khác brief.", "speakers")
+    if script["id"] != brief.slug:
+        add("error", "id-mismatch", "id kịch bản khác tên thư mục bài.", "id")
+    if script["cefr"] != brief.cefr:
+        add("error", "cefr-mismatch", "Trình độ kịch bản khác brief.", "cefr")
     if script["form"] != brief.form:
         add("error", "form-mismatch", "Dạng kịch bản khác brief.", "form")
     lines = script["lines"]

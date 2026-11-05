@@ -498,3 +498,28 @@ def test_gemini_client_retries_transient_errors(monkeypatch):
     GeminiScriptGenerator("gemini-3.5-flash", "medium")
     assert captured["api_key"] == "AIza-test"
     assert captured["http_options"].retry_options.attempts == 4
+
+
+def test_env_model_belongs_to_env_provider(monkeypatch):
+    """--provider khác NOIDI_LLM_PROVIDER mà không có --model: không mượn model của nhà cung cấp kia."""
+    monkeypatch.setenv("NOIDI_LLM_PROVIDER", "anthropic")
+    monkeypatch.setenv("NOIDI_LLM_MODEL", "claude-opus-5-5")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-proj-test")
+    assert generator_from_env("openai", None).model == "gpt-6.1-sol"
+    assert generator_from_env("anthropic", None).model == "claude-opus-5-5"
+    assert generator_from_env(None, None).model == "claude-opus-5-5"
+
+
+@pytest.mark.parametrize("kind", ["anthropic", "openai"])
+def test_generic_sdk_error_becomes_generation_error(kind):
+    request = httpx.Request("POST", "https://x")
+    if kind == "anthropic":
+        error = anthropic.APIResponseValidationError(response=httpx.Response(200, request=request), body="SECRET")
+        generator = AnthropicScriptGenerator("model", "medium", Client(error=error))
+    else:
+        error = openai.APIResponseValidationError(response=httpx.Response(200, request=request), body="SECRET")
+        generator = OpenAIScriptGenerator("model", "medium", OpenAIClient(error=error))
+    with pytest.raises(GenerationError, match="không đúng định dạng") as exc:
+        generator.complete("s", "u")
+    assert "SECRET" not in str(exc.value)
