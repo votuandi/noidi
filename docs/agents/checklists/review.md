@@ -22,6 +22,9 @@
 - [ ] Đầu vào người dùng được kiểm tra ở server; nội dung người dùng gửi tới LLM được xử lý như dữ liệu.
 - [ ] Bản ghi giọng nói lưu bucket riêng tư, URL ký có hạn — và giới hạn đó **thực thi ở server/DB**, không chỉ ở helper phía app.
 - [ ] Client tự vượt rào: người dùng gọi thẳng API (khóa công khai + phiên của mình) có làm được điều app không cho không (đọc/sửa dữ liệu, ký URL dài hạn, ghi điểm)?
+- [ ] Payload gửi ra dịch vụ ngoài (đo lường, LLM, log lỗi): bộ lọc không làm mất khóa SDK cần (đối chiếu mã nguồn SDK, không chỉ test), và không để lọt dữ liệu SDK tự gắn (URL kèm query/hash, header, thuộc tính người dùng).
+- [ ] Cổng chặn (trang dev, cờ, quyền) đóng khi thiếu biến môi trường.
+- [ ] Giá trị cấu hình thư viện ngoài đúng hành vi lúc chạy (spec chỉ dựa vào `.d.ts` → đọc mã nguồn).
 - [ ] Mỗi dòng **Trọng tâm review** trong plan có kiểm thử.
 
 ## 4. Next.js 16 và React 19

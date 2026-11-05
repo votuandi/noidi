@@ -30,7 +30,7 @@ updated: <YYYY-MM-DD>
 | --- | --- |
 | | |
 
-Sự thật đã kiểm trên máy (hành vi CLI/thư viện, định dạng output, mã lỗi) để người implement không phải đoán:
+Sự thật đã kiểm trên máy (hành vi CLI/thư viện, định dạng output, mã lỗi) để người implement không phải đoán. Hành vi thư viện ghi kèm nguồn `node_modules/<gói>/<file>:<dòng>`:
 
 -
 

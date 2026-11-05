@@ -37,7 +37,7 @@ Mục tiêu: một vòng review độc lập, sửa hết lỗi mức **blocker*
 
 ## Vòng sửa (tối đa 2)
 
-1. Đăng review lên PR: `gh pr comment <branch> --body-file docs/work/<ID>/review.md`. Ghi lại SHA hiện tại: `git rev-parse HEAD` (mốc cho vòng sau).
+1. Kiểm PR còn mở: `gh pr view <branch> --json state`. `MERGED` → dừng vòng sửa, báo bạn; bản sửa đi qua PR mới (xem `04-pr.md` bước 2). Đăng review lên PR: `gh pr comment <branch> --body-file docs/work/<ID>/review.md`. Ghi lại SHA hiện tại: `git rev-parse HEAD` (mốc cho vòng sau).
 2. Trước khi sửa, kiểm chứng từng phát hiện (skill `receiving-code-review`): đúng thật không, có phá gì khác không; reviewer sai thì ghi lý do phản biện vào `review.md`, không sửa cho vừa lòng. Phát hiện cần quyết định của bạn (đổi thiết kế, đổi AC) → hỏi bạn.
 3. Sửa blocker + major (minor sửa nếu rẻ; nit bỏ qua được):
    - Lỗi nhỏ: điều phối viên sửa trực tiếp.
@@ -55,6 +55,11 @@ git add docs/work/<ID> docs/plan/stories/<ID>.md
 git commit -m "docs(<ID>): review approved"
 git push
 gh pr edit <branch> --body-file docs/work/<ID>/pr-body.md   # cập nhật tick AC, kết quả review
+gh pr ready <branch>                                        # bỏ nháp: giờ mới merge được
+gh pr view <branch> --json state,headRefOid                 # phải OPEN, headRefOid = git rev-parse HEAD
+gh pr checks <branch>                                       # CI của đúng head đó
 ```
+
+Chỉ báo "sẵn sàng merge" khi PR `OPEN` và CI xanh trên đúng `headRefOid`; CI còn chạy thì nói rõ là đang chạy.
 
 Báo bạn: link PR, tóm tắt 3–5 dòng, việc còn lại (minor chưa sửa, rủi ro). Nhắc: story chỉ thật sự `done` trên `main` khi bạn merge PR; merge xong chạy `node scripts/agents/story.mjs cleanup`.

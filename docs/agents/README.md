@@ -25,8 +25,8 @@ Chỉ muốn xem mà không chạy: `git fetch origin --prune && node scripts/ag
 | 1 · Plan | Đọc story + code liên quan, **hỏi bạn đến khi rõ**, viết kế hoạch | `plan.md` | **Bạn duyệt plan** |
 | 2 · Cooking | Biến plan thành danh sách việc cụ thể: file, bảng DB, API, UI (màu, bố cục, px), test | `cooking.md` | Bạn duyệt (bỏ qua bằng `--auto`) |
 | 3 · Implement | Code đúng theo `cooking.md`, chạy lint/type/test/build, kiểm tra UI bằng Playwright | code + `implement-report.md` | Tự sửa tối đa 2 vòng |
-| 4 · PR | Commit, push nhánh story, tạo PR | PR trên GitHub | — |
-| 5 · Review | Review chéo (agent khác với agent đã code), sửa, push, cập nhật PR | `review.md` | Tối đa 2 vòng; **không tự merge** |
+| 4 · PR | Commit, push nhánh story, tạo PR nháp | PR nháp trên GitHub | — |
+| 5 · Review | Review chéo (agent khác với agent đã code), sửa, push, cập nhật PR; đạt thì bỏ nháp | `review.md` | Tối đa 2 vòng; **không tự merge** |
 
 Chi tiết từng pha: [`run-story/`](run-story/). Mẫu file: [`templates/`](templates/). Checklist: [`checklists/`](checklists/).
 

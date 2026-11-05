@@ -49,6 +49,8 @@ Quy tắc cho người implement (dù là ai):
 
    Story có bước cần Docker/mạng: điều phối viên chạy thêm lệnh ngoài sandbox ghi ở mục 9 của `cooking.md` (ví dụ `npm run db:reset`, `node scripts/agents/verify.mjs db`), mỗi lệnh riêng, ghi log ra file rồi nối vào `verify.log`.
 
+   Cooking có bước đo/ngưỡng (kích thước bundle, thời gian…) ở mục 9 → điều phối viên chạy, ghi số trước/sau vào `implement-report.md`; vượt ngưỡng tính là lỗi.
+
 3. Lỗi → vòng sửa (tối đa 2 vòng), tìm nguyên nhân gốc trước khi sửa (skill `systematic-debugging`):
    - Lỗi nhỏ, rõ nguyên nhân (≤ ~30 dòng): điều phối viên tự sửa.
    - Lỗi lớn: `scripts/agents/codex-implement.sh <ID> --fix docs/work/<ID>/verify.log` (tiếp tục phiên Codex trước, Codex tự đọc log).

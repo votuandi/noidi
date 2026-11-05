@@ -16,6 +16,8 @@ Mục tiêu: `docs/work/<ID>/cooking.md` — danh sách việc cụ thể đến
 1. **Phạm vi:** trong/ngoài, chép từ plan, rút gọn.
 2. **Chuẩn bị:** gói npm/pip mới (tên + phiên bản, bản đã phát hành ≥ 2 tuần), biến môi trường (tên, ví dụ giá trị giả, nơi lấy), dịch vụ cần bật. Điều phối viên sẽ cài gói trước pha 3.
    - Story cần Docker/mạng (DB, storage, dịch vụ ngoài): điều phối viên thử công cụ thật ngay trong pha này, làm sẵn **chỉ** phần Codex không làm được trong sandbox hoặc cần quyết định bảo mật, rồi ghi vào mục **Đã chuẩn bị và sự thật đã kiểm** (file đã có — không sửa; hành vi CLI đã kiểm). Phần còn lại vẫn giao Codex.
+   - **Thư viện bên thứ ba:** mọi giá trị cấu hình, hook lọc (`before_send`, `beforeSend`…) và hành vi mà spec dựa vào phải được kiểm trong **mã nguồn** `node_modules/<gói>` (file `.d.ts` chỉ cho tên tùy chọn, không cho hành vi lúc chạy); ghi `file:dòng` vào **Sự thật đã kiểm**. Spec có bộ lọc/allowlist trên payload do SDK tạo → liệt kê các khóa SDK tự thêm mà bộ lọc phải giữ. (Bài học E00-US04: allowlist viết theo trí nhớ vứt mất `token` của posthog-js; `tracesSampleRate: 0` vẫn bật tracing của Sentry.)
+   - **Ngân sách và ngưỡng** trong plan (kích thước bundle, thời gian, số request): một bước kiểm có lệnh đo + ngưỡng; cần build/mạng thì ghi vào mục 9 cho điều phối viên.
 3. **Bản đồ thay đổi:** bảng `đường dẫn | tạo/sửa/xóa | mục đích | bước`. Đường dẫn đầy đủ từ gốc repo.
 4. **Dữ liệu:** migration SQL đầy đủ (bảng, cột, kiểu, ràng buộc, index, RLS policy), seed, kiểu TypeScript tương ứng.
 5. **API / hợp đồng:** route, method, kiểu request/response, mã lỗi, ai được gọi.
@@ -29,7 +31,7 @@ Mục tiêu: `docs/work/<ID>/cooking.md` — danh sách việc cụ thể đến
    - AC được đáp ứng.
    - Ô `- [ ]` để người implement đánh dấu.
    Bước nhỏ (≤ khoảng 150 dòng thay đổi), theo thứ tự chạy được: dữ liệu → logic → API → UI → test.
-8. **Kiểm thử:** unit (file, ca kiểm thử), e2e Playwright (file spec, kịch bản theo user journey), kiểm tra tay; ánh xạ mỗi AC **và mỗi dòng Trọng tâm review của plan** tới ít nhất một kiểm thử.
+8. **Kiểm thử:** unit (file, ca kiểm thử), e2e Playwright (file spec, kịch bản theo user journey), kiểm tra tay; ánh xạ mỗi AC **và mỗi dòng Trọng tâm review của plan** tới ít nhất một kiểm thử. Test của bộ lọc trên payload SDK dùng payload có đủ khóa SDK tự thêm (chép từ mã nguồn), không chỉ dữ liệu tự dựng — test dựng từ spec chỉ xác nhận spec, kể cả khi spec sai.
 9. **Lệnh xác minh cuối** (phải đạt): `node scripts/agents/verify.mjs`.
 10. **Không được làm:** file không được đụng, thư viện không được thêm, hành vi không được đổi.
 11. **Câu hỏi còn mở:** phải rỗng thì mới duyệt.
@@ -42,6 +44,9 @@ Mục tiêu: `docs/work/<ID>/cooking.md` — danh sách việc cụ thể đến
 - Kích thước: dưới khoảng 15 KB cho story 5 điểm; dài hơn thì tìm chỗ đang chép code/nội dung file có sẵn.
 - Không còn chữ "tùy chọn", "có thể", "nếu cần" ở chỗ cần quyết định — chọn một.
 - Mọi màu/khoảng cách/kích cỡ chữ là token hoặc lớp Tailwind có trong design system.
+- Mỗi giá trị cấu hình/hành vi thư viện ngoài mà spec chốt có nguồn `file:dòng` trong **Sự thật đã kiểm**.
+- Mỗi ngân sách/ngưỡng của plan có bước đo với lệnh và ngưỡng.
+- Cổng an toàn (trang dev, cờ, quyền) **đóng mặc định**: chỉ mở với giá trị tốt đã biết (`=== "preview"`, không phải `!== "production"`), có test cho trường hợp thiếu biến môi trường.
 - Một người chưa từng thấy repo đọc xong làm được.
 
 ## Cổng duyệt
