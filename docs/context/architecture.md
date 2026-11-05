@@ -9,7 +9,7 @@
 - `next.config.ts` bật `cacheComponents` và `partialPrefetching`.
 - PostHog EU + Sentry qua `instrumentation*.ts`; `src/lib/analytics/` quản lý sự kiện có kiểu, lọc runtime và thời gian học; hướng dẫn tại `docs/context/analytics.md`.
 - npm workspaces: `packages/lesson-schema/` (`@noidi/lesson-schema`) — `lesson.schema.json` (draft-07) là nguồn chuẩn; `src/lesson.generated.ts` sinh tự động; `validateLesson()` dùng Ajv.
-- `pipeline/`: dự án `uv` (Python 3.12, Typer), lệnh `noidi validate`, đọc thẳng `packages/lesson-schema/lesson.schema.json`.
+- `pipeline/`: dự án `uv` (Python 3.12, Typer), lệnh `noidi validate`, đọc thẳng `packages/lesson-schema/lesson.schema.json`; `lesson new | script | check | approve` (cũng qua `noidi lesson`) tạo `brief.yaml` → `script.json` bằng Claude, OpenAI hoặc Gemini (chọn bằng `NOIDI_LLM_PROVIDER`), kèm `script.md` và cổng duyệt `gate_or_exit` cho mọi bước sau kịch bản. Model mặc định: Anthropic `claude-opus-5-5`, OpenAI `gpt-6.1-sol`, Gemini `gemini-3.5-flash`; OpenAI gửi `store=False`. Lệnh `lesson script` có cờ `--provider` / `--model` ưu tiên hơn biến môi trường. Quyết định LLM: `docs/adr/0001-llm-sinh-kich-ban.md`.
 - Vitest (unit), pytest (pipeline), GitHub Actions CI (`web`: lint, kiểu, test, schema, build; `pipeline`: pytest). Node 24.
 - Chưa triển khai: chỉ chạy local. Vercel + Supabase staging ở E08-US01, production ở E08-US02.
 - Supabase local (CLI 2.121.0 qua npm, Docker): 12 bảng có RLS trong `supabase/migrations/`, test pgTAP trong `supabase/tests/`, seed 2 bài trong `supabase/seed/`; kiểu DB ở `src/lib/supabase/database.types.ts` (CI job `db` kiểm tra lệch).
@@ -38,6 +38,7 @@ CLI pipeline Python (máy local) ──► LLM/TTS ──► gói bài ──►
 | `src/lib/` | Supabase client, adapter chấm điểm, tiện ích |
 | `packages/lesson-schema/` | JSON Schema gói bài + kiểu TS sinh tự động |
 | `pipeline/` | CLI Python sản xuất nội dung |
+| `content/lessons/` | Brief, kịch bản và bản đọc cho người duyệt; sinh lại kịch bản đã có cần `--force` |
 | `supabase/migrations/` | Migration SQL |
 | `tests/e2e/` | Playwright |
 | `docs/plan/` | Kế hoạch, story · `docs/work/<ID>/` hồ sơ từng story · `docs/adr/` quyết định kỹ thuật |
@@ -66,3 +67,4 @@ Cấu trúc này được chốt dần qua E00-US01 và E00-US03; story nào tha
 - Mọi biến mới ghi vào `.env.example`. `.env*` khác bị gitignore.
 - Supabase: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (công khai), `SUPABASE_SECRET_KEY` (chỉ server/script).
 - Telemetry: `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`, `NEXT_PUBLIC_SENTRY_DSN` (công khai); `NEXT_PUBLIC_APP_RELEASE`, `NEXT_PUBLIC_APP_ENV` do build sinh; `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` chỉ build; `POSTHOG_PERSONAL_API_KEY`, `POSTHOG_PROJECT_ID`, `POSTHOG_API_HOST` chỉ script dashboard.
+- Pipeline local: `NOIDI_LLM_PROVIDER` (`anthropic` mặc định, `openai`, `gemini`), `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `GEMINI_API_KEY` (bí mật, chỉ máy local; cần khóa tương ứng nhà cung cấp), `NOIDI_LLM_MODEL` (khi trống: Anthropic dùng `claude-opus-5-5`, OpenAI dùng `gpt-6.1-sol`, Gemini dùng `gemini-3.5-flash`; khi đổi nhà cung cấp, xóa giá trị model hoặc đặt model phù hợp), `NOIDI_LLM_EFFORT` (mặc định `medium`, nhận `low`/`medium`/`high`/`xhigh`/`max`; Gemini ánh xạ `low` → `LOW`, `medium` → `MEDIUM`, ba mức còn lại → `HIGH`), `NOIDI_CONTENT_DIR` (mặc định `content/lessons`, tương đối tính từ gốc repo; `--root` ưu tiên cao nhất). Cờ `lesson script --provider` / `--model` ưu tiên hơn biến môi trường. CLI đọc `.env.local` ở gốc repo, không ghi đè biến môi trường hiện có. Không dùng tiền tố `NEXT_PUBLIC_` cho khóa LLM.
