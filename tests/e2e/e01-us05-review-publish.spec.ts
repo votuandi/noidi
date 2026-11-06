@@ -10,6 +10,9 @@ async function archivedCounter(page: Page) {
   return count;
 }
 
+// Badge trạng thái là <span>; chip lọc cùng chữ là <a>, nên lọc theo thẻ để tránh khớp hai phần tử.
+const statusBadge = (page: Page, label: string) => page.locator("span", { hasText: new RegExp(`^${label}$`) });
+
 test("admin gỡ bài, lưu checklist và xuất bản lại; người học không vào được", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const email = uniqueEmail("admin-review-publish");
@@ -38,7 +41,7 @@ test("admin gỡ bài, lưu checklist và xuất bản lại; người học kh�
     await page.getByRole("button", { name: "Gỡ bài", exact: true }).click();
     await dialog.getByRole("button", { name: "Gỡ bài", exact: true }).click();
     await expect(dialog).toBeHidden();
-    await expect(page.getByText("Đã gỡ", { exact: true })).toBeVisible();
+    await expect(statusBadge(page, "Đã gỡ")).toBeVisible();
     await page.goto("/admin/dashboard");
     await expect(await archivedCounter(page)).toHaveText(String(initialArchived + 1));
 
@@ -56,7 +59,7 @@ test("admin gỡ bài, lưu checklist và xuất bản lại; người học kh�
     await expect(page.getByText("Đã lưu checklist.", { exact: true })).toBeVisible();
     await expect(publish).toBeEnabled();
     await publish.click();
-    await expect(page.getByText("Đã xuất bản", { exact: true })).toBeVisible();
+    await expect(statusBadge(page, "Đã xuất bản")).toBeVisible();
     const history = page.locator("section").filter({ has: page.getByRole("heading", { name: "Lịch sử trạng thái", exact: true }) });
     const changes = history.getByRole("listitem").filter({ hasText: email });
     await expect(changes).toHaveCount(2);

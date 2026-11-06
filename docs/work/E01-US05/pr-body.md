@@ -13,7 +13,7 @@ Story: [E01-US05](https://github.com/votuandi/noidi/blob/story/e01-us05-admin-da
 - [x] Checklist lưu theo phiên bản: `lesson_review` PK `(lesson_id, version)`, có `stale_version` (pgTAP)
 - [x] Gỡ bài: người đang học dở vẫn đọc được bài và nội dung: policy theo `lesson_progress`. Người học không tự tạo được tiến độ cho bài chưa published và không đổi được `lesson_id` (pgTAP)
 - [x] Người học/anon không đọc được bài draft/archived (pgTAP `06`, `07`)
-- [ ] Dashboard cập nhật ngay: `revalidatePath("/admin", "layout")` (Vitest); e2e **chưa chạy được**, xem phần Rủi ro
+- [x] Dashboard cập nhật ngay: `revalidatePath("/admin", "layout")` (Vitest) + e2e `e01-us05-review-publish` (gỡ → số "Đã gỡ" +1 → xuất bản lại → về như cũ)
 
 ### Cách kiểm thử
 
@@ -36,7 +36,7 @@ Danh sách (tab nhóm + chip lọc, bảng md+ / thẻ trên mobile) và trang k
 
 ### Rủi ro và việc còn lại
 
-- E2E chưa chạy xong: dev server đang chạy ở cổng 8050 bị treo ở bước nhập mã 6 số, nên cả test cũ của E01-US08 cũng không qua được. Cần khởi động lại `npm run dev` rồi chạy lại.
+- E2E: `e01-us05-review-publish` + `e01-us08-admin` đạt 5/5 sau khi khởi động lại dev server (server cũ hỏng worker sau khi `next build` chạy song song).
 - Route tĩnh `system` che bài local có slug đúng bằng `system` (khó xảy ra).
 - Bài seed chưa có checklist, nên muốn xuất bản lại sau khi gỡ phải tick lại đủ 6 mục (đúng như thiết kế).
 
