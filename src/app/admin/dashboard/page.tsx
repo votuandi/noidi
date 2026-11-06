@@ -8,7 +8,9 @@ import { getLessonStatusCounts, getMonitoringLinks, listProductionLessons } from
 import { AdminPage } from "@/features/admin/components/admin-page";
 import { StateNotice } from "@/features/admin/components/state-notice";
 import { StepBadge } from "@/features/admin/components/script-badge";
+import { isEmptySystem } from "@/features/admin/lesson-status";
 
+const codeClass = "rounded bg-mist px-1.5 text-sm";
 const loading = <div className="h-28 animate-pulse rounded-2xl bg-mist motion-reduce:animate-none" aria-hidden />;
 const statuses = ["draft", "published", "archived"] as const;
 const monitoringServices = ["posthog", "sentry"] as const;
@@ -28,7 +30,7 @@ async function SystemCounts() {
           <p className="mt-1 font-display text-4xl font-extrabold text-ink">{result.counts[status]}</p>
         </li>)}
       </ul>
-      {statuses.every((status) => result.counts[status] === 0) ? <p className="mt-4 text-sm text-ink-soft">{adminCopy.emptySystem}</p> : null}
+      {isEmptySystem(result.counts) ?<p className="mt-4 text-sm text-ink-soft">{adminCopy.emptySystem}</p> : null}
     </>
   );
 }
@@ -36,7 +38,7 @@ async function SystemCounts() {
 async function ProductionLessons() {
   const result = await listProductionLessons();
   if (result.kind === "unavailable") return <StateNotice>{adminCopy.localOnly}</StateNotice>;
-  if (!result.data.length) return <StateNotice>{adminCopy.emptyProduction}<code className="rounded bg-mist px-1.5 text-sm">{adminCopy.newCommand}</code>{adminCopy.period}</StateNotice>;
+  if (!result.data.length) return <StateNotice>{adminCopy.emptyProduction}<code className={codeClass}>{adminCopy.newCommand}</code>{adminCopy.period}</StateNotice>;
   return (
     <ul className="divide-y divide-ink/10 rounded-2xl border border-ink/10">
       {result.data.map((lesson) => <li key={lesson.slug} className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -55,10 +57,10 @@ async function MonitoringLinks() {
   return <div className="flex flex-wrap gap-3">
     {monitoringServices.map((service) => links[service]
       ? <a key={service} href={links[service]} target="_blank" rel="noopener noreferrer"
-          className={`${buttonBase} ${buttonTones.outline} border-ink/20! text-ink! hover:bg-mist! hover:text-ink!`}>
+          className={`${buttonBase} ${buttonTones.outlineInk}`}>
           {adminCopy[service]}<ArrowUpRight className="size-4" aria-hidden /><span className="sr-only">{adminCopy.newTab}</span>
         </a>
-      : <p key={service} className="text-sm text-ink-soft">{adminCopy.missingMonitoring(adminCopy[service])}<code>{adminCopy.monitoringEnv[service]}</code>{adminCopy.period}</p>)}
+      : <p key={service} className="text-sm text-ink-soft">{adminCopy.missingMonitoring(adminCopy[service])}<code className={codeClass}>{adminCopy.monitoringEnv[service]}</code>{adminCopy.period}</p>)}
   </div>;
 }
 

@@ -62,6 +62,17 @@ it("rejects missing lessons and directory symlinks", async () => {
   expect(await readLesson(root, "linked")).toEqual({ kind: "not-found" });
   expect(await listLessons(root)).toMatchObject({ kind: "ok", data: [{ slug: "actual" }] });
 });
+it("accepts a content root that is itself a symlink or junction", async () => {
+  await lesson("actual");
+  const linkedRoot = `${root}-link`;
+  await symlink(root, linkedRoot, "junction");
+  try {
+    expect(await listLessons(linkedRoot)).toMatchObject({ kind: "ok", data: [{ slug: "actual" }] });
+    expect(await readLesson(linkedRoot, "actual")).toMatchObject({ kind: "ok", data: { slug: "actual" } });
+  } finally {
+    await rm(linkedRoot, { force: true }); // chỉ gỡ link, không đụng thư mục đích
+  }
+});
 it("resolves default, relative and absolute roots", () => {
   expect(resolveContentRoot(undefined, "/r")).toBe(path.resolve("/r", "content/lessons"));
   expect(resolveContentRoot(" ", "/r")).toBe(path.resolve("/r", "content/lessons"));

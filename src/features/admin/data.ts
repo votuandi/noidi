@@ -3,21 +3,14 @@ import { cache } from "react";
 import { requireAdmin } from "@/lib/auth/session";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { isValidSlug, listLessons, readLesson, resolveContentRoot } from "./content-dir";
+import { summarizeLessonStatuses, type LessonStatusResult } from "./lesson-status";
 import { parseMonitoringUrl } from "./monitoring-links";
 
-type StatusCounts = Record<"draft" | "published" | "archived", number>;
-
-export async function getLessonStatusCounts(): Promise<{ kind: "ok"; counts: StatusCounts } | { kind: "error" }> {
+export async function getLessonStatusCounts(): Promise<LessonStatusResult> {
   await requireAdmin("/admin/dashboard");
   try {
     const client = await createServerSupabaseClient();
-    const { data, error } = await client.from("lesson").select("status");
-    if (error || !data) return { kind: "error" };
-    const counts: StatusCounts = { draft: 0, published: 0, archived: 0 };
-    for (const lesson of data) {
-      if (lesson.status === "draft" || lesson.status === "published" || lesson.status === "archived") counts[lesson.status]++;
-    }
-    return { kind: "ok", counts };
+    return summarizeLessonStatuses(await client.from("lesson").select("status"));
   } catch { return { kind: "error" }; }
 }
 

@@ -77,6 +77,7 @@ test("admin mobile đóng ngăn kéo bằng Esc, nền và link", async ({ page 
     await dialog.getByRole("link", { name: "Bài học", exact: true }).click();
     await expect(page).toHaveURL("http://localhost:8050/admin/lessons");
     await expect(dialog).toBeHidden();
+    await expect(page.locator("#admin-main")).toBeFocused();
   } finally { runAdminRole("revoke", email); }
 });
 
@@ -87,7 +88,10 @@ test("admin nhận 404 cho slug độc hại hoặc không tồn tại", async (
   try {
     for (const path of ["/admin/lessons/..%2F..%2Fpackage.json", "/admin/lessons/khong-ton-tai"]) {
       await page.goto(path);
-      await expect(page.getByRole("heading", { name: /404|could not be found/i }).first()).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Không tìm thấy bài học", exact: true })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Về danh sách bài học", exact: true })).toBeVisible();
+      await expect(page.getByRole("navigation", { name: "Quản trị", exact: true })).toBeVisible();
+      await expect(page.locator('meta[name="robots"]').first()).toHaveAttribute("content", /noindex/);
     }
   } finally { runAdminRole("revoke", email); }
 });

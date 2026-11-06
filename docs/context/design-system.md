@@ -52,7 +52,7 @@ Luôn kèm biểu tượng hoặc nhãn — không truyền đạt chỉ bằng 
 
 | Component | Đường dẫn | Ghi chú |
 | --- | --- | --- |
-| `ButtonLink` | `src/components/button-link.tsx` | Link dạng nút, tone: `orange`, `yellow`, `blue`, `outline`, `ink`, `mist`; dùng chung tone với `Button` |
+| `ButtonLink` | `src/components/button-link.tsx` | Link dạng nút, tone: `orange`, `yellow`, `blue`, `outline` (trên nền màu), `outlineInk` (viền trên nền trắng), `ink`, `mist`; dùng chung tone với `Button` |
 | `Button` | `src/components/ui/button.tsx` | Nút thật `type="button"` (mặc định) hoặc `submit`, cùng tone với `ButtonLink`; cao tối thiểu 52 px, hỗ trợ disabled và reduced motion |
 | `Reveal`, `Stagger`, `StaggerItem`, `SectionHeading` | `src/components/reveal.tsx` | Chuyển động khi cuộn |
 | `Phone` | `src/components/phone.tsx` | Khung điện thoại minh họa |

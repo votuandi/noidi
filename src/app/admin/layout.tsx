@@ -17,7 +17,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         <AdminSidebar footer={account} />
       </aside>
       <Suspense fallback={headerFallback}><AdminDrawer><AdminSidebar footer={account} /></AdminDrawer></Suspense>
-      <main id="admin-main" className="min-w-0 flex-1">
+      <main id="admin-main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
         <div className="mx-auto w-full max-w-5xl px-5 py-8 sm:px-8 lg:py-10">{children}</div>
       </main>
     </div>

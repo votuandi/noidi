@@ -13,7 +13,14 @@ export function AdminDrawer({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const reducedMotion = useReducedMotion();
 
-  useEffect(() => { dialogRef.current?.close(); }, [pathname]);
+  // Bấm một link trong ngăn kéo: dialog đóng ngay (focus tạm về ☰), sang trang mới thì đưa focus vào nội dung.
+  const navigatedFromDrawer = useRef(false);
+  useEffect(() => {
+    dialogRef.current?.close();
+    if (!navigatedFromDrawer.current) return;
+    navigatedFromDrawer.current = false;
+    document.getElementById("admin-main")?.focus();
+  }, [pathname]);
   useEffect(() => {
     if (!open) return;
     const previous = document.documentElement.style.overflow;
@@ -45,7 +52,9 @@ export function AdminDrawer({ children }: { children: ReactNode }) {
         className="m-0 h-dvh max-h-dvh w-72 max-w-full bg-white p-0 backdrop:bg-ink/40"
         onClose={() => setOpen(false)}
         onClick={(event) => {
-          if (event.target === event.currentTarget || (event.target instanceof Element && event.target.closest("a"))) event.currentTarget.close();
+          const link = event.target instanceof Element ? event.target.closest("a") : null;
+          if (link) navigatedFromDrawer.current = link.pathname !== pathname;
+          if (event.target === event.currentTarget || link) event.currentTarget.close();
         }}>
         <motion.div className="flex h-full flex-col p-5" initial={false}
           animate={{ x: open || reducedMotion ? 0 : -16, opacity: open ? 1 : 0 }}

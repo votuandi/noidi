@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { ScriptState } from "./content-dir";
+export type ScriptState = "draft" | "approved" | "modified";
 
 function sorted(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sorted);

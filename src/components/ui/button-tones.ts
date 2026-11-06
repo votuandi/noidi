@@ -3,6 +3,7 @@ export const buttonTones = {
   yellow: "bg-sun text-ink hover:bg-white",
   blue: "bg-azure text-white hover:bg-azure-deep",
   outline: "border-2 border-white/60 text-white hover:bg-white hover:text-azure",
+  outlineInk: "border-2 border-ink/20 text-ink hover:bg-mist",
   ink: "bg-ink text-white hover:bg-azure-deep",
   mist: "bg-mist text-ink hover:bg-sun",
 };

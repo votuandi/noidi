@@ -1,9 +1,9 @@
-import { lstat, readdir, readFile } from "node:fs/promises";
+import { lstat, readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { parse } from "yaml";
-import { scriptState } from "./script-state";
+import { scriptState, type ScriptState } from "./script-state";
 
-export type ScriptState = "draft" | "approved" | "modified";
+export type { ScriptState } from "./script-state";
 export type ProductionLessonSummary = {
   slug: string;
   title: string | null;
@@ -63,15 +63,19 @@ function scriptView(value: unknown): ScriptView | null {
     !Array.isArray(value.focus) || !value.focus.every((focus: unknown) => record(focus) && typeof focus.point === "string" && strings(focus.lineIds))) return null;
   return { lines: value.lines, speakers: value.speakers, vocab: value.vocab, keyPoints: value.keyPoints, focus: value.focus };
 }
-async function isDirectory(root: string): Promise<boolean> {
-  try { return (await lstat(root)).isDirectory(); } catch { return false; }
+// Thư mục gốc do người dùng cấu hình được phép là symlink/junction; thư mục bài thì không.
+async function isRootDirectory(root: string): Promise<boolean> {
+  try { return (await stat(root)).isDirectory(); } catch { return false; }
+}
+async function isOwnDirectory(dir: string): Promise<boolean> {
+  try { return (await lstat(dir)).isDirectory(); } catch { return false; }
 }
 type FileValue = { kind: "missing" } | { kind: "invalid" } | { kind: "ok"; value: unknown };
 async function readValue(dir: string, name: string): Promise<FileValue> {
   try {
     const file = path.join(dir, name);
-    const stat = await lstat(file);
-    if (!stat.isFile() || stat.isSymbolicLink()) return { kind: "invalid" };
+    const info = await lstat(file);
+    if (!info.isFile()) return { kind: "invalid" };
     const text = await readFile(file, "utf8");
     return { kind: "ok", value: name.endsWith("yaml") ? parse(text) : JSON.parse(text) };
   } catch (error) {
@@ -100,7 +104,7 @@ async function detail(dir: string, slug: string): Promise<ProductionLessonDetail
 }
 
 export async function listLessons(root: string): Promise<ContentResult<ProductionLessonSummary[]>> {
-  if (!await isDirectory(root)) return { kind: "unavailable" };
+  if (!await isRootDirectory(root)) return { kind: "unavailable" };
   try {
     const entries = await readdir(root, { withFileTypes: true });
     const lessons = await Promise.all(entries.filter((entry) => entry.isDirectory() && !entry.isSymbolicLink() && isValidSlug(entry.name))
@@ -115,8 +119,8 @@ export async function readLesson(root: string, slug: string): Promise<ContentRes
   const dir = path.resolve(root, slug);
   const relative = path.relative(path.resolve(root), dir);
   if (relative.startsWith("..") || path.isAbsolute(relative)) return { kind: "not-found" };
-  if (!await isDirectory(root)) return { kind: "unavailable" };
-  if (!await isDirectory(dir)) return { kind: "not-found" };
+  if (!await isRootDirectory(root)) return { kind: "unavailable" };
+  if (!await isOwnDirectory(dir)) return { kind: "not-found" };
   const data = await detail(dir, slug);
   return data ? { kind: "ok", data } : { kind: "not-found" };
 }
