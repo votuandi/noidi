@@ -3,6 +3,7 @@ id: E01-US05
 status: implemented
 implementer: codex
 updated: 2026-11-06
+pr: https://github.com/votuandi/noidi/pull/14
 ---
 
 # Cooking · E01-US05 · Admin: danh sách bài, duyệt và xuất bản
