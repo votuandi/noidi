@@ -5,7 +5,8 @@
 ## Hiện trạng repo (2026-11-05)
 
 - Một app **Next.js 16.4** (App Router, React 19.3, TypeScript, Tailwind CSS v4 qua `@tailwindcss/turbopack`) ở **thư mục gốc**, mã trong `src/`.
-- Landing page: `src/app/page.tsx`, các section trong `src/components/`, nội dung chữ trong `src/content/landing.ts`; trang đăng nhập và khung ứng dụng học đã có, thư viện/admin đang là trang tạm.
+- Landing page: `src/app/page.tsx`, các section trong `src/components/`, nội dung chữ trong `src/content/landing.ts`; trang đăng nhập và khung ứng dụng học đã có, thư viện đang là trang tạm.
+- Admin CMS khung: `src/app/admin/` (layout + dashboard + lessons), menu khai báo ở `src/features/admin/nav.ts`, DAL `src/features/admin/data.ts` (server-only, `requireAdmin` mỗi hàm); admin đọc mọi `lesson`/`lesson_content` (cả draft, archived) qua policy `is_admin()`. Policy SELECT cộng dồn (OR), nên mọi truy vấn phía người học (thư viện, bài học) phải lọc `status = 'published'` tường minh — không dựa vào RLS, nếu không admin sẽ thấy bài nháp ở trang người học. Server action admin sau này gọi `requireAdmin` đầu hàm.
 - `next.config.ts` bật `cacheComponents` và `partialPrefetching`.
 - PostHog EU + Sentry qua `instrumentation*.ts`; `src/lib/analytics/` quản lý sự kiện có kiểu, lọc runtime và thời gian học; hướng dẫn tại `docs/context/analytics.md`.
 - npm workspaces: `packages/lesson-schema/` (`@noidi/lesson-schema`) — `lesson.schema.json` (draft-07) là nguồn chuẩn; `src/lesson.generated.ts` sinh tự động; `validateLesson()` dùng Ajv.
@@ -64,6 +65,7 @@ Cấu trúc này được chốt dần qua E00-US01 và E00-US03; story nào tha
 
 ## Bí mật và môi trường
 
+- Admin dashboard: `NOIDI_ADMIN_POSTHOG_URL`, `NOIDI_ADMIN_SENTRY_URL` (chỉ server, không bí mật; chỉ chấp nhận HTTPS; để trống thì không hiện link).
 - Biến công khai: tiền tố `NEXT_PUBLIC_`. Khóa dịch vụ chỉ dùng ở server.
 - Mọi biến mới ghi vào `.env.example`. `.env*` khác bị gitignore.
 - Supabase: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (công khai), `SUPABASE_SECRET_KEY` (chỉ server/script).

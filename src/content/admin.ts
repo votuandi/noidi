@@ -1,0 +1,68 @@
+export const adminCopy = {
+  metadataTitle: "Quản trị · NóiĐi",
+  lessonMetadataTitle: "Bài học · Quản trị · NóiĐi",
+  admin: "Quản trị",
+  dashboard: "Tổng quan",
+  lessons: "Bài học",
+  lessonNotFoundTitle: "Không tìm thấy bài học",
+  lessonNotFoundDescription: "Bài này không có trong thư mục nội dung trên máy này, hoặc đường dẫn không hợp lệ.",
+  backToLessons: "Về danh sách bài học",
+  logoLabel: "NóiĐi, về Tổng quan",
+  learnerSite: "Xem trang người học",
+  signOut: "Đăng xuất",
+  openMenu: "Mở menu",
+  closeMenu: "Đóng menu",
+  menuLabel: "Menu quản trị",
+  breadcrumb: "Đường dẫn",
+  system: "Trên hệ thống",
+  statuses: { draft: "Nháp", published: "Đã xuất bản", archived: "Đã gỡ" },
+  emptySystem: "Chưa có bài nào trên hệ thống.",
+  databaseError: "Không kết nối được cơ sở dữ liệu. Kiểm tra Supabase rồi tải lại trang.",
+  reload: "Tải lại",
+  production: "Đang sản xuất",
+  emptyProduction: "Chưa có bài nào đang sản xuất. Tạo bài bằng lệnh ",
+  newCommand: "noidi lesson new <slug>",
+  localOnly: "Chỉ có khi chạy local. Bản deploy không đọc thư mục nội dung.",
+  monitoring: "Theo dõi",
+  posthog: "PostHog",
+  sentry: "Sentry",
+  newTab: " (mở tab mới)",
+  missingMonitoring: (name: string) => `${name}: chưa cấu hình `,
+  monitoringEnv: { posthog: "NOIDI_ADMIN_POSTHOG_URL", sentry: "NOIDI_ADMIN_SENTRY_URL" },
+  lessonsDescription: "Bài đang sản xuất trong thư mục nội dung trên máy này.",
+  columns: { lesson: "Bài", cefr: "CEFR", accents: "Giọng", script: "Kịch bản", updated: "Cập nhật" },
+  missing: "—",
+  separator: " · ",
+  period: ".",
+  brief: "Brief",
+  topic: "Chủ đề",
+  situation: "Tình huống",
+  speakers: "Người nói",
+  pronunciation: "Trọng tâm phát âm",
+  briefError: "Không đọc được brief.yaml. Kiểm tra cú pháp YAML.",
+  script: "Kịch bản",
+  missingScript: "Chưa có kịch bản. Sinh bằng lệnh ",
+  scriptCommand: (slug: string) => `noidi lesson script ${slug}`,
+  scriptError: "Không đọc được script.json. Kiểm tra cú pháp JSON.",
+  vocabulary: "Từ vựng mục tiêu",
+  keyPoints: "Ý chính",
+  focus: "Trọng tâm",
+  focusLine: (point: string, lines: string[]) => `${point} — câu ${lines.join(", ")}`,
+  approvedBy: (by: string, at: string) => `Đã duyệt bởi ${by} lúc ${at}.`,
+  modifiedApproval: "Kịch bản đã bị sửa sau khi duyệt. Duyệt lại bằng ",
+  draftApproval: "Chưa duyệt. Duyệt bằng ",
+  approveCommand: (slug: string) => `noidi lesson approve ${slug} --by "<tên>"`,
+  scriptBadges: { missing: "Chưa có", draft: "Nháp", modified: "Đã sửa sau duyệt", approved: "Đã duyệt", invalid: "Lỗi đọc file" },
+  stepBadges: { missing: "Brief · chờ sinh kịch bản", draft: "Kịch bản · chờ duyệt", modified: "Kịch bản · sửa sau duyệt", approved: "Kịch bản · đã duyệt", invalid: "Lỗi đọc file" },
+} as const;
+
+const dateFormatter = new Intl.DateTimeFormat("vi-VN", {
+  timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+/** "06/11/2026 09:30" theo giờ Việt Nam; vi-VN mặc định đặt giờ trước ngày nên ghép lại từ các phần. */
+export function formatAdminDate(value: Date | string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return adminCopy.missing;
+  const part = Object.fromEntries(dateFormatter.formatToParts(date).map(({ type, value: text }) => [type, text]));
+  return `${part.day}/${part.month}/${part.year} ${part.hour}:${part.minute}`;
+}

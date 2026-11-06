@@ -47,8 +47,6 @@ export const authCopy = {
     signOut: "Đăng xuất",
     signingOut: "Đang đăng xuất…",
     admin: "Quản trị",
-    adminDescription: "Khu quản trị đang được xây. Bạn đang đăng nhập với vai trò admin:",
-    back: "Về trang chính",
     accountLabel: "Tài khoản:",
     logoLabel: "NóiĐi, về trang chính",
   },

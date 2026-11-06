@@ -52,11 +52,14 @@ Luôn kèm biểu tượng hoặc nhãn — không truyền đạt chỉ bằng 
 
 | Component | Đường dẫn | Ghi chú |
 | --- | --- | --- |
-| `ButtonLink` | `src/components/button-link.tsx` | Link dạng nút, tone: `orange`, `yellow`, `blue`, `outline`, `ink`, `mist`; dùng chung tone với `Button` |
+| `ButtonLink` | `src/components/button-link.tsx` | Link dạng nút, tone: `orange`, `yellow`, `blue`, `outline` (trên nền màu), `outlineInk` (viền trên nền trắng), `ink`, `mist`; dùng chung tone với `Button` |
 | `Button` | `src/components/ui/button.tsx` | Nút thật `type="button"` (mặc định) hoặc `submit`, cùng tone với `ButtonLink`; cao tối thiểu 52 px, hỗ trợ disabled và reduced motion |
 | `Reveal`, `Stagger`, `StaggerItem`, `SectionHeading` | `src/components/reveal.tsx` | Chuyển động khi cuộn |
 | `Phone` | `src/components/phone.tsx` | Khung điện thoại minh họa |
 | `Logo` | `src/components/logo.tsx` | |
+| `AdminPage` | `src/features/admin/components/admin-page.tsx` | Breadcrumb, tiêu đề và khoảng cách nội dung của trang admin |
+| `StateNotice` | `src/features/admin/components/state-notice.tsx` | Thông báo `info`/`error`, có icon, status/alert và hành động tùy chọn |
+| `ScriptBadge`, `StepBadge` | `src/features/admin/components/script-badge.tsx` | Nhãn trạng thái kịch bản và bước sản xuất; luôn có chữ và icon |
 
 ## Chuyển động
 
