@@ -2,7 +2,7 @@ import path from "node:path";
 import { expect, it, vi } from "vitest";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-const auth = vi.hoisted(() => ({ requireAdmin: vi.fn() }));
+const auth = vi.hoisted(() => ({ getCurrentUser: vi.fn() }));
 vi.mock("@/lib/auth/session", () => auth);
 import { parseRange, resolveAudioFile } from "./audio-files";
 import { GET } from "../../app/admin/lessons/[slug]/audio/file/[name]/route";
@@ -34,9 +34,11 @@ it("handler trả 404 khi cổng admin từ chối; admin nhận file hoặc Ran
   try {
     await mkdir(path.join(root, "lesson/audio"), { recursive: true });
     await writeFile(path.join(root, "lesson/audio/audio.m4a"), Buffer.from("0123456789"));
-    auth.requireAdmin.mockRejectedValueOnce(new Error("redirect"));
+    auth.getCurrentUser.mockResolvedValueOnce(null);
     expect((await GET(new Request("http://localhost"), context)).status).toBe(404);
-    auth.requireAdmin.mockResolvedValue({ email: "admin@example.com" });
+    auth.getCurrentUser.mockResolvedValueOnce({ id: "u1", email: "learner@example.com", isAdmin: false });
+    expect((await GET(new Request("http://localhost"), context)).status).toBe(404);
+    auth.getCurrentUser.mockResolvedValue({ id: "u2", email: "admin@example.com", isAdmin: true });
     const full = await GET(new Request("http://localhost"), context);
     expect(full.status).toBe(200); expect(await full.text()).toBe("0123456789");
     expect(full.headers.get("cache-control")).toBe("private, no-store");

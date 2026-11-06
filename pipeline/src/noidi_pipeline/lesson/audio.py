@@ -52,7 +52,7 @@ def assemble(lines: list[dict], clips: list[Clip], aligned: list[list[tuple]], *
     pcm, transcript, position, pauses = bytearray(), [], 0, 0
     ms = lambda sample: round(sample * 1000 / sr)
     for i, (line, clip, words) in enumerate(zip(lines, clips, aligned)):
-        if not words or any(s < 0 or e <= s or e > len(clip.pcm) // 2 for _, s, e in words):
+        if not words or any(s < 0 or e < s or e > len(clip.pcm) // 2 for _, s, e in words):
             raise AudioError(f"Câu {line['id']}: thời điểm từ không hợp lệ.")
         if i:
             pause = turn_pause_ms if line["speaker"] != lines[i - 1]["speaker"] else sentence_pause_ms

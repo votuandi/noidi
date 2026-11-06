@@ -42,7 +42,9 @@ test("chọn giọng, nghe thử, tạo và duyệt audio", async ({ page, brows
     const anonymous = await browser.newContext();
     try {
       const response = await anonymous.request.get(new URL(src!, page.url()).href, { maxRedirects: 0 });
-      expect(response.status()).toBe(404);
+      // proxy.ts chuyển hướng /admin/* khi chưa đăng nhập (307) trước khi tới route; route tự trả 404. Không bao giờ được trả audio.
+      expect([307, 404]).toContain(response.status());
+      expect(response.headers()["content-type"] ?? "").not.toMatch(/^audio\//);
     } finally { await anonymous.close(); }
     for (const label of ["Nghe hết bài: không đọc sai, không vấp", "Giọng đúng người nói", "Tốc độ và khoảng nghỉ nghe tự nhiên"]) {
       await page.getByRole("checkbox", { name: label, exact: true }).check();

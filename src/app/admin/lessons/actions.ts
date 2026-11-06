@@ -3,7 +3,8 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth/session";
-import { isValidSlug } from "../../../features/admin/content-dir";
+import { isValidSlug, readLesson } from "../../../features/admin/content-dir";
+import { adminCopy } from "../../../content/admin";
 import { pipelineEnabled } from "../../../features/admin/pipeline/flag";
 import { contentRoot, EFFORTS, getPipelineOptions, getVoiceOptions, isCreatableSlug, MODEL_PATTERN, VOICE_PATTERN, runPipeline } from "../../../features/admin/pipeline/run";
 import { startScriptRun, startAudioRun } from "../../../features/admin/pipeline/runs";
@@ -119,6 +120,9 @@ export async function startAudio(_prev: ActionState, form: FormData): Promise<Ac
     const [lo, hi] = options.defaults.pauseRange;
     if (!Number.isInteger(turnPauseMs) || turnPauseMs < lo || turnPauseMs > hi) return errorState("Khoảng nghỉ phải từ 100 đến 2000 ms.");
     if (!text(form, "ratePct").trim() || !options.defaults.rates.includes(ratePct)) return errorState("Tốc độ đọc không hợp lệ.");
+    // CLI thoát mã 3 trước khi nhận khóa; kiểm ở đây để khóa web không nằm lại khi kịch bản chưa duyệt.
+    const lesson = await readLesson(contentRoot(), slug);
+    if (lesson.kind !== "ok" || lesson.data.script !== "approved") return errorState(adminCopy.audioTab.locked);
     const result = await startAudioRun(contentRoot(), slug, { provider, voices, turnPauseMs, ratePct, force: text(form, "force") === "1" });
     if (!result.ok) return errorState(result.error);
   } catch { return unexpected(); }

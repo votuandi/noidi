@@ -68,6 +68,8 @@ def test_24_lines_no_accumulated_drift(tmp_path):
     assert len(onsets) == len(words)
     assert all(abs(onset - word["s"]) < 100 for onset, word in zip(onsets, words))
     assert abs(onsets[-1] - words[-1]["s"]) < 100
+    # Bắt cả lệch hằng số (quên bù cắt lặng/độ trễ AAC), không chỉ lệch cộng dồn.
+    assert max(abs(onset - word["s"]) for onset, word in zip(onsets, words)) < 30
     pauses = transcript["durationMs"] - transcript["speechMs"]
     assert transcript["wpm"] == speech_wpm(len(words), transcript["durationMs"], pauses)
     assert abs(float(probe(tmp_path / "audio/audio.wav")["format"]["duration"]) * 1000 - transcript["durationMs"]) <= 50

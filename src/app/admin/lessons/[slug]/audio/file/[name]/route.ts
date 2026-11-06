@@ -1,10 +1,10 @@
 import { createReadStream } from "node:fs";
 import { lstat } from "node:fs/promises";
 import { Readable } from "node:stream";
-import { adminGateRedirect } from "@/lib/auth/current-user";
+import { adminGateRedirect } from "../../../../../../../lib/auth/current-user";
 import { getCurrentUser } from "@/lib/auth/session";
-import { parseRange, resolveAudioFile } from "@/features/admin/audio-files";
-import { contentRoot } from "@/features/admin/pipeline/run";
+import { parseRange, resolveAudioFile } from "../../../../../../../features/admin/audio-files";
+import { contentRoot } from "../../../../../../../features/admin/pipeline/run";
 
 export async function GET(request: Request, context: RouteContext<"/admin/lessons/[slug]/audio/file/[name]">) {
   const headers = { "Accept-Ranges": "bytes", "Cache-Control": "private, no-store" };

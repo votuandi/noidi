@@ -69,7 +69,7 @@ def generate_audio(folder: Path, script: dict, tts: TtsProvider, *, provider: st
                 old.rename(target)
             raise AudioError("Không thay được thư mục audio (file đang mở?); đóng trình phát rồi thử lại.") from None
         if moved_old:
-            shutil.rmtree(old)
+            shutil.rmtree(old, ignore_errors=True)  # bản mới đã thay xong; rác còn sót không làm lượt chạy thất bại
         return transcript
     finally:
         if temp.exists():

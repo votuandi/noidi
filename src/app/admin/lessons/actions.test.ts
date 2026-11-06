@@ -1,10 +1,11 @@
 import { beforeEach, expect, it, vi } from "vitest";
 const mock = vi.hoisted(() => ({ requireAdmin: vi.fn(), refresh: vi.fn(), redirect: vi.fn(),
-  runPipeline: vi.fn(), startScriptRun: vi.fn(), getPipelineOptions: vi.fn(), startAudioRun: vi.fn(), getVoiceOptions: vi.fn() }));
+  readLesson: vi.fn(), runPipeline: vi.fn(), startScriptRun: vi.fn(), getPipelineOptions: vi.fn(), startAudioRun: vi.fn(), getVoiceOptions: vi.fn() }));
 vi.mock("@/lib/auth/session", () => ({ requireAdmin: mock.requireAdmin }));
 vi.mock("next/cache", () => ({ refresh: mock.refresh }));
 vi.mock("next/navigation", () => ({ redirect: mock.redirect }));
 vi.mock("../../../features/admin/pipeline/run", async (original) => ({ ...await original<object>(), runPipeline: mock.runPipeline, getPipelineOptions: mock.getPipelineOptions, getVoiceOptions: mock.getVoiceOptions }));
+vi.mock("../../../features/admin/content-dir", async (original) => ({ ...await original<object>(), readLesson: mock.readLesson }));
 vi.mock("../../../features/admin/pipeline/runs", () => ({ startScriptRun: mock.startScriptRun, startAudioRun: mock.startAudioRun }));
 import { approveAudio, approveScript, previewVoice, saveBrief, saveScript, startAudio, startScript } from "./actions";
 const idle = { status: "idle" } as const;
@@ -19,6 +20,7 @@ beforeEach(() => {
   mock.runPipeline.mockResolvedValue({ ok: true }); mock.startScriptRun.mockResolvedValue({ ok: true });
   mock.getPipelineOptions.mockResolvedValue({ ok: true, providers: [{ name: "gemini", hasKey: true }] });
   mock.startAudioRun.mockResolvedValue({ ok: true });
+  mock.readLesson.mockResolvedValue({ kind: "ok", data: { script: "approved" } });
   mock.getVoiceOptions.mockResolvedValue({ ok: true, providers: [{ name: "fake", hasKey: true }],
     voices: { "en-IN": [{ id: "en-IN-NeerjaNeural" }] }, defaults: { pauseRange: [100, 2000], rates: [-5, 0, 5] } });
 });
@@ -75,6 +77,9 @@ it("audio từ chối provider/giọng lạ, người nói trùng, khoảng ngh�
   }
   const duplicate = audioForm(); duplicate.append("speakerIds", "A");
   expect(await startAudio(idle, duplicate)).toMatchObject({ status: "error" });
+  expect(mock.startAudioRun).not.toHaveBeenCalled();
+  mock.readLesson.mockResolvedValueOnce({ kind: "ok", data: { script: "modified" } });
+  expect(await startAudio(idle, audioForm())).toMatchObject({ error: "Duyệt kịch bản trước khi tạo audio." });
   expect(mock.startAudioRun).not.toHaveBeenCalled();
   await startAudio(idle, audioForm());
   expect(mock.startAudioRun).toHaveBeenCalledWith(expect.any(String), "lesson", {
