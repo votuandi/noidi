@@ -1,33 +1,19 @@
 """Adapter Claude, OpenAI và Gemini; không có lời gọi mạng khi import module."""
 
+from __future__ import annotations
+
 import json
 import os
 from dataclasses import dataclass
-from typing import Callable, Protocol
-
-import anthropic
-import httpx
-import openai
-from google import genai
-from google.genai import errors, types
+from typing import Callable
 
 from .brief import load_json_schema
-
-LLM_KEYS = ("lines", "vocab", "keyPoints", "focus")
-EFFORTS = {"low", "medium", "high", "xhigh", "max"}
-
-
-class GenerationError(Exception):
-    """Lỗi sinh nội dung an toàn để hiển thị cho người dùng."""
-
-
-class ScriptGenerator(Protocol):
-    model: str
-
-    def complete(self, system: str, user: str) -> tuple[dict, dict]: ...
+from .providers import (EFFORTS, LLM_KEYS, PROVIDER_INFO, DEFAULT_PROVIDER,
+                        GenerationError, ScriptGenerator, resolve_provider)
 
 
 def llm_output_schema() -> dict:
+    import anthropic
     schema = load_json_schema("script.schema.json")
     return anthropic.transform_schema({
         "type": "object", "properties": {key: schema["properties"][key] for key in LLM_KEYS},
@@ -47,6 +33,8 @@ def _parse_output(text: str) -> dict:
 
 class AnthropicScriptGenerator:
     def __init__(self, model: str, effort: str, client: anthropic.Anthropic | None = None):
+        import anthropic
+
         if effort not in EFFORTS:
             raise GenerationError("NOIDI_LLM_EFFORT phải là low, medium, high, xhigh hoặc max.")
         self.model = model
@@ -54,6 +42,8 @@ class AnthropicScriptGenerator:
         self.client = client if client is not None else anthropic.Anthropic()
 
     def complete(self, system: str, user: str) -> tuple[dict, dict]:
+        import anthropic
+
         try:
             result = self.client.beta.messages.create(
                 model=self.model, max_tokens=16000,
@@ -86,6 +76,8 @@ class AnthropicScriptGenerator:
 
 class OpenAIScriptGenerator:
     def __init__(self, model: str, effort: str, client: openai.OpenAI | None = None):
+        import openai
+
         if effort not in EFFORTS:
             raise GenerationError("NOIDI_LLM_EFFORT phải là low, medium, high, xhigh hoặc max.")
         self.model = model
@@ -93,6 +85,8 @@ class OpenAIScriptGenerator:
         self.client = client if client is not None else openai.OpenAI()
 
     def complete(self, system: str, user: str) -> tuple[dict, dict]:
+        import openai
+
         try:
             result = self.client.responses.create(
                 model=self.model, instructions=system, input=user, max_output_tokens=16000,
@@ -134,6 +128,10 @@ class OpenAIScriptGenerator:
 
 class GeminiScriptGenerator:
     def __init__(self, model: str, effort: str, client: genai.Client | None = None):
+        import httpx
+        from google import genai
+        from google.genai import errors, types
+
         if effort not in EFFORTS:
             raise GenerationError("NOIDI_LLM_EFFORT phải là low, medium, high, xhigh hoặc max.")
         self.model = model
@@ -145,6 +143,10 @@ class GeminiScriptGenerator:
         )
 
     def complete(self, system: str, user: str) -> tuple[dict, dict]:
+        import httpx
+        from google import genai
+        from google.genai import errors, types
+
         level = {"low": "LOW", "medium": "MEDIUM"}.get(self.effort, "HIGH")
         try:
             result = self.client.models.generate_content(
@@ -201,26 +203,12 @@ class Provider:
 
 
 PROVIDERS: dict[str, Provider] = {
-    "anthropic": Provider("ANTHROPIC_API_KEY", "claude-opus-5-5", AnthropicScriptGenerator),
-    "openai": Provider("OPENAI_API_KEY", "gpt-6.1-sol", OpenAIScriptGenerator),
-    "gemini": Provider("GEMINI_API_KEY", "gemini-3.5-flash", GeminiScriptGenerator),
+    name: Provider(info.key_env, info.default_model, factory)
+    for (name, info), factory in zip(PROVIDER_INFO.items(),
+        (AnthropicScriptGenerator, OpenAIScriptGenerator, GeminiScriptGenerator))
 }
-DEFAULT_PROVIDER = "anthropic"
 
 
-def generator_from_env(provider: str | None = None, model: str | None = None) -> ScriptGenerator:
-    """Tham số (cờ CLI) thắng biến môi trường NOIDI_LLM_PROVIDER / NOIDI_LLM_MODEL.
-
-    NOIDI_LLM_MODEL thuộc về nhà cung cấp trong NOIDI_LLM_PROVIDER: cờ --provider chọn nhà cung cấp khác
-    mà không kèm --model thì dùng model mặc định của nhà cung cấp đó, không gửi tên model của bên kia.
-    """
-    env_name = (os.environ.get("NOIDI_LLM_PROVIDER") or DEFAULT_PROVIDER).strip().lower()
-    name = (provider or env_name).strip().lower()
-    if name not in PROVIDERS:
-        raise GenerationError(f"NOIDI_LLM_PROVIDER phải là một trong: {', '.join(sorted(PROVIDERS))}.")
-    spec = PROVIDERS[name]
-    effort = os.environ.get("NOIDI_LLM_EFFORT") or "medium"
-    if not os.environ.get(spec.key_env, "").strip():
-        raise GenerationError(f"Thiếu {spec.key_env}. Thêm vào .env.local ở gốc repo.")
-    env_model = os.environ.get("NOIDI_LLM_MODEL") if name == env_name else None
-    return spec.factory((model or env_model or spec.default_model).strip(), effort)
+def generator_from_env(provider=None, model=None, effort=None) -> ScriptGenerator:
+    name, selected_model, selected_effort = resolve_provider(provider, model, effort)
+    return PROVIDERS[name].factory(selected_model, selected_effort)

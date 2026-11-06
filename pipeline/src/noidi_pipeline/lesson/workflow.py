@@ -10,7 +10,7 @@ from typing import Callable
 
 from .brief import Brief
 from .checks import CheckReport, check_script
-from .generator import LLM_KEYS, GenerationError, ScriptGenerator
+from .providers import LLM_KEYS, GenerationError, ScriptGenerator
 from .prompts import PROMPT_VERSION, build_prompt, build_revision_prompt
 
 
