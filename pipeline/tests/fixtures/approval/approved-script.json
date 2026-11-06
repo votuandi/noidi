@@ -1,0 +1,62 @@
+{
+  "id": "hash-fixture-b1",
+  "cefr": "B1",
+  "form": "dialogue",
+  "speakers": [
+    {
+      "id": "A",
+      "name": "Ngọc Ánh",
+      "accent": "en-GB",
+      "role": "Tester \"QA\""
+    },
+    {
+      "id": "B",
+      "name": "Sam",
+      "accent": "en-US",
+      "role": "Lead"
+    }
+  ],
+  "lines": [
+    {
+      "id": "s1",
+      "speaker": "A",
+      "text": "Chào buổi sáng — it's a \"quick\" sync 🙂"
+    },
+    {
+      "id": "s2",
+      "speaker": "B",
+      "text": "Path C:\\temp\\x\nnew line\ttab \u0001 end"
+    }
+  ],
+  "vocab": [
+    {
+      "term": "sync",
+      "lineId": "s1"
+    }
+  ],
+  "keyPoints": [
+    "Đã xong phần kiểm thử.",
+    "Ưu tiên: P1 → P2"
+  ],
+  "focus": [
+    {
+      "point": "final-s",
+      "lineIds": [
+        "s1",
+        "s2"
+      ]
+    }
+  ],
+  "generator": {
+    "model": "gemini-3.5-flash",
+    "promptVersion": 1,
+    "createdAt": "2026-11-05T14:13:29.446366Z",
+    "revisions": 0
+  },
+  "status": "approved",
+  "approval": {
+    "by": "Người duyệt",
+    "at": "2026-11-06T01:02:03Z",
+    "sha256": "740a92645a0052456d265ce8e5b47f1aa891df46ba3b2cc99cdeb2b1f715157b"
+  }
+}
