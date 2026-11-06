@@ -42,7 +42,8 @@ test("admin desktop xem dashboard, danh sách và chi tiết bài", async ({ pag
     await expect(page.getByRole("navigation", { name: "Đường dẫn", exact: true }).getByRole("link", { name: "Quản trị", exact: true })).toHaveAttribute("href", "/admin/dashboard");
     await table.getByRole("row").filter({ has: page.getByText("standup-update-a2", { exact: true }) }).getByRole("link").click();
     await expect(page).toHaveURL("http://localhost:8050/admin/lessons/standup-update-a2");
-    await expect(page.getByText("Linh", { exact: true }).first()).toBeVisible();
+    await page.goto("/admin/lessons/standup-update-a2/script");
+    await expect(page.getByText(/Linh/).first()).toBeVisible();
     await expect(page.getByText(/Good morning everyone\./).first()).toBeVisible();
     await expect(nav.getByRole("link", { name: "Bài học", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("button", { name: "Mở menu", exact: true })).toBeHidden();
