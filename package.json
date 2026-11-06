@@ -28,6 +28,9 @@
     "db:types": "node supabase/scripts/db-types.mjs",
     "db:test": "supabase test db",
     "db:check": "node scripts/agents/verify.mjs db",
+    "admin:grant": "node --env-file-if-exists=.env.local supabase/scripts/admin-role.mjs grant",
+    "admin:revoke": "node --env-file-if-exists=.env.local supabase/scripts/admin-role.mjs revoke",
+    "e2e": "playwright test",
     "check": "node scripts/agents/verify.mjs lint types test schema seed skills pipeline"
   },
   "dependencies": {
