@@ -1,5 +1,7 @@
 from copy import deepcopy
 from datetime import datetime, timezone
+import json
+from pathlib import Path
 
 import pytest
 import typer
@@ -8,6 +10,12 @@ from typer.testing import CliRunner
 from test_lesson_checks import fixture
 from noidi_pipeline.lesson.approval import approve, approval_state, content_hash, gate_or_exit
 from noidi_pipeline.lesson.workflow import write_json_atomic
+
+
+def test_hash_fixture_matches_web():
+    script = json.loads((Path(__file__).parent / "fixtures" / "approval" / "approved-script.json").read_text(encoding="utf-8"))
+    assert content_hash(script) == script["approval"]["sha256"]
+    assert approval_state(script) == "approved"
 
 
 def test_hash(tmp_path):
