@@ -1,6 +1,6 @@
 ---
 id: E01-US09
-status: approved
+status: implemented
 implementer: codex
 updated: 2026-11-06
 ---
@@ -131,7 +131,7 @@ Responsive: 375 px mọi lưới một cột (trừ số liệu 2 cột); 768 l�
 
 ### Bước 1 — Nhà cung cấp nhẹ, SDK import khi cần
 
-- [ ] Xong
+- [x] Xong
 - **File:** tạo `lesson/providers.py`; sửa `lesson/generator.py`, `lesson/workflow.py` (import), `lesson/cli.py` (import).
 - **Tạo ra:** `GenerationError`, `LLM_KEYS`, `EFFORTS`, `ScriptGenerator` (chuyển từ `generator.py`, `generator.py` import lại để `from .generator import GenerationError` cũ vẫn chạy); `PROVIDER_INFO: dict[str, ProviderInfo]` với `ProviderInfo(label, key_env, default_model)` — nhãn `"Claude (Anthropic)"`, `"OpenAI"`, `"Gemini"`; `DEFAULT_PROVIDER`; `resolve_provider(provider: str|None, model: str|None, effort: str|None) -> tuple[str, str, str]` (tên, model, effort) với đúng thứ tự kiểm và thông báo của `generator_from_env` hiện tại (nhà cung cấp sai → thiếu khóa → effort sai); `default_effort() -> str`; `options_payload(catalog: dict) -> dict` (hợp đồng `options`). `generator.py`: `PROVIDERS` ghép factory với `PROVIDER_INFO`; `generator_from_env(provider=None, model=None, effort=None)` dùng `resolve_provider`; `import anthropic/openai/httpx/google.genai` chuyển vào trong hàm/method dùng chúng (kể cả `llm_output_schema` và các `except`).
 - **Kiểm tra xong bước:** `node scripts/agents/verify.mjs pipeline` → toàn bộ pytest cũ xanh; thêm test `test_cli_import_is_light`: chạy `subprocess` `sys.executable -c "import sys, noidi_pipeline.lesson.cli; print('anthropic' in sys.modules or 'openai' in sys.modules or 'google.genai' in sys.modules)"` → in `False`.
@@ -139,7 +139,7 @@ Responsive: 375 px mọi lưới một cột (trừ số liệu 2 cột); 768 l�
 
 ### Bước 2 — Khóa và lịch sử (`runs.py`)
 
-- [ ] Xong
+- [x] Xong
 - **Tạo ra:** `class RunLocked(Exception)`; `read_lock(lesson_dir) -> dict|None`; `lock_is_stale(lock: dict, now: datetime) -> bool`; `active_lock(lesson_dir, now=None) -> dict|None`; `ensure_unlocked(lesson_dir) -> None` (raise `RunLocked` với thông báo đang khóa ở mục 4); `append_run(lesson_dir, entry: dict) -> None` (mở `a`, UTF-8, `\n`, tạo `.pipeline/` nếu thiếu); `class RunRecorder` có `succeed(report: CheckReport, usage: dict)` và `fail(message: str, retryable: bool)`; `@contextmanager script_run(lesson_dir, *, run_id, source, provider, model, effort, force, now=..., heartbeat_s=10.0) -> Iterator[RunRecorder]`.
 - **Làm gì:** `run_id` có → khóa phải tồn tại, cùng `runId`, chưa treo; sai → `RunLocked("Không tìm thấy khóa của lượt chạy này.")`, không ghi lịch sử. `run_id` không có → khóa treo: ghi entry `interrupted` từ khóa cũ (`message` cố định, `retryable: true`, `finishedAt` = now) rồi xóa; khóa còn sống → `RunLocked`; tạo khóa bằng `os.open(..., O_CREAT|O_EXCL|O_WRONLY)` với `uuid4()`, `source="cli"`. Thread daemon ghi lại khóa (`write_json_atomic`) với `heartbeatAt` mới mỗi `heartbeat_s`; `OSError` (Windows khóa file khi đang đọc) → bỏ qua lần đó. Ra khỏi context (mọi đường, kể cả exception/`typer.Exit`): dừng thread, ghi **đúng một** entry (chưa gọi `succeed`/`fail` → `failed`, `"Lượt chạy dừng do lỗi không mong đợi."`, `retryable: true`), xóa khóa nếu `runId` còn khớp, rồi để exception đi tiếp.
 - **Kiểm tra xong bước:** `node scripts/agents/verify.mjs pipeline`; `pipeline/tests/test_lesson_runs.py`: tạo khóa lần hai → `RunLocked`; khóa treo (heartbeat 61 s trước) → được thay + 1 dòng `interrupted`; `run_id` khớp → nhận khóa; `run_id` sai → `RunLocked`, không có dòng nào; exception trong context → dòng `failed`, khóa bị xóa; heartbeat (`heartbeat_s=0.05`) làm `heartbeatAt` tăng; dòng lịch sử có đủ khóa của `RunEntry`.
@@ -147,7 +147,7 @@ Responsive: 375 px mọi lưới một cột (trừ số liệu 2 cột); 768 l�
 
 ### Bước 3 — Lệnh CLI mới
 
-- [ ] Xong
+- [x] Xong
 - **File:** tạo `lesson/briefs.py`, `lesson/edits.py`; sửa `lesson/cli.py`.
 - **Tạo ra:** `briefs.validate_brief_input(data: object, *, slug: str, content_root: Path, update: bool) -> tuple[dict, dict[str,str]]` (brief để ghi, `fieldErrors`) và `briefs.write_brief(folder: Path, brief: dict) -> None` (`yaml.safe_dump(..., allow_unicode=True, sort_keys=False)`, thứ tự khóa `topic,title,situation,cefr,speakers,focus,wpm,notes`, bỏ khóa rỗng tùy chọn, dòng đầu `# Tạo từ trang quản trị. Không ghi tên công ty, dự án, thông tin nội bộ thật.`; ghi bằng `write_text_atomic`); `edits.apply_edits(script: dict, data: object) -> dict` (raise `ValueError` tiếng Việt).
 - **Thông báo `fieldErrors` (chính xác):** slug sai mẫu "Slug chỉ gồm chữ thường, số và dấu gạch nối, tối đa 80 ký tự."; slug `new` "Slug “new” dành cho trang tạo bài; chọn slug khác."; tạo mà đã có `brief.yaml` "Đã có bài với slug này."; title trống/ > 120 "Nhập tiêu đề (tối đa 120 ký tự)."; topic "Chủ đề dạng slug: chữ thường, số và dấu gạch nối."; situation < 10 hoặc > 1000 "Tình huống dài 10–1000 ký tự."; cefr "Chọn A2, B1 hoặc B2."; form sai "Chọn hội thoại hoặc độc thoại."; `speakers` độc thoại ≠ 1 "Độc thoại có đúng 1 người nói."; hội thoại ngoài 2–3 "Hội thoại có 2 hoặc 3 người nói."; `speakers.N.name` "Nhập tên người nói (tối đa 40 ký tự)."; `speakers.N.accent` không khớp `^en-[A-Z]{2}$` "Chọn giọng."; role > 60 "Vai trò tối đa 60 ký tự."; focus "Chọn 1 hoặc 2 trọng tâm trong danh mục."; wpm "Tốc độ từ 90 đến 200 từ/phút."; notes > 1000 "Ghi chú tối đa 1000 ký tự.". Có `fieldErrors` → `{"ok":false,"error":"Brief chưa hợp lệ.","fieldErrors":…}` exit 2. Sau đó vẫn kiểm `Draft7Validator(brief.schema.json)`; lỗi còn lại → error chung, không ghi.
@@ -158,7 +158,7 @@ Responsive: 375 px mọi lưới một cột (trừ số liệu 2 cột); 768 l�
 
 ### Bước 4 — Module server `src/features/admin/pipeline/`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `types.ts` (kiểu mục 4–5: `RunLock`, `RunEntry`, `Report`, `PipelineOptions`, `BriefInput`, `ScriptEdits`, `PipelineResult<T> = ({ok:true} & T) | {ok:false; error:string; fieldErrors?: Record<string,string>; report?: Report}`); `flag.ts`; `run.ts`; `runs.ts`; mỗi file có `.test.ts`. Không đặt `import "server-only"` trong các file này (vitest không alias gói đó); chúng chỉ được import từ `src/features/admin/data.ts` (đã `server-only`) và `actions.ts` (`"use server"`).
 - **Tạo ra:**
   - `flag.ts`: `pipelineEnabled(value = process.env.NOIDI_ADMIN_PIPELINE): boolean` → chỉ `value === "1"`.
@@ -169,7 +169,7 @@ Responsive: 375 px mọi lưới một cột (trừ số liệu 2 cột); 768 l�
 
 ### Bước 5 — Server action `src/app/admin/lessons/actions.ts`
 
-- [ ] Xong
+- [x] Xong
 - **Dùng:** bước 4; `requireAdmin` (`src/lib/auth/session.ts`); `refresh` (`next/cache`); `redirect` (`next/navigation`).
 - **Tạo ra** (`"use server"`, kiểu state export từ `src/features/admin/pipeline/types.ts`): `ActionState = {status:"idle"|"saved"|"error"; error?: string; fieldErrors?: Record<string,string>; values?: Record<string, string|string[]>; report?: Report}`.
   - `saveBrief(prev: ActionState, form: FormData): Promise<ActionState>` — `mode` = `create|update`, ghép `BriefInput` từ tên ô ở mục 6; gọi `brief <slug> --input - [--update] --root …`. Lỗi → trả `fieldErrors` + `values`. Tạo thành công → `redirect(/admin/lessons/<slug>/script)` ngoài `try`; sửa thành công → `refresh()` + `{status:"saved"}`.
@@ -183,7 +183,7 @@ Responsive: 375 px mọi lưới một cột (trừ số liệu 2 cột); 768 l�
 
 ### Bước 6 — Tạo bài mới + form brief
 
-- [ ] Xong
+- [x] Xong
 - **File:** sửa `src/content/admin.ts` (nhóm mới `pipeline`, `briefForm`, `steps`, `scriptTab` chứa mọi chuỗi ở mục 6; sửa `emptyProduction` thành "Chưa có bài nào đang sản xuất. Bấm Tạo bài mới hoặc dùng lệnh "); sửa `src/app/admin/lessons/page.tsx`; tạo `src/features/admin/components/brief-form.tsx`; tạo `src/app/admin/lessons/new/page.tsx` (metadata title "Tạo bài mới · Quản trị · NóiĐi"; breadcrumb Quản trị › Bài học › Tạo bài mới; cờ tắt → `StateNotice` "Chỉ chạy được ở máy local." và không có form; `getPipelineOptions` lỗi → `StateNotice tone="error"` với `error`).
 - **Dùng:** `saveBrief`, `getPipelineOptions` (focus); `requireAdmin` trong trang qua một hàm DAL mới `getPipelineContext(path)` trong `src/features/admin/data.ts`: `requireAdmin(path)` rồi trả `{enabled, options}` (options chỉ khi enabled).
 - **Props:** `BriefForm({ mode: "create" | "update"; slug?: string; initial?: BriefInput; focusOptions: {id:string; description:string}[]; hasScript?: boolean })`; `useActionState(saveBrief, {status:"idle"})`.
@@ -193,7 +193,7 @@ Responsive: 375 px mọi lưới một cột (trừ số liệu 2 cột); 768 l�
 
 ### Bước 7 — Thanh bước, tab Brief, trang sửa brief
 
-- [ ] Xong
+- [x] Xong
 - **File:** tạo `lesson-steps.tsx`, `brief-view.tsx` (chuyển hàm `Brief` từ `[slug]/page.tsx`), `lesson-header.tsx` (server: nhận `slug`, `current`, `children`; gọi `getProductionLesson`, `notFound()` khi `not-found`, dựng `AdminPage` với breadcrumb Quản trị › Bài học › <tiêu đề>, dòng meta hiện có và `LessonSteps`); sửa `[slug]/page.tsx`: chỉ còn brief + `ButtonLink` tone `outlineInk` "Sửa brief" (icon `PencilLine`, chỉ khi cờ bật) tới `/admin/lessons/<slug>/edit`; tạo `[slug]/edit/page.tsx` (`BriefForm mode="update"`, slug khóa, `initial` từ `brief`; brief đọc lỗi → `StateNotice tone="error"` `briefError`; cờ tắt → `StateNotice` "Chỉ chạy được ở máy local.").
 - **Code hiện tại liên quan:** `src/app/admin/lessons/[slug]/page.tsx` — `LessonDetail` dựng `AdminPage` + các `LessonSection`; phần Kịch bản/Từ vựng/Ý chính/Trọng tâm/Approval chuyển sang bước 8.
 - **Kiểm tra xong bước:** `node scripts/agents/verify.mjs lint types test`.
@@ -201,7 +201,7 @@ Responsive: 375 px mọi lưới một cột (trừ số liệu 2 cột); 768 l�
 
 ### Bước 8 — Tab Kịch bản
 
-- [ ] Xong
+- [x] Xong
 - **File:** tạo `src/app/admin/lessons/[slug]/script/page.tsx`; component `script-run-panel.tsx`, `run-poller.tsx`, `check-report.tsx`, `script-editor.tsx`, `approve-panel.tsx`, `run-history.tsx` trong `src/features/admin/components/`.
 - **Dùng:** `getPipelineContext`; DAL mới `getScriptTab(slug)` trong `data.ts`: `requireAdmin` rồi `Promise.all` [`readLesson`, `readRunState`]; khi có kịch bản đọc được và không có `active` → `runPipeline(["check", slug, "--json", "--no-write", "--root", root])` lấy `{state, report}`. Trả cho client chỉ dữ liệu hiển thị (không đường dẫn tuyệt đối).
 - **Skill:** `react-best-practices`: `async-parallel`, `server-serialization`, `rerender-functional-setstate` (thêm/xóa hàng từ vựng); `composition-patterns`: `architecture-avoid-boolean-props`.
@@ -210,7 +210,7 @@ Responsive: 375 px mọi lưới một cột (trừ số liệu 2 cột); 768 l�
 
 ### Bước 9 — E2E, cấu hình, tài liệu
 
-- [ ] Xong
+- [x] Xong
 - **File:** `.env.example` thêm sau `NOIDI_CONTENT_DIR`: `# Bật nút chạy pipeline trong /admin (chỉ máy local). Chỉ giá trị 1 mới bật; thiếu → ẩn.` + `NOIDI_ADMIN_PIPELINE=`; `.gitignore` thêm `content/lessons/*/.pipeline/`; `docs/context/architecture.md` mục Hiện trạng: admin gọi CLI qua `src/features/admin/pipeline/`, lệnh JSON, khóa/lịch sử `.pipeline/`, cờ `NOIDI_ADMIN_PIPELINE`; mục Bí mật và môi trường thêm cờ.
 - **E2E** `tests/e2e/e01-us09-brief-script.spec.ts` (theo kiểu `e01-us08-admin.spec.ts`: `loginWithCode`, `runAdminRole`): (a) `test.skip(process.env.NOIDI_ADMIN_PIPELINE === "1")` — cờ tắt: `/admin/lessons` không có link "Tạo bài mới", có "Chỉ chạy được ở máy local."; `/admin/lessons/standup-update-a2/script` không có nút "Sinh kịch bản". (b) `test.skip(process.env.NOIDI_ADMIN_PIPELINE !== "1")` — slug `e2e-us09-<Date.now()>`: gửi form với slug `standup-update-a2` → thấy "Đã có bài với slug này." cạnh ô Slug; sửa slug, gửi → URL `/admin/lessons/<slug>/script`, thấy "Chưa có kịch bản"; test chép `pipeline/tests/fixtures/lesson/brief-b1-dialogue.yaml` → `brief.yaml` và `script-b1-dialogue.json` (đổi `id` = slug) → `script.json` vào thư mục bài; tải lại; sửa chữ câu đầu, "Lưu thay đổi" → "Đã lưu. Kiểm tra đã chạy lại."; duyệt (điền lý do nếu có ô) → "Đã duyệt bởi"; sửa lần nữa + lưu → huy hiệu "Nháp"; mở `/edit`, đổi tiêu đề, lưu → "Đã lưu brief."; `finally` xóa thư mục bài (`rm -r`, chỉ thư mục `e2e-us09-*`).
 - **Sửa** `tests/e2e/e01-us08-admin.spec.ts`: chỗ kiểm `Good morning everyone.` chuyển sang `/admin/lessons/standup-update-a2/script`.
@@ -254,3 +254,10 @@ Ngoài sandbox (điều phối viên): `npm run e2e -- e01-us09 e01-us08` với 
 ## 11. Câu hỏi còn mở
 
 (không có)
+
+## Ghi chú cho reviewer
+
+- Ruling: Tạo `ButtonLink` trong nhóm component admin, dùng lại `buttonBase`/`buttonTones` — repo chưa có file `ButtonLink` mà cooking nhắc tới — có thêm một wrapper nội bộ để duy trì.
+- Ruling: DAL bổ sung dữ liệu brief từ YAML, chuẩn hóa role tùy chọn thành chuỗi rỗng ở view và giữ wpm/notes cho form sửa — reader hiện có yêu cầu role và bỏ wpm/notes, trong khi schema cho phép role thiếu — có thêm một lớp chiếu dữ liệu chỉ đọc cần duy trì (kể cả role tùy chọn trong script).
+
+- Chưa xác minh được: E2E cần Supabase/Docker; gọi Gemini thật và đo thời gian sinh cần mạng. Không chạy các kiểm tra này trong sandbox.
