@@ -1,0 +1,73 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
+import { ButtonLink } from "@/components/button-link";
+import { buttonBase, buttonTones } from "@/components/ui/button-tones";
+import { adminCopy } from "@/content/admin";
+import { getLessonStatusCounts, getMonitoringLinks, listProductionLessons } from "@/features/admin/data";
+import { AdminPage } from "@/features/admin/components/admin-page";
+import { StateNotice } from "@/features/admin/components/state-notice";
+import { StepBadge } from "@/features/admin/components/script-badge";
+
+const loading = <div className="h-28 animate-pulse rounded-2xl bg-mist motion-reduce:animate-none" aria-hidden />;
+const statuses = ["draft", "published", "archived"] as const;
+const monitoringServices = ["posthog", "sentry"] as const;
+
+async function SystemCounts() {
+  const result = await getLessonStatusCounts();
+  if (result.kind === "error") return (
+    <StateNotice tone="error" action={<ButtonLink tone="mist" href="/admin/dashboard">{adminCopy.reload}</ButtonLink>}>
+      {adminCopy.databaseError}
+    </StateNotice>
+  );
+  return (
+    <>
+      <ul className="grid gap-4 sm:grid-cols-3">
+        {statuses.map((status) => <li key={status} className="rounded-2xl bg-mist p-5">
+          <p className="text-sm text-ink-soft">{adminCopy.statuses[status]}</p>
+          <p className="mt-1 font-display text-4xl font-extrabold text-ink">{result.counts[status]}</p>
+        </li>)}
+      </ul>
+      {statuses.every((status) => result.counts[status] === 0) ? <p className="mt-4 text-sm text-ink-soft">{adminCopy.emptySystem}</p> : null}
+    </>
+  );
+}
+
+async function ProductionLessons() {
+  const result = await listProductionLessons();
+  if (result.kind === "unavailable") return <StateNotice>{adminCopy.localOnly}</StateNotice>;
+  if (!result.data.length) return <StateNotice>{adminCopy.emptyProduction}<code className="rounded bg-mist px-1.5 text-sm">{adminCopy.newCommand}</code>{adminCopy.period}</StateNotice>;
+  return (
+    <ul className="divide-y divide-ink/10 rounded-2xl border border-ink/10">
+      {result.data.map((lesson) => <li key={lesson.slug} className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <Link href={`/admin/lessons/${lesson.slug}`} className="inline-flex min-h-11 items-center font-semibold break-words text-ink hover:text-azure">{lesson.title ?? lesson.slug}</Link>
+          <p className="text-sm break-words text-ink-soft">{lesson.slug}</p>
+        </div>
+        <StepBadge state={lesson.script} />
+      </li>)}
+    </ul>
+  );
+}
+
+async function MonitoringLinks() {
+  const links = await getMonitoringLinks();
+  return <div className="flex flex-wrap gap-3">
+    {monitoringServices.map((service) => links[service]
+      ? <a key={service} href={links[service]} target="_blank" rel="noopener noreferrer"
+          className={`${buttonBase} ${buttonTones.outline} border-ink/20! text-ink! hover:bg-mist! hover:text-ink!`}>
+          {adminCopy[service]}<ArrowUpRight className="size-4" aria-hidden /><span className="sr-only">{adminCopy.newTab}</span>
+        </a>
+      : <p key={service} className="text-sm text-ink-soft">{adminCopy.missingMonitoring(adminCopy[service])}<code>{adminCopy.monitoringEnv[service]}</code>{adminCopy.period}</p>)}
+  </div>;
+}
+
+export default function DashboardPage() {
+  return (
+    <AdminPage title={adminCopy.dashboard} breadcrumb={[{ label: adminCopy.admin }]}>
+      <section><h2 className="font-display text-2xl font-bold text-ink">{adminCopy.system}</h2><div className="mt-4"><Suspense fallback={loading}><SystemCounts /></Suspense></div></section>
+      <section><h2 className="font-display text-2xl font-bold text-ink">{adminCopy.production}</h2><div className="mt-4"><Suspense fallback={loading}><ProductionLessons /></Suspense></div></section>
+      <section><h2 className="font-display text-2xl font-bold text-ink">{adminCopy.monitoring}</h2><div className="mt-4"><Suspense fallback={loading}><MonitoringLinks /></Suspense></div></section>
+    </AdminPage>
+  );
+}
