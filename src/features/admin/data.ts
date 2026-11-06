@@ -1,14 +1,15 @@
 import "server-only";
-import { readFile } from "node:fs/promises";
+import { readFile, lstat } from "node:fs/promises";
 import path from "node:path";
 import { parse } from "yaml";
 import { scriptState } from "./script-state";
+import { audioState, parseAudioTranscript } from "./audio-state";
 import type { ScriptView } from "./content-dir";
 import { readRunState } from "./pipeline/runs";
-import type { Report } from "./pipeline/types";
+import type { AudioRunEntry, Report, ScriptRunEntry } from "./pipeline/types";
 import type { BriefInput } from "./pipeline/types";
 import { pipelineEnabled } from "./pipeline/flag";
-import { contentRoot, getPipelineOptions, runPipeline } from "./pipeline/run";
+import { contentRoot, getPipelineOptions, getVoiceOptions, runPipeline } from "./pipeline/run";
 import { cache } from "react";
 import { requireAdmin } from "@/lib/auth/session";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -154,7 +155,7 @@ export async function getScriptTab(slug: string) {
   await requireAdmin(isValidSlug(slug) ? `/admin/lessons/${slug}/script` : "/admin/lessons");
   if (!isValidSlug(slug)) return { lesson: { kind: "not-found" as const }, active: null, history: [], report: null, checkError: null };
   const root = contentRoot();
-  const [lesson, runs] = await Promise.all([getProductionLesson(slug), readRunState(root, slug)]);
+  const [lesson, runs] = await Promise.all([getProductionLesson(slug), readRunState(root, slug, "script")]);
   if (lesson.kind === "ok" && !lesson.data.scriptData && lesson.data.script !== "missing") {
     const normalized = await readScriptView(slug);
     if (normalized) { lesson.data.scriptData = normalized.view; lesson.data.script = normalized.state; }
@@ -166,5 +167,30 @@ export async function getScriptTab(slug: string) {
     if (checked.ok) { report = checked.report; lesson.data.script = checked.state; }
     else checkError = checked.error;
   }
-  return { lesson, ...runs, report, checkError };
+  return { lesson, ...runs, history: runs.history.filter((r): r is ScriptRunEntry => r.kind === "script"), report, checkError };
+}
+
+async function audioJson(file: string): Promise<Record<string, unknown> | null> {
+  try {
+    if (!(await lstat(file)).isFile()) return {};
+    const value: unknown = JSON.parse(await readFile(file, "utf8"));
+    return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  } catch (error) { return (error as NodeJS.ErrnoException).code === "ENOENT" ? null : {}; }
+}
+
+export async function getAudioTab(slug: string) {
+  await requireAdmin(isValidSlug(slug) ? `/admin/lessons/${slug}/audio` : "/admin/lessons");
+  const enabled = pipelineEnabled();
+  if (!isValidSlug(slug)) return { lesson: { kind: "not-found" as const }, active: null, history: [], audio: null,
+    audioState: "missing" as const, scriptState: "missing" as const, voiceOptions: null, enabled };
+  const root = contentRoot(), folder = path.join(root, slug);
+  const [lesson, runs, raw, script, hasM4a, voiceOptions] = await Promise.all([
+    getProductionLesson(slug), readRunState(root, slug, "audio"), audioJson(path.join(folder, "audio/transcript.json")),
+    audioJson(path.join(folder, "script.json")), lstat(path.join(folder, "audio/audio.m4a")).then((s) => s.isFile()).catch(() => false),
+    enabled ? getVoiceOptions() : Promise.resolve(null),
+  ]);
+  const audio = parseAudioTranscript(raw);
+  return { lesson, active: runs.active, history: runs.history.filter((r): r is AudioRunEntry => r.kind === "audio"),
+    audio, audioState: audioState(raw, audio, script, hasM4a), scriptState: lesson.kind === "ok" ? lesson.data.script : "missing" as const,
+    voiceOptions, enabled };
 }

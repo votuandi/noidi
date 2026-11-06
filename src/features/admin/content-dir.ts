@@ -2,6 +2,7 @@ import { lstat, readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { parse } from "yaml";
 import { scriptState, type ScriptState } from "./script-state";
+import { audioState, parseAudioTranscript, type AudioState } from "./audio-state";
 
 export type { ScriptState } from "./script-state";
 export type ProductionLessonSummary = {
@@ -10,6 +11,7 @@ export type ProductionLessonSummary = {
   cefr: string | null;
   accents: string[];
   script: ScriptState | "missing" | "invalid";
+  audio: AudioState;
   briefValid: boolean;
   updatedAt: Date;
 };
@@ -83,8 +85,9 @@ async function readValue(dir: string, name: string): Promise<FileValue> {
   }
 }
 async function detail(dir: string, slug: string): Promise<ProductionLessonDetail | null> {
-  const [briefFile, scriptFile, entries] = await Promise.all([
+  const [briefFile, scriptFile, entries, audioFile, hasM4a] = await Promise.all([
     readValue(dir, "brief.yaml"), readValue(dir, "script.json"), readdir(dir, { withFileTypes: true }).catch(() => []),
+    readValue(path.join(dir, "audio"), "transcript.json"), lstat(path.join(dir, "audio/audio.m4a")).then((s) => s.isFile()).catch(() => false),
   ]);
   if (briefFile.kind === "missing" && scriptFile.kind === "missing") return null;
   const brief = briefFile.kind === "ok" ? briefView(briefFile.value) : null;
@@ -99,6 +102,8 @@ async function detail(dir: string, slug: string): Promise<ProductionLessonDetail
     slug, title: brief?.title ?? null, cefr: brief?.cefr ?? (raw && typeof raw.cefr === "string" ? raw.cefr : null),
     accents: [...new Set((brief?.speakers.length ? brief.speakers : scriptData?.speakers ?? []).map((speaker) => speaker.accent))],
     script: scriptFile.kind === "missing" ? "missing" : scriptData && raw ? scriptState(raw) : "invalid",
+    audio: audioFile.kind === "missing" ? "missing" : audioState(audioFile.kind === "ok" && record(audioFile.value) ? audioFile.value : {},
+      audioFile.kind === "ok" ? parseAudioTranscript(audioFile.value) : null, raw, hasM4a),
     briefValid: brief !== null, updatedAt: new Date(Math.max(0, ...times)), brief, scriptData, approval,
   };
 }

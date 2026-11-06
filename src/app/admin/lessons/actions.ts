@@ -5,8 +5,8 @@ import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth/session";
 import { isValidSlug } from "../../../features/admin/content-dir";
 import { pipelineEnabled } from "../../../features/admin/pipeline/flag";
-import { contentRoot, EFFORTS, getPipelineOptions, isCreatableSlug, MODEL_PATTERN, runPipeline } from "../../../features/admin/pipeline/run";
-import { startScriptRun } from "../../../features/admin/pipeline/runs";
+import { contentRoot, EFFORTS, getPipelineOptions, getVoiceOptions, isCreatableSlug, MODEL_PATTERN, VOICE_PATTERN, runPipeline } from "../../../features/admin/pipeline/run";
+import { startScriptRun, startAudioRun } from "../../../features/admin/pipeline/runs";
 import type { ActionState, BriefInput, Report, ScriptEdits } from "../../../features/admin/pipeline/types";
 
 const text = (form: FormData, key: string) => typeof form.get(key) === "string" ? form.get(key) as string : "";
@@ -95,4 +95,69 @@ export async function approveScript(_prev: ActionState, form: FormData): Promise
     refresh();
     return { status: "saved", report: result.report };
   } catch { return unexpected(); }
+}
+
+export async function startAudio(_prev: ActionState, form: FormData): Promise<ActionState> {
+  await requireAdmin("/admin/lessons");
+  const slug = text(form, "slug"), blocked = gate(slug);
+  if (blocked) return blocked;
+  try {
+    const options = await getVoiceOptions();
+    if (!options.ok) return errorState(options.error);
+    const provider = text(form, "provider");
+    if (!options.providers.some((p) => p.name === provider && p.hasKey)) return errorState("Nhà cung cấp không hợp lệ hoặc chưa có khóa.");
+    const ids = texts(form, "speakerIds");
+    if (ids.length < 1 || ids.length > 3 || new Set(ids).size !== ids.length || !ids.every((id) => /^[A-C]$/.test(id))) return errorState("Người nói không hợp lệ.");
+    const voices: Record<string, string> = {};
+    const catalog = Object.values(options.voices).flat();
+    for (const id of ids) {
+      const voice = text(form, `voice:${id}`);
+      if (!VOICE_PATTERN.test(voice) || !catalog.some((v) => v.id === voice)) return errorState("Giọng không hợp lệ.");
+      voices[id] = voice;
+    }
+    const turnPauseMs = Number(text(form, "turnPauseMs")), ratePct = Number(text(form, "ratePct"));
+    const [lo, hi] = options.defaults.pauseRange;
+    if (!Number.isInteger(turnPauseMs) || turnPauseMs < lo || turnPauseMs > hi) return errorState("Khoảng nghỉ phải từ 100 đến 2000 ms.");
+    if (!text(form, "ratePct").trim() || !options.defaults.rates.includes(ratePct)) return errorState("Tốc độ đọc không hợp lệ.");
+    const result = await startAudioRun(contentRoot(), slug, { provider, voices, turnPauseMs, ratePct, force: text(form, "force") === "1" });
+    if (!result.ok) return errorState(result.error);
+  } catch { return unexpected(); }
+  refresh();
+  return { status: "saved" };
+}
+
+export async function previewVoice(input: { slug: string; speaker: string; voice: string; provider: string; ratePct: number }): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+  await requireAdmin("/admin/lessons");
+  const blocked = gate(typeof input?.slug === "string" ? input.slug : "");
+  if (blocked) return { ok: false, error: blocked.error! };
+  try {
+    const options = await getVoiceOptions();
+    if (!options.ok) return options;
+    const { slug, speaker, voice, provider, ratePct } = input;
+    if (!options.providers.some((p) => p.name === provider && p.hasKey)) return { ok: false, error: "Nhà cung cấp không hợp lệ hoặc chưa có khóa." };
+    if (typeof speaker !== "string" || !/^[A-C]$/.test(speaker)) return { ok: false, error: "Người nói không hợp lệ." };
+    if (typeof voice !== "string" || !VOICE_PATTERN.test(voice) || !Object.values(options.voices).flat().some((v) => v.id === voice)) return { ok: false, error: "Giọng không hợp lệ." };
+    if (!options.defaults.rates.includes(ratePct)) return { ok: false, error: "Tốc độ đọc không hợp lệ." };
+    const result = await runPipeline<{ file: string }>(["voice-preview", slug, "--speaker", speaker, "--voice", voice,
+      "--rate", String(ratePct), "--provider", provider, "--root", contentRoot(), "--json"]);
+    if (!result.ok) return result;
+    if (typeof result.file !== "string" || !/^preview-[0-9a-f]{16}\.wav$/.test(result.file)) return { ok: false, error: unexpected().error! };
+    return { ok: true, url: `/admin/lessons/${slug}/audio/file/${result.file}` };
+  } catch { return { ok: false, error: unexpected().error! }; }
+}
+
+export async function approveAudio(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const user = await requireAdmin("/admin/lessons");
+  const slug = text(form, "slug"), blocked = gate(slug);
+  if (blocked) return blocked;
+  if (![0, 1, 2].every((i) => text(form, `check${i}`) === "1")) return errorState("Đánh dấu đủ 3 mục kiểm tra nghe trước khi duyệt.");
+  const reason = text(form, "reason").trim();
+  if (reason.length > 300) return errorState("Lý do tối đa 300 ký tự.");
+  try {
+    const result = await runPipeline<object>(["audio-approve", slug, "--json", "--by", user.email,
+      ...(reason ? ["--accept-warnings", reason] : []), "--root", contentRoot()]);
+    if (!result.ok) return errorState(result.error);
+  } catch { return unexpected(); }
+  refresh();
+  return { status: "saved" };
 }
