@@ -8,6 +8,9 @@
   --color-mist: #eaf1ff;
   --color-tangerine: #ff7a1a;
   --color-sun: #ffc92e;
+  --color-good: #16a34a;
+  --color-warn: #d97706;
+  --color-bad: #dc2626;
 
   --font-sans: var(--font-be-vietnam), system-ui, sans-serif;
   --font-display: var(--font-bricolage), var(--font-be-vietnam), sans-serif;
