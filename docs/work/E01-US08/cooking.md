@@ -3,6 +3,7 @@ id: E01-US08
 status: implemented
 implementer: codex
 updated: 2026-11-06
+pr: https://github.com/votuandi/noidi/pull/12
 ---
 
 # Cooking · E01-US08 · Khung Admin CMS: dashboard và menu trái
