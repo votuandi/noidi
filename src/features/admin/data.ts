@@ -15,6 +15,8 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { isValidSlug, listLessons, readLesson, resolveContentRoot } from "./content-dir";
 import { summarizeLessonStatuses, type LessonStatusResult } from "./lesson-status";
 import { parseMonitoringUrl } from "./monitoring-links";
+import type { Tables } from "@/lib/supabase/database.types";
+import { parseStatusFilter, parseTranscript, type LessonStatus, type ReviewItems, type TranscriptLine } from "./review";
 
 export async function getLessonStatusCounts(): Promise<LessonStatusResult> {
   await requireAdmin("/admin/dashboard");
@@ -23,6 +25,59 @@ export async function getLessonStatusCounts(): Promise<LessonStatusResult> {
     return summarizeLessonStatuses(await client.from("lesson").select("status"));
   } catch { return { kind: "error" }; }
 }
+
+export type SystemLessonSummary = Pick<Tables<"lesson">, "id" | "slug" | "title" | "cefr" | "accent" | "duration_ms" | "version" | "updated_at"> & { status: LessonStatus };
+export type SystemLessonDetail = {
+  lesson: Tables<"lesson"> & { status: LessonStatus };
+  transcript: TranscriptLine[] | null;
+  hasContent: boolean;
+  review: ReviewItems | null;
+  events: Tables<"lesson_status_event">[];
+};
+
+export async function listSystemLessons(status: LessonStatus | null): Promise<{ kind: "ok"; data: SystemLessonSummary[] } | { kind: "error" }> {
+  await requireAdmin("/admin/lessons");
+  try {
+    const client = await createServerSupabaseClient();
+    let query = client.from("lesson").select("id, slug, title, cefr, accent, duration_ms, status, version, updated_at");
+    if (status) query = query.eq("status", status);
+    const result = await query.order("updated_at", { ascending: false });
+    if (result.error) return { kind: "error" };
+    const lessons: SystemLessonSummary[] = [];
+    for (const lesson of result.data) {
+      const lessonStatus = parseStatusFilter(lesson.status);
+      if (!lessonStatus) return { kind: "error" };
+      lessons.push({ ...lesson, status: lessonStatus });
+    }
+    return { kind: "ok", data: lessons };
+  } catch { return { kind: "error" }; }
+}
+
+export const getSystemLesson = cache(async (slug: string): Promise<{ kind: "ok"; data: SystemLessonDetail } | { kind: "not-found" } | { kind: "error" }> => {
+  await requireAdmin(isValidSlug(slug) ? `/admin/lessons/system/${slug}` : "/admin/lessons");
+  if (!isValidSlug(slug)) return { kind: "not-found" };
+  try {
+    const client = await createServerSupabaseClient();
+    const result = await client.from("lesson").select("*").eq("slug", slug).maybeSingle();
+    if (result.error) return { kind: "error" };
+    if (!result.data) return { kind: "not-found" };
+    const lesson = result.data;
+    const status = parseStatusFilter(lesson.status);
+    if (!status) return { kind: "error" };
+    const [content, review, events] = await Promise.all([
+      client.from("lesson_content").select("payload").eq("lesson_id", lesson.id).eq("version", lesson.version).maybeSingle(),
+      client.from("lesson_review").select("*").eq("lesson_id", lesson.id).eq("version", lesson.version).maybeSingle(),
+      client.from("lesson_status_event").select("*").eq("lesson_id", lesson.id).order("created_at", { ascending: false }).limit(50),
+    ]);
+    if (content.error || review.error || events.error) return { kind: "error" };
+    const items = review.data;
+    return { kind: "ok", data: {
+      lesson: { ...lesson, status }, transcript: parseTranscript(content.data?.payload), hasContent: content.data !== null,
+      review: items ? { listened: items.listened, timing: items.timing, translation: items.translation, tests: items.tests, source_license: items.source_license, no_internal: items.no_internal } : null,
+      events: events.data,
+    } };
+  } catch { return { kind: "error" }; }
+});
 
 export const listProductionLessons = cache(async () => {
   await requireAdmin("/admin/lessons");
