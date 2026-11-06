@@ -20,6 +20,12 @@ export const authCopy = {
     changeEmail: "Dùng email khác",
     logoLabel: "NóiĐi, về trang giới thiệu",
   },
+  confirm: {
+    title: "Xác nhận đăng nhập",
+    description: "Bấm nút dưới đây để đăng nhập NóiĐi trên thiết bị này.",
+    submit: "Xác nhận đăng nhập",
+    pending: "Đang xác nhận…",
+  },
   errors: {
     "invalid-email": "Email chưa đúng định dạng.",
     "send-failed": "Chưa gửi được thư. Thử lại sau ít phút.",

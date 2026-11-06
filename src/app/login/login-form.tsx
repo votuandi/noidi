@@ -12,8 +12,8 @@ const inputBase = "min-h-13 w-full rounded-2xl border-2 border-ink/15 bg-white p
 const textButton = "min-h-11 font-semibold text-azure underline-offset-4 hover:underline disabled:cursor-not-allowed disabled:opacity-50";
 type FormAction = (data: FormData) => void;
 
-function LoginAlert({ error }: { error: LoginError | null }) {
-  return error ? <p role="alert" className="flex items-start gap-2 text-sm text-bad"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />{authCopy.errors[error]}</p> : null;
+function LoginAlert({ error, id }: { error: LoginError | null; id?: string }) {
+  return error ? <p id={id} role="alert" className="flex items-start gap-2 text-sm text-bad"><CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />{authCopy.errors[error]}</p> : null;
 }
 
 function EmailStep({ next, email, onEmailChange, sendAction, sendState, sendPending, googleAction, googleState, googlePending, initialError }: {
@@ -25,6 +25,7 @@ function EmailStep({ next, email, onEmailChange, sendAction, sendState, sendPend
   const busy = sendPending || googlePending;
   return (
     <div className="flex flex-col gap-6">
+      <LoginAlert error={initialError} />
       <form action={googleAction} className="space-y-3">
         <input type="hidden" name="next" value={next} />
         <Button type="submit" tone="mist" className="w-full" disabled={busy}>{googlePending ? authCopy.login.googlePending : authCopy.login.google}</Button>
@@ -34,12 +35,11 @@ function EmailStep({ next, email, onEmailChange, sendAction, sendState, sendPend
       <form action={sendAction} className="flex flex-col gap-3">
         <input type="hidden" name="next" value={next} />
         <label htmlFor="login-email" className="text-sm font-semibold text-ink">{authCopy.login.email}</label>
-        <input id="login-email" name="email" type="email" autoComplete="email" required maxLength={254} value={email} onChange={(event) => onEmailChange(event.target.value)} placeholder={authCopy.login.emailPlaceholder} className={`${inputBase} text-base`} disabled={busy} />
+        <input id="login-email" name="email" type="email" autoComplete="email" required maxLength={254} value={email} onChange={(event) => onEmailChange(event.target.value)} placeholder={authCopy.login.emailPlaceholder} aria-invalid={sendState.error ? true : undefined} aria-describedby={sendState.error ? "login-email-error" : undefined} className={`${inputBase} text-base`} disabled={busy} />
         <Button type="submit" tone="blue" className="w-full" disabled={busy}>{sendPending ? authCopy.login.sending : authCopy.login.send}</Button>
-        <LoginAlert error={sendState.error} />
+        <LoginAlert id="login-email-error" error={sendState.error} />
         <p className="text-sm text-ink-soft">{authCopy.login.signup}</p>
       </form>
-      <LoginAlert error={initialError} />
     </div>
   );
 }
@@ -64,9 +64,9 @@ function CodeStep({ next, email, sendState, sendAction, sendPending, onChangeEma
         <input type="hidden" name="next" value={next} />
         <input type="hidden" name="email" value={email} />
         <label htmlFor="login-code" className="text-sm font-semibold text-ink">{authCopy.login.code}</label>
-        <input id="login-code" name="code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required autoFocus className={`${inputBase} text-center text-2xl font-semibold tracking-widest`} disabled={busy} />
+        <input id="login-code" name="code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required autoFocus aria-invalid={verifyError ? true : undefined} aria-describedby={verifyError ? "login-code-error" : undefined} className={`${inputBase} text-center text-2xl font-semibold tracking-widest`} disabled={busy} />
         <Button type="submit" tone="blue" className="w-full" disabled={busy}>{verifyPending ? authCopy.login.verifying : authCopy.login.submit}</Button>
-        <LoginAlert error={verifyError} />
+        <LoginAlert id="login-code-error" error={verifyError} />
       </form>
       <form action={sendAction} className="space-y-3">
         <input type="hidden" name="next" value={next} />

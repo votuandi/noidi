@@ -17,6 +17,7 @@ test("magic link tạo hồ sơ, giữ phiên ít nhất 30 ngày và đăng xu�
   await expect(page.getByText("Đã gửi thư tới", { exact: false })).toBeVisible();
   const message = await latestEmail(email, after);
   await page.goto(loginLink(message.html));
+  await page.getByRole("button", { name: "Xác nhận đăng nhập", exact: true }).click();
   await expect(page).toHaveURL("http://localhost:8050/settings");
   expect(page.url()).not.toMatch(/token_hash|[?&]code=/);
   await expect(page.getByRole("definition")).toHaveText(email);
@@ -24,10 +25,34 @@ test("magic link tạo hồ sơ, giữ phiên ít nhất 30 ngày và đăng xu�
   const sessionCookies = (await context.cookies()).filter((cookie) => /^sb-.*-auth-token(?:\.\d+)?$/.test(cookie.name));
   expect(sessionCookies.length).toBeGreaterThan(0);
   for (const cookie of sessionCookies) expect(cookie.expires).toBeGreaterThan(Date.now() / 1000 + 30 * 24 * 3600);
+  for (const cookie of sessionCookies) expect(cookie.httpOnly).toBe(true);
   await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
   await expect(page).toHaveURL("http://localhost:8050/login");
   await page.goto("/settings");
   await expect(page).toHaveURL("http://localhost:8050/login?next=%2Fsettings");
+});
+
+test("GET link hai lần vẫn đăng nhập được", async ({ page, context, request }) => {
+  const email = uniqueEmail("scanned-link");
+  await page.goto("/login?next=/settings");
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  const after = new Date();
+  await page.getByRole("button", { name: "Gửi link đăng nhập", exact: true }).click();
+  await expect(page.getByText("Đã gửi thư tới", { exact: false })).toBeVisible();
+  const link = loginLink((await latestEmail(email, after)).html);
+
+  // An isolated request simulates an email scanner without the user's cookies.
+  const scan = await request.get(link);
+  expect(scan.status()).toBe(200);
+  expect(new URL(scan.url()).pathname).toBe("/auth/confirm");
+  await page.goto(link);
+  await expect(page).toHaveURL(link);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  expect((await context.cookies()).filter((cookie) => /^sb-.*-auth-token(?:\.\d+)?$/.test(cookie.name))).toHaveLength(0);
+  await page.getByRole("button", { name: "Xác nhận đăng nhập", exact: true }).click();
+  await expect(page).toHaveURL("http://localhost:8050/settings");
+  expect(page.url()).not.toMatch(/token_hash|[?&]code=/);
+  await expect(page.getByRole("definition")).toHaveText(email);
 });
 
 test("mã 6 số đăng nhập và next độc hại không chuyển ra ngoài", async ({ page }) => {
@@ -58,6 +83,7 @@ test("mã sai hiện hướng dẫn nhận mã mới", async ({ page }) => {
 
 test("link hỏng trở về trang đăng nhập và hiện lỗi rõ ràng", async ({ page }) => {
   await page.goto("/auth/confirm?token_hash=khong-hop-le&type=email");
+  await page.getByRole("button", { name: "Xác nhận đăng nhập", exact: true }).click();
   await expect(page).toHaveURL("http://localhost:8050/login?error=link");
   await expect(page.getByRole("main").getByRole("alert")).toContainText("Link đăng nhập đã dùng hoặc hết hạn");
 });

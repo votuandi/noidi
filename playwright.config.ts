@@ -10,7 +10,7 @@ export default defineConfig({
   retries: 0,
   use: { baseURL: "http://localhost:8050", trace: "retain-on-failure" },
   projects: [{ name: "chromium", use: devices["Desktop Chrome"] }],
-  // Không dùng lại server đang chạy: link trong thư luôn trỏ về localhost:8050 (site_url), nên E2E cần
-  // server của chính nó với biến Supabase; cổng bị chiếm thì báo lỗi thay vì chạy nhầm server khác.
+  // Link trong thư luôn trỏ về localhost:8050 (site_url): dùng lại dev server đang chạy ở cổng này
+  // (phải nạp cùng .env.local), không có thì tự khởi động.
   webServer: { command: "npm run dev", url: "http://localhost:8050", reuseExistingServer: true, timeout: 120_000 },
 });

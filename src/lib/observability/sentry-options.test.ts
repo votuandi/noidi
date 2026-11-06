@@ -24,14 +24,15 @@ describe("Sentry options", () => {
     const event: ErrorEvent = {
       type: undefined,
       request: {
-        url: "https://example.com", data: "answer", cookies: { session: "secret" },
-        headers: { Cookie: "secret", AUTHORIZATION: "Bearer secret", accept: "text/html" },
+        url: "https://example.com/auth/confirm?token_hash=secret#frag", query_string: "token_hash=secret",
+        data: "answer", cookies: { session: "secret" },
+        headers: { Cookie: "secret", AUTHORIZATION: "Bearer secret", Referer: "https://example.com/?code=secret", accept: "text/html" },
       },
       user: { id: "uuid", email: "private@example.com", username: "private", ip_address: "1.2.3.4" },
     };
     expect(buildSentryOptions(env).beforeSend(event)).toEqual({
       type: undefined,
-      request: { url: "https://example.com", headers: { accept: "text/html" } },
+      request: { url: "https://example.com/auth/confirm", headers: { accept: "text/html" } },
       user: { id: "uuid" },
     });
     expect(scrubSentryEvent({ type: undefined, user: { email: "private@example.com" } }))

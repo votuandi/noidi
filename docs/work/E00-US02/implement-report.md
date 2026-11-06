@@ -84,3 +84,42 @@ Chỉ 1 lỗi: `500 /dev/telemetry/server-error` kèm "lỗi client thử từ /
 - UI L3: vùng chạm logo 36 px < 44 px — spec giữ "logo cỡ hiện có".
 - UI L4: `<title>` của `/library`, `/settings` là title gốc — spec không yêu cầu.
 - Chưa kiểm tay: Safari desktop/iOS, Google thật (theo README).
+
+## Codex · --review · 2026-11-06 08:07
+
+### Các bước đã xong (số bước + file đã đổi)
+
+Hoàn tất **1 hạng mục sửa**, gồm 5 file:
+
+- Thay `auth/confirm/route.ts` bằng [page.tsx](/D:/Workspace/Projects/noi-di/src/app/auth/confirm/page.tsx).
+- Thêm action trong [actions.ts](/D:/Workspace/Projects/noi-di/src/lib/auth/actions.ts).
+- Thêm chuỗi trong [auth.ts](/D:/Workspace/Projects/noi-di/src/content/auth.ts).
+- Cập nhật [spec E2E](/D:/Workspace/Projects/noi-di/tests/e2e/e00-us02-auth.spec.ts).
+
+### Lệnh xác minh
+
+- `verify.mjs lint types test schema seed skills pipeline`: **đạt tất cả**.
+- Kiểm tra offline với client giả: **16 ca đạt**, gồm hai GET không xác minh token, POST, đầu vào sai và redirect an toàn.
+- Playwright `test --list`: **đạt**, thu thập 8 test.
+- Build, DB và chạy E2E: **chưa xác minh được** trong sandbox do cần mạng/Docker.
+
+### Chặn
+
+### Ghi chú cho reviewer
+
+- Trang xác nhận dùng Suspense, khung thẻ tương tự `/login` và `noindex`.
+- Chỉ sửa phát hiện #1; các phát hiện giao cho điều phối viên giữ nguyên.
+- Không ghi `implement-report.md`, không commit/push.
+
+### Đã sửa theo review (số phát hiện → thay đổi)
+
+**#1 →** GET `/auth/confirm` chỉ hiển thị nút “Xác nhận đăng nhập”. POST qua `confirmEmailLink` mới kiểm tham số và gọi `verifyOtp`. Đã cập nhật test link thành công/link hỏng và thêm ca “GET link hai lần vẫn đăng nhập được”, mô phỏng trình quét mở link trước người dùng.
+
+## Điều phối viên · sửa theo review vòng 1 · 2026-11-06
+
+- #1 (Codex): `/auth/confirm` thành trang có nút; POST `confirmEmailLink` mới gọi `verifyOtp`. Đã đọc lại: kiểm tham số ở GET và POST, lỗi → `/login?error=link`, `next` qua `safeNextPath`, `noindex`.
+- #3: `scrubSentryEvent` cắt query/hash khỏi `request.url`, xóa `query_string` và header `referer` (+ test).
+- #4: `src/proxy.ts` chạy cả `/login` với `requireSession: false` (làm mới cookie, không chuyển hướng; thiếu env cũng không lặp).
+- #5: cookie phiên `httpOnly: true` (`SESSION_COOKIE_OPTIONS` trong `supabase/client.ts`, dùng ở `server.ts` và `proxy-session.ts`); E2E kiểm `httpOnly`.
+- #6: lỗi `?error=` lên đầu khối đăng nhập. #7: `aria-invalid` + `aria-describedby` cho ô email và ô mã. #8: sửa chú thích `playwright.config.ts`.
+- Xác minh: `verify.mjs` đầy đủ **ĐẠT**; `npm run e2e` **7 đạt, 1 bỏ qua** (Google bật ở local), 0 lỗi WebServer.

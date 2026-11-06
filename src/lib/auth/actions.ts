@@ -82,6 +82,23 @@ export async function signInWithGoogle(prev: LoginState, formData: FormData): Pr
   redirect(target);
 }
 
+export async function confirmEmailLink(formData: FormData): Promise<void> {
+  const token_hash = formData.get("token_hash");
+  const type = formData.get("type");
+  if (typeof token_hash !== "string" || !token_hash || (type !== "email" && type !== "magiclink" && type !== "signup")) {
+    redirect("/login?error=link");
+  }
+  let verified = false;
+  try {
+    const client = await createServerSupabaseClient();
+    const { error } = await client.auth.verifyOtp({ token_hash, type });
+    verified = !error;
+  } catch {
+    // Invalid links and unavailable auth configuration share the same retry path.
+  }
+  redirect(verified ? safeNextPath(formData.get("next")) : "/login?error=link");
+}
+
 export async function signOut(): Promise<void> {
   try {
     const client = await createServerSupabaseClient();

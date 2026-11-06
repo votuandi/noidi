@@ -5,9 +5,12 @@ export function scrubSentryEvent(event: ErrorEvent): ErrorEvent {
   if (event.request) {
     delete event.request.data;
     delete event.request.cookies;
+    // Auth links carry live token_hash/code values in the query string.
+    delete event.request.query_string;
+    if (event.request.url) event.request.url = event.request.url.split(/[?#]/, 1)[0];
     if (event.request.headers) {
       for (const key of Object.keys(event.request.headers)) {
-        if (["cookie", "authorization"].includes(key.toLowerCase())) {
+        if (["cookie", "authorization", "referer"].includes(key.toLowerCase())) {
           delete event.request.headers[key];
         }
       }
