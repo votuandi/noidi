@@ -18,6 +18,8 @@ runner = CliRunner()
 
 @pytest.fixture(autouse=True)
 def no_real_env_or_api(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-only")
+    monkeypatch.setenv("OPENAI_API_KEY", "test-only")
     monkeypatch.setattr(cli, "load_env_local", lambda path: None)
     def forbidden(*_args):
         pytest.fail("Test không được tạo client Claude thật")
@@ -201,11 +203,86 @@ def test_script_passes_provider_and_model_flags(tmp_path, monkeypatch):
     _, script = fixture(tmp_path)
     seen = []
 
-    def fake(provider, model):
-        seen.append((provider, model))
+    def fake(provider, model, effort):
+        seen.append((provider, model, effort))
         return FakeGenerator([payload(script)])
 
     monkeypatch.setattr(cli, "make_generator", fake)
     result = invoke("script", tmp_path, "--provider", "openai", "--model", "gpt-5.5")
     assert result.exit_code == 0, result.output
-    assert seen == [("openai", "gpt-5.5")]
+    assert seen == [("openai", "gpt-5.5", None)]
+
+
+def test_cli_import_is_light():
+    import subprocess
+    import sys
+    result = subprocess.run([sys.executable, "-c", "import sys, noidi_pipeline.lesson.cli; print('anthropic' in sys.modules or 'openai' in sys.modules or 'google.genai' in sys.modules)"], capture_output=True, text=True, check=True)
+    assert result.stdout.strip() == "False"
+
+
+def test_json_options(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "AIza-SECRET")
+    result = runner.invoke(cli.app, ["options", "--json"])
+    assert result.exit_code == 0
+    assert "SECRET" not in result.stdout
+    data = json.loads(result.stdout)
+    assert next(p for p in data["providers"] if p["name"] == "gemini")["hasKey"]
+
+
+def test_json_save_check_and_lock(tmp_path):
+    from noidi_pipeline.lesson.runs import script_run
+    _, script = fixture(tmp_path)
+    script = approve(script, "Reviewer", None, datetime.now(timezone.utc))
+    target = tmp_path / "b1-dialogue/script.json"
+    write_json_atomic(target, script)
+    result = invoke("check", tmp_path, "--json", "--no-write")
+    assert json.loads(result.stdout)["state"] == "approved"
+    assert not target.with_suffix(".md").exists()
+    edits = {k: script[k] for k in ("lines", "vocab", "keyPoints")}
+    result = runner.invoke(cli.app, ["save", "b1-dialogue", "--root", str(tmp_path), "--input", "-"], input=json.dumps(edits))
+    assert json.loads(result.stdout)["state"] == "approved"
+    edits["lines"][0]["text"] += " Thanks."
+    result = runner.invoke(cli.app, ["save", "b1-dialogue", "--root", str(tmp_path)], input=json.dumps(edits))
+    assert json.loads(result.stdout)["state"] == "draft"
+    original = target.read_bytes()
+    edits["lines"].append(edits["lines"][0])
+    result = runner.invoke(cli.app, ["save", "b1-dialogue", "--root", str(tmp_path)], input=json.dumps(edits))
+    assert not json.loads(result.stdout)["ok"] and target.read_bytes() == original
+    with script_run(target.parent, provider="anthropic", model="fake", effort="medium", force=False):
+        result = runner.invoke(cli.app, ["save", "b1-dialogue", "--root", str(tmp_path)], input=json.dumps(edits))
+        assert "Bài đang chạy" in json.loads(result.stdout)["error"]
+
+
+def test_json_brief_and_warning_approval(tmp_path):
+    from test_lesson_briefs import valid_input
+    result = runner.invoke(cli.app, ["brief", "fresh", "--root", str(tmp_path)], input=json.dumps(valid_input()))
+    assert result.exit_code == 0 and json.loads(result.stdout)["slug"] == "fresh"
+    result = runner.invoke(cli.app, ["brief", "missing", "--update", "--root", str(tmp_path)], input=json.dumps(valid_input()))
+    assert result.exit_code == 2
+    _, script = fixture(tmp_path)
+    script["lines"][0]["text"] += " " + " ".join(["work"] * 20) + "."
+    write_json_atomic(tmp_path / "b1-dialogue/script.json", script)
+    result = invoke("approve", tmp_path, "--by", "Reviewer", "--json")
+    assert result.exit_code == 1 and "nhập lý do" in json.loads(result.stdout)["error"]
+
+
+def test_run_history_and_web_failure(tmp_path, monkeypatch):
+    from noidi_pipeline.lesson.runs import read_lock, script_run
+    _, script = fixture(tmp_path)
+    monkeypatch.setattr(cli, "make_generator", lambda *_: FakeGenerator([payload(script)]))
+    assert invoke("script", tmp_path).exit_code == 0
+    folder = tmp_path / "b1-dialogue"
+    rows = [json.loads(s) for s in (folder / ".pipeline/runs.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert rows[-1]["result"] == "ok" and rows[-1]["inputTokens"] == 10
+    assert rows[-1]["errors"] == 0 and rows[-1]["warnings"] == 0
+    # Tạo khóa web trước khi CLI nhận lượt (không chạy context cha cùng lúc).
+    now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    lock = dict(runId="test-web", kind="script", source="web", provider="anthropic", model="fake", effort="medium", force=True, startedAt=now, heartbeatAt=now)
+    write_json_atomic(folder / ".pipeline/lock.json", lock)
+    original = (folder / "script.json").read_bytes()
+    monkeypatch.setattr(cli, "make_generator", lambda *_: FakeGenerator([GenerationError("Hết hạn mức Gemini …")]))
+    result = invoke("script", tmp_path, "--force", "--run-id", "test-web")
+    assert result.exit_code == 2 and read_lock(folder) is None
+    assert (folder / "script.json").read_bytes() == original
+    rows = [json.loads(s) for s in (folder / ".pipeline/runs.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert rows[-1]["result"] == "failed" and rows[-1]["retryable"]

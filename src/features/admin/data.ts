@@ -1,4 +1,14 @@
 import "server-only";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { parse } from "yaml";
+import { scriptState } from "./script-state";
+import type { ScriptView } from "./content-dir";
+import { readRunState } from "./pipeline/runs";
+import type { Report } from "./pipeline/types";
+import type { BriefInput } from "./pipeline/types";
+import { pipelineEnabled } from "./pipeline/flag";
+import { contentRoot, getPipelineOptions, runPipeline } from "./pipeline/run";
 import { cache } from "react";
 import { requireAdmin } from "@/lib/auth/session";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -16,13 +26,43 @@ export async function getLessonStatusCounts(): Promise<LessonStatusResult> {
 
 export const listProductionLessons = cache(async () => {
   await requireAdmin("/admin/lessons");
-  return listLessons(resolveContentRoot(process.env.NOIDI_CONTENT_DIR, process.cwd()));
+  const result = await listLessons(contentRoot());
+  if (result.kind !== "ok") return result;
+  const data = await Promise.all(result.data.map(async (lesson) => {
+    if (lesson.briefValid) return lesson;
+    const brief = await readBriefInput(lesson.slug);
+    return brief ? { ...lesson, title: brief.title, cefr: brief.cefr, briefValid: true, accents: [...new Set(brief.speakers.map((s) => s.accent))] } : lesson;
+  }));
+  return { kind: "ok" as const, data };
 });
 
-export async function getProductionLesson(slug: string) {
-  await requireAdmin(isValidSlug(slug) ? `/admin/lessons/${slug}` : "/admin/lessons");
-  return readLesson(resolveContentRoot(process.env.NOIDI_CONTENT_DIR, process.cwd()), slug);
+async function readBriefInput(slug: string): Promise<BriefInput | null> {
+  if (!isValidSlug(slug)) return null;
+  try {
+    const raw = parse(await readFile(path.join(contentRoot(), slug, "brief.yaml"), "utf8"));
+    if (!raw || typeof raw !== "object" || ![raw.topic, raw.title, raw.situation].every((v) => typeof v === "string") ||
+      !["A2", "B1", "B2"].includes(raw.cefr) || !Array.isArray(raw.speakers) || raw.speakers.length < 1 || raw.speakers.length > 3 ||
+      !raw.speakers.every((s: Record<string, unknown>) => s && typeof s.id === "string" && typeof s.name === "string" && typeof s.accent === "string" && (s.role === undefined || typeof s.role === "string")) ||
+      !Array.isArray(raw.focus) || !raw.focus.every((v: unknown) => typeof v === "string")) return null;
+    return { topic: raw.topic, title: raw.title, situation: raw.situation, cefr: raw.cefr,
+      form: raw.speakers.length === 1 ? "monologue" : "dialogue", speakers: raw.speakers.map((s: { name: string; accent: string; role?: string }) => ({ name: s.name, accent: s.accent, role: s.role ?? "" })), focus: raw.focus,
+      ...(typeof raw.wpm === "number" ? { wpm: raw.wpm } : {}), ...(typeof raw.notes === "string" ? { notes: raw.notes } : {}) };
+  } catch { return null; }
 }
+
+export const getProductionLesson = cache(async (slug: string) => {
+  await requireAdmin(isValidSlug(slug) ? `/admin/lessons/${slug}` : "/admin/lessons");
+  const result = await readLesson(contentRoot(), slug);
+  if (result.kind !== "ok") return result;
+  if (!result.data.scriptData && result.data.script !== "missing") {
+    const normalized = await readScriptView(slug);
+    if (normalized) { result.data.scriptData = normalized.view; result.data.script = normalized.state; }
+  }
+  const briefInput = await readBriefInput(slug);
+  if (!briefInput) return { ...result, data: { ...result.data, briefInput: null } };
+  const brief = { ...briefInput, speakers: briefInput.speakers.map((s, i) => ({ ...s, id: "ABC"[i], role: s.role ?? "" })) };
+  return { ...result, data: { ...result.data, title: brief.title, cefr: brief.cefr, briefValid: true, brief, briefInput } };
+});
 
 export async function getMonitoringLinks() {
   await requireAdmin("/admin/dashboard");
@@ -30,4 +70,46 @@ export async function getMonitoringLinks() {
     posthog: parseMonitoringUrl(process.env.NOIDI_ADMIN_POSTHOG_URL),
     sentry: parseMonitoringUrl(process.env.NOIDI_ADMIN_SENTRY_URL),
   };
+}
+
+
+export async function getPipelineContext(path: string) {
+  await requireAdmin(path);
+  const enabled = pipelineEnabled();
+  return { enabled, options: enabled ? await getPipelineOptions() : null };
+}
+
+
+// Reader cũ yêu cầu role; schema kịch bản cho phép thiếu role.
+async function readScriptView(slug: string): Promise<{ view: ScriptView; state: ReturnType<typeof scriptState> } | null> {
+  try {
+    const raw = JSON.parse(await readFile(path.join(contentRoot(), slug, "script.json"), "utf8"));
+    if (!raw || !Array.isArray(raw.speakers) || !raw.speakers.every((v: Record<string, unknown>) => v && typeof v.id === "string" && typeof v.name === "string" && typeof v.accent === "string" && (v.role === undefined || typeof v.role === "string")) ||
+      !Array.isArray(raw.lines) || !raw.lines.every((v: Record<string, unknown>) => v && [v.id, v.speaker, v.text].every((x) => typeof x === "string")) ||
+      !Array.isArray(raw.vocab) || !raw.vocab.every((v: Record<string, unknown>) => v && typeof v.term === "string" && typeof v.lineId === "string") ||
+      !Array.isArray(raw.keyPoints) || !raw.keyPoints.every((v: unknown) => typeof v === "string") ||
+      !Array.isArray(raw.focus) || !raw.focus.every((v: Record<string, unknown>) => v && typeof v.point === "string" && Array.isArray(v.lineIds) && v.lineIds.every((x) => typeof x === "string"))) return null;
+    const view: ScriptView = { lines: raw.lines, vocab: raw.vocab, keyPoints: raw.keyPoints, focus: raw.focus,
+      speakers: raw.speakers.map((s: { id: string; name: string; accent: string; role?: string }) => ({ id: s.id, name: s.name, accent: s.accent, role: s.role ?? "" })) };
+    return { view, state: scriptState(raw) };
+  } catch { return null; }
+}
+
+export async function getScriptTab(slug: string) {
+  await requireAdmin(isValidSlug(slug) ? `/admin/lessons/${slug}/script` : "/admin/lessons");
+  if (!isValidSlug(slug)) return { lesson: { kind: "not-found" as const }, active: null, history: [], report: null, checkError: null };
+  const root = contentRoot();
+  const [lesson, runs] = await Promise.all([getProductionLesson(slug), readRunState(root, slug)]);
+  if (lesson.kind === "ok" && !lesson.data.scriptData && lesson.data.script !== "missing") {
+    const normalized = await readScriptView(slug);
+    if (normalized) { lesson.data.scriptData = normalized.view; lesson.data.script = normalized.state; }
+  }
+  let report: Report | null = null;
+  let checkError: string | null = null;
+  if (pipelineEnabled() && lesson.kind === "ok" && lesson.data.scriptData && !runs.active) {
+    const checked = await runPipeline<{ state: "draft" | "approved" | "modified"; report: Report }>(["check", slug, "--json", "--no-write", "--root", root]);
+    if (checked.ok) { report = checked.report; lesson.data.script = checked.state; }
+    else checkError = checked.error;
+  }
+  return { lesson, ...runs, report, checkError };
 }

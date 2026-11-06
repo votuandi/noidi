@@ -59,3 +59,6 @@ __pycache__/
 
 # env mẫu được commit
 !.env.example
+
+# Khóa và lịch sử lượt chạy pipeline local
+content/lessons/*/.pipeline/

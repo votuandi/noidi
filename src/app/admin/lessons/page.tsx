@@ -1,7 +1,9 @@
+import { Plus } from "lucide-react";
+import { ButtonLink } from "@/features/admin/components/button-link";
 import { Suspense } from "react";
 import Link from "next/link";
 import { adminCopy, formatAdminDate } from "@/content/admin";
-import { listProductionLessons } from "@/features/admin/data";
+import { listProductionLessons, getPipelineContext } from "@/features/admin/data";
 import type { ProductionLessonSummary } from "@/features/admin/content-dir";
 import { AdminPage } from "@/features/admin/components/admin-page";
 import { ScriptBadge } from "@/features/admin/components/script-badge";
@@ -45,9 +47,18 @@ async function LessonList() {
   </>;
 }
 
+async function ListHeading() {
+  const { enabled } = await getPipelineContext("/admin/lessons");
+  return <div className="flex flex-wrap items-center justify-between gap-4">
+    <p className="text-base text-ink-soft">{adminCopy.lessonsDescription}</p>
+    {enabled ? <ButtonLink tone="blue" href="/admin/lessons/new"><Plus className="size-5" aria-hidden />{adminCopy.pipeline.create}</ButtonLink>
+      : <p className="text-sm text-ink-soft">{adminCopy.pipeline.localOnly}</p>}
+  </div>;
+}
+
 export default function LessonsPage() {
   return <AdminPage title={adminCopy.lessons} breadcrumb={[{ label: adminCopy.admin, href: "/admin/dashboard" }, { label: adminCopy.lessons }]}>
-    <p className="text-base text-ink-soft">{adminCopy.lessonsDescription}</p>
+    <Suspense fallback={loading}><ListHeading /></Suspense>
     <Suspense fallback={loading}><LessonList /></Suspense>
   </AdminPage>;
 }
