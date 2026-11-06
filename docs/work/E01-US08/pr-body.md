@@ -41,7 +41,8 @@ Kiểm bằng Playwright ở 375/768/1280 px cho `/admin`, `/admin/dashboard`, `
 
 ### Rủi ro và việc còn lại
 
-- Khi Supabase tắt hẳn, admin bị đưa về `/login` (kiểm quyền cần DB) trước khi thấy khối lỗi DB; khối này chỉ hiện khi truy vấn `lesson` lỗi riêng.
+- Khi Supabase tắt hẳn, admin bị đưa về `/login` (kiểm quyền cần DB, nằm ở `src/lib/auth/*` của E00-US02) trước khi thấy khối lỗi DB; khối này chỉ hiện khi truy vấn `lesson` lỗi riêng (đã có unit test cho phần ánh xạ lỗi).
+- Policy admin cộng dồn với policy "đọc published": story phía người học phải lọc `status = 'published'` tường minh (đã ghi trong `architecture.md`).
 - Ngăn kéo `<dialog>` mới kiểm trên Chromium; nên thử Safari iOS.
 - Phụ thuộc E00-US02: code đã ở `main`, PR #11 (đánh dấu done) nên merge trước.
 
@@ -52,6 +53,6 @@ Kiểm bằng Playwright ở 375/768/1280 px cho `/admin`, `/admin/dashboard`, `
 
 ### Review
 
-(chưa review)
+**approved** sau 2 vòng (`story-reviewer`). Vòng 1: 1 major, 4 minor, 4 nit. Đã sửa: tách `summarizeLessonStatuses` + test, focus `#admin-main` sau khi điều hướng từ ngăn kéo, thư mục gốc là symlink vẫn đọc được, trang 404 tiếng Việt trong layout admin, quy ước lọc `published`, tone `outlineInk`. Hoãn 1 nit (`next` của `listProductionLessons`). Vòng 2: không còn blocker/major. Chi tiết: [`review.md`](https://github.com/votuandi/noidi/blob/story/e01-us08-khung-admin-cms-dashboard-va-menu/docs/work/E01-US08/review.md).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)

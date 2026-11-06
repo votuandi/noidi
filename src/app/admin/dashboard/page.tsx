@@ -30,7 +30,7 @@ async function SystemCounts() {
           <p className="mt-1 font-display text-4xl font-extrabold text-ink">{result.counts[status]}</p>
         </li>)}
       </ul>
-      {isEmptySystem(result.counts) ?<p className="mt-4 text-sm text-ink-soft">{adminCopy.emptySystem}</p> : null}
+      {isEmptySystem(result.counts) ? <p className="mt-4 text-sm text-ink-soft">{adminCopy.emptySystem}</p> : null}
     </>
   );
 }
