@@ -46,5 +46,9 @@ describe("Sentry options", () => {
     expect(beforeBreadcrumb({ category: "ui.input" })).toBeNull();
     const navigation = { category: "navigation", data: { to: "/dev/telemetry" } };
     expect(beforeBreadcrumb(navigation)).toBe(navigation);
+    expect(beforeBreadcrumb({ category: "navigation", data: { from: "/auth/confirm?token_hash=secret", to: "/settings#x" } }))
+      .toEqual({ category: "navigation", data: { from: "/auth/confirm", to: "/settings" } });
+    expect(beforeBreadcrumb({ category: "fetch", data: { url: "https://example.com/auth/v1/verify?token=secret", method: "POST" } }))
+      .toEqual({ category: "fetch", data: { url: "https://example.com/auth/v1/verify", method: "POST" } });
   });
 });

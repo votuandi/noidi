@@ -10,7 +10,7 @@ export function getSupabasePublicEnv(): { url: string; key: string } | null {
 }
 
 /** Cookie phiên chỉ đọc ở server (không có client Supabase ở trình duyệt), nên chặn JS đọc token. */
-export const SESSION_COOKIE_OPTIONS = { httpOnly: true } as const;
+export const SESSION_COOKIE_OPTIONS = { httpOnly: true, secure: process.env.NODE_ENV === "production" } as const;
 
 /** Client chỉ dùng khóa công khai (đọc bài published, gọi API theo RLS). Dùng được ở server và trình duyệt. */
 export function createPublicSupabaseClient(): AppSupabaseClient {

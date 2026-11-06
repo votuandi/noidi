@@ -1,31 +1,32 @@
 ---
 id: E00-US02
-verdict: changes-requested
-round: 1
+verdict: approved
+round: 2
 reviewer: claude
 updated: 2026-11-06
 ---
 
-# Review · E00-US02 · vòng 1
+# Review · E00-US02 · vòng 2
 
 ## Tóm tắt
 
-Phần bảo mật cốt lõi làm chắc. `safeNextPath` chặn được mọi biến thể open redirect tôi thử thêm (`/\t/evil.com`, `/.//evil.com`, `/a/..//evil.com`, `http://x//evil.com`). Quyền admin chỉ kiểm ở server và đóng khi có lỗi. Bảng `admin_user` có RLS, ghi bị thu quyền và có pgTAP chứng minh. Không thêm thư viện ngoài cooking. Proxy và Cache Components dùng đúng quy ước Next 16.
+Vòng này chỉ review diff `c02b5f2..51d5695`. #1 sửa đúng hướng. `GET /auth/confirm` giờ chỉ render nút. Chỉ POST qua server action `confirmEmailLink` mới gọi `verifyOtp`. E2E có ca giả lập trình quét GET trước rồi người dùng vẫn đăng nhập được. Các minor #3–#8 đã sửa đúng như đề xuất, không thấy hồi quy hay test bị nới lỏng. #2 hoãn chờ chủ dự án kiểm tay, theo quyết định, nên không chặn verdict phần code. Có thêm 1 minor (breadcrumb Sentry vẫn giữ `token_hash`) và 3 nit, không cái nào chặn.
 
-Còn hai vấn đề mức major:
+Đã soát riêng ba lỗ có thể mở ra ở trang xác nhận:
 
-- Link trong thư bị tiêu thụ ngay ở `GET /auth/confirm`. Trình quét link của email công ty (Outlook Safe Links, cổng bảo mật) mở trước sẽ làm chết cả link lẫn mã 6 số, mà người dùng mục tiêu là người đi làm, hay dùng email công ty.
-- AC1 chưa có bằng chứng cho đường Google thành công, Safari desktop và Safari iOS.
+- **Login CSRF:** form POST cross-site bị chặn nhờ server action kiểm Origin/Host. Còn lại kiểu dụ người dùng tự bấm nút (#16).
+- **Open redirect:** `next` qua `safeNextPath` hai lần (`page.tsx:31`, `actions.ts:99`).
+- **Rò token qua Referer:** trang chỉ tải tài nguyên cùng origin. Referrer-Policy mặc định của trình duyệt chỉ gửi origin sang PostHog. PostHog cắt query khỏi `$current_url`/`$referrer`.
 
 ## AC
 
 | AC | Kết quả | Bằng chứng |
 | --- | --- | --- |
-| Magic link và Google hoạt động trên Chrome, Safari desktop, Safari iOS | không kiểm được (một phần) | Chrome, link: E2E "magic link tạo hồ sơ, giữ phiên ít nhất 30 ngày và đăng xuất". Chrome, mã: E2E "mã 6 số đăng nhập và next độc hại không chuyển ra ngoài". Google: chỉ có đường "chưa bật" (`src/lib/auth/google.test.ts`); E2E Google bị skip ở lần chạy cuối; đường thành công `signInWithGoogle` → `/auth/callback` → `exchangeCodeForSession` (`src/app/auth/callback/route.ts:5-18`) chưa từng được chạy. Safari desktop/iOS: chưa kiểm tay (implement-report, "Giữ nguyên"). Xem #2 |
-| Phiên ≥ 30 ngày; có nút đăng xuất | đạt | E2E kiểm cookie `sb-*-auth-token*` có `expires` > now + 30 ngày, đăng xuất về `/login`, vào lại `/settings` thì bị chặn. Unit `DEFAULT_COOKIE_OPTIONS.maxAge` ≥ 30 ngày (`src/lib/auth/current-user.test.ts:48-50`). `[auth.sessions]` để trống. Proxy làm mới token (`src/lib/supabase/proxy-session.ts:11-31`). Nút đăng xuất ở `src/app/(app)/settings/page.tsx:14-16`, `signOut` dùng scope local (`src/lib/auth/actions.ts:85-93`) |
-| Lần đăng nhập đầu tạo `profile` | đạt | Trigger `on_auth_user_created` (`supabase/migrations/20261105120000_auth_profile_admin.sql:9-31`). pgTAP "user mới có đúng 1 dòng profile". E2E `profileCount(email) === 1` |
-| Cấp admin bằng lệnh ghi trong README; kiểm quyền ở server | đạt | README mục "Đăng nhập và quyền admin (local)". `supabase/scripts/admin-role.mjs`. `requireAdmin` (`src/lib/auth/session.ts:23-29`) chạy trước khi render nội dung (`src/app/admin/page.tsx:9-18`). `is_admin` lỗi hoặc ném → `false` (`src/lib/auth/current-user.ts:9-15`, có unit test). E2E "cổng admin và menu cập nhật sau khi cấp rồi thu quyền" |
-| A không đọc dữ liệu B (test RLS); không tự gán admin qua API | đạt | `supabase/tests/02_user_data.test.sql`. `supabase/tests/05_auth.test.sql`: insert, upsert, update, delete `admin_user` → 42501; B không thấy dòng của A; anon bị chặn; không có cột `role` trong `profile`. `verify.mjs db` đạt 124 ca (điều phối viên chạy) |
+| Magic link và Google hoạt động trên Chrome, Safari desktop, Safari iOS | không kiểm được (một phần) | Chrome, link: E2E "magic link tạo hồ sơ…" (mở link → bấm "Xác nhận đăng nhập" → `/settings`) và "GET link hai lần vẫn đăng nhập được". Chrome, mã: không đổi. Google, Safari: chờ kiểm tay (#2, hoãn) |
+| Phiên ≥ 30 ngày; có nút đăng xuất | đạt | Như vòng 1. E2E thêm `cookie.httpOnly === true` (`tests/e2e/e00-us02-auth.spec.ts:28`). Proxy làm mới cả `/login` (`src/proxy.ts:6-9`) |
+| Lần đăng nhập đầu tạo `profile` | đạt | Không đổi so với vòng 1 |
+| Cấp admin bằng lệnh ghi trong README; kiểm quyền ở server | đạt | Không đổi so với vòng 1 |
+| A không đọc dữ liệu B (test RLS); không tự gán admin qua API | đạt | Không đổi so với vòng 1 |
 
 ## Lệnh xác minh
 
@@ -34,43 +35,48 @@ Còn hai vấn đề mức major:
 | lint | ĐẠT (reviewer chạy) |
 | types | ĐẠT (reviewer chạy) |
 | test | ĐẠT (reviewer chạy) |
-| schema, seed, skills, pipeline | ĐẠT (reviewer chạy) |
-| build | ĐẠT (điều phối viên chạy; reviewer không chạy lại) |
-| db (pgTAP) | ĐẠT 124 ca (điều phối viên chạy sau `db:reset`) |
-| e2e | 6 đạt, 1 skip (điều phối viên chạy; ca Google tắt bị skip vì local đang bật Google) |
+| verify đầy đủ (schema, seed, skills, pipeline, build) | ĐẠT (điều phối viên chạy) |
+| e2e | 7 đạt, 1 skip (Google tắt), 0 lỗi WebServer (điều phối viên chạy) |
 
 ## Phát hiện
 
 | # | Mức | Vị trí | Vấn đề | Đề xuất | Người sửa | Trạng thái (vòng 2+) |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | major | `src/app/auth/confirm/route.ts:5-19`, `supabase/templates/magic-link.html:10`, `confirmation.html:10` | `GET /auth/confirm` gọi `verifyOtp` ngay khi URL được mở. Trình quét link của email công ty (Microsoft Defender Safe Links, Proofpoint, Mimecast…) GET trước mọi link trong thư, nên token bị tiêu thụ trước khi người dùng bấm. Mã 6 số trong cùng thư dùng chung bản ghi OTP nên cũng chết; "Gửi lại thư" lại bị quét lần nữa. Kết quả: người dùng email công ty không đăng nhập được bằng email, dù đây đúng là nhóm người dùng mục tiêu ("người Việt đi làm"). Cùng lỗ này còn cho phép login CSRF: kẻ xấu gửi link chứa token của tài khoản hắn để nạn nhân đăng nhập nhầm vào tài khoản đó. Rủi ro này không có trong plan §9 | Để GET không tiêu thụ token. Thay `route.ts` bằng `src/app/auth/confirm/page.tsx`: trang chỉ đọc `token_hash`, `type`, `next` (trong `Suspense`) và render một nút "Xác nhận đăng nhập" (form POST tới server action `confirmEmailLink`). Action kiểm `type`, gọi `verifyOtp({ token_hash, type })`, lỗi thì `redirect("/login?error=link")`, đúng thì `redirect(safeNextPath(next))`. Trang đặt `robots: noindex` và không gửi pageview kèm query (PostHog đã cắt query). Sửa E2E link: mở link → bấm nút → `/settings`; thêm ca "GET link hai lần vẫn đăng nhập được" (lần GET đầu giả lập trình quét). Nếu bạn chọn hoãn, ghi rủi ro vào plan và PR | implementer | |
-| 2 | major | AC1; `src/app/auth/callback/route.ts`, `src/lib/auth/actions.ts:61-83` | AC1 yêu cầu Google, Safari desktop và Safari iOS, nhưng chưa có bằng chứng nào. Đường Google thành công (lưu PKCE verifier trong cookie ở server action, `exchangeCodeForSession` ở callback, `next` đi qua `redirectTo`) chưa từng được chạy, kể cả thủ công. Đây là AC mức Must | Không cần sửa code trước. Kiểm tay theo README và ghi kết quả (ngày, trình duyệt, ảnh hoặc URL cuối) vào `implement-report.md` và `pr-body.md`: (a) Google trên Chrome với `next=/settings`, URL cuối không còn `code`; (b) Safari desktop: link + mã + đăng xuất; (c) Safari iOS qua LAN: mã 6 số. Lỗi gặp được thì mở phát hiện mới | điều phối viên (bạn kiểm tay) | |
-| 3 | minor | `src/lib/observability/sentry-options.ts:4-20` | Plan §8 nêu lo ngại "SDK tự gắn `token_hash`/`code` vào payload", nhưng chưa có lớp lọc nào. `onRequestError = Sentry.captureRequestError` gửi `request.url` kèm query, còn `scrubSentryEvent` không cắt `request.url`, `request.query_string` hay header `referer`. Nếu có lỗi không bắt được trong `/auth/confirm` hoặc `/auth/callback`, token còn sống sẽ lọt ra Sentry. Khả năng xảy ra thấp vì code bọc `try` gần hết | Trong `scrubSentryEvent`: `delete event.request.query_string`; `event.request.url = event.request.url?.split(/[?#]/, 1)[0]`; xóa header `referer`. Thêm 1 ca vào `sentry-options.test.ts` | điều phối viên | |
-| 4 | minor | `src/proxy.ts:8`, `src/app/login/page.tsx:17` | `/login` nằm ngoài matcher của proxy. `getCurrentUser()` → `getClaims()` trong Server Component sẽ tự làm mới token khi access token đã hết hạn, nhưng không ghi được cookie (`setAll` nuốt lỗi). Refresh token cũ đã bị xoay (`enable_refresh_token_rotation = true`), nên lần làm mới tiếp theo ở proxy chỉ thành công vì còn trong `refresh_token_reuse_interval = 10` giây. Hiện chạy được vì `/login` chuyển hướng ngay, nhưng an toàn của phiên 30 ngày đang dựa vào một cửa sổ 10 giây | Thêm `/login` vào matcher, và cho `updateSession(request, { requireSession: false })` chỉ làm mới cookie, không chuyển hướng. Hoặc ghi chú rõ ràng buộc này trong `architecture.md` để story sau không đọc phiên ở route ngoài matcher | điều phối viên | |
-| 5 | minor | `src/lib/supabase/server.ts:10`, `src/lib/supabase/proxy-session.ts:11` | Cookie phiên dùng `DEFAULT_COOKIE_OPTIONS` của `@supabase/ssr`, tức `httpOnly: false` (`node_modules/@supabase/ssr/dist/main/utils/constants.js`). Cooking cấm `createBrowserClient`, nghĩa là JS trình duyệt không cần đọc token, vậy mà một lỗi XSS vẫn đọc được refresh token sống 400 ngày | Cần bạn quyết định vì lệch dòng "Không truyền `cookieOptions`" của cooking. Nếu đồng ý: truyền `cookieOptions: { httpOnly: true, secure: process.env.NODE_ENV === "production" }` ở cả hai chỗ (`maxAge` vẫn bị gói ép 400 ngày, test E2E cookie vẫn đạt). Story sau cần client trình duyệt thì bỏ lại | điều phối viên | |
-| 6 | minor | `src/app/login/login-form.tsx:41` | Spec §6 ghi "lỗi từ URL `?error=` hiện trên khối email", nhưng lỗi đang nằm cuối thẻ, dưới dòng "Chưa có tài khoản?…" (`screens/login-error-link-375.png`). Với `?error=google`, thông báo cách nút Google cả form email | Đưa `<LoginAlert error={initialError} />` lên đầu `EmailStep`, trước form Google | điều phối viên | |
-| 7 | minor | `src/app/login/login-form.tsx:37`, `:59` | Ô email và ô mã không có `aria-invalid` hoặc `aria-describedby` trỏ tới dòng lỗi. `role="alert"` có đọc lỗi một lần, nhưng khi focus lại ô thì không nghe lại được (web-design-guidelines: lỗi gắn với trường) | Gắn `id` cho `LoginAlert`; ô nhập nhận `aria-invalid={!!error}` và `aria-describedby` khi có lỗi | điều phối viên | |
-| 8 | minor | `playwright.config.ts:13-15` | Chú thích ghi "Không dùng lại server đang chạy… cổng bị chiếm thì báo lỗi", nhưng giá trị là `reuseExistingServer: true` (điều phối viên đã đổi về đúng cooking và README). Chú thích sai sẽ dẫn người sau sửa ngược lại | Sửa chú thích: dùng lại server đang chạy ở 8050, server đó phải có `.env.local` trỏ Supabase local | điều phối viên | |
-| 9 | nit | `src/lib/auth/next-path.ts:7-10` | URL tuyệt đối tới domain khác (`https://evil.com`) trả về `/` (landing) chứ không phải `/library` như plan §8 viết. Vẫn an toàn vì cùng origin | Đổi pathname rỗng hoặc `/` thành `DEFAULT_NEXT_PATH` khi đầu vào là URL tuyệt đối; hoặc bỏ qua | điều phối viên | |
-| 10 | nit | `src/lib/auth/current-user.test.ts:48-50` | Test thời hạn cookie nằm ở cấp file trong test của DAL, khác vị trí `server.test.ts` mà cooking ghi (đã có Ruling) | Chuyển sang `src/lib/supabase/server.test.ts` khi tiện | điều phối viên | |
-| 11 | nit | `src/components/app/account-menu.tsx:40` | `aria-controls={panelId}` trỏ tới phần tử không tồn tại khi menu đóng | Chỉ đặt `aria-controls` khi `open`, hoặc để panel luôn trong DOM với `hidden` | điều phối viên | |
-| 12 | nit | `src/lib/auth/actions.ts:33`, `:53` | Mọi lời gọi `signInWithOtp`/`verifyOtp` đều đi từ server. Trên Supabase hosted, giới hạn theo IP (`sign_in_sign_ups`, `token_verifications`) sẽ tính theo IP của server Next chứ không theo người dùng. Local không ảnh hưởng | Ghi vào rủi ro của E08-US01 (staging): kiểm giới hạn và SMTP riêng trước khi mở cho người dùng | điều phối viên | |
-| 13 | nit | `src/lib/supabase/proxy-session.ts:25-31` | Chưa có test cho đường làm mới access token hết hạn qua proxy, tức đường thật sự giữ phiên sau 1 giờ (`jwt_expiry = 3600`) | Có thể bổ sung E2E: đăng nhập, xóa cookie access token hoặc đặt `jwt_expiry` ngắn, rồi vào `/settings` vẫn vào được | điều phối viên | |
+| 1 | major | `src/app/auth/confirm/route.ts` (cũ) | `GET /auth/confirm` tiêu thụ token. Trình quét link email công ty làm chết cả link lẫn mã; còn có login CSRF không cần bấm | Trang có nút xác nhận + server action, POST mới gọi `verifyOtp` | implementer | **đã sửa**. `route.ts` đã xóa. `src/app/auth/confirm/page.tsx:21-33` kiểm `token_hash`/`type` và render form (sai tham số → `/login?error=link`), `noindex, nofollow` (`:10-13`), `searchParams` nằm trong `Suspense`. `src/lib/auth/actions.ts:85-100` kiểm lại tham số; `redirect` nằm ngoài `try`; lỗi/throw → `/login?error=link`; `next` qua `safeNextPath`. E2E: ca link thành công và link hỏng có bước bấm nút. Ca mới "GET link hai lần…" dùng `request` riêng (không cookie), kiểm GET trả 200 ở `/auth/confirm`, có `noindex`, chưa có cookie phiên, bấm xong vào `/settings` |
+| 2 | major | AC1 | Chưa có bằng chứng Google, Safari desktop, Safari iOS | Kiểm tay, ghi kết quả vào `implement-report.md`, `pr-body.md` | điều phối viên (bạn kiểm tay) | **hoãn (chờ kiểm tay)**. PR giữ nháp theo quyết định. Khi kiểm Safari nhớ đi cả đường link mới: mở link → bấm nút |
+| 3 | minor | `src/lib/observability/sentry-options.ts` | `request.url`, `query_string`, `referer` có thể mang token sang Sentry | Cắt query/hash, xóa `query_string`, `referer`; thêm test | điều phối viên | **đã sửa** (`sentry-options.ts:8-13`, test `sentry-options.test.ts:27-35`). Breadcrumb chưa được lọc, xem #14 |
+| 4 | minor | `src/proxy.ts`, `src/app/login/page.tsx` | `/login` ngoài matcher, làm mới token ở RSC không ghi được cookie | Thêm `/login` vào matcher, `requireSession: false` | điều phối viên | **đã sửa**. `src/proxy.ts:6,9`; `proxy-session.ts:9` (thiếu env → `next()`, không lặp chuyển hướng), `:34` (không chuyển hướng khi chưa đăng nhập). Chưa có unit cho nhánh `requireSession: false`, nhưng mọi E2E đi qua `/login` khi chưa đăng nhập nên đã phủ |
+| 5 | minor | `src/lib/supabase/server.ts`, `proxy-session.ts` | Cookie phiên `httpOnly: false` | Bật `httpOnly` | điều phối viên | **đã sửa**. `SESSION_COOKIE_OPTIONS` (`client.ts:13`) dùng ở `server.ts:11` và `proxy-session.ts:13`. `@supabase/ssr` gộp với `DEFAULT_COOKIE_OPTIONS` (`cookies.js:223-230`), `maxAge` vẫn 400 ngày. E2E kiểm `httpOnly`. Còn thiếu `secure`, xem #17 |
+| 6 | minor | `src/app/login/login-form.tsx` | Lỗi `?error=` nằm cuối thẻ | Đưa lên đầu `EmailStep` | điều phối viên | **đã sửa** (`login-form.tsx:28`). E2E link hỏng vẫn tìm thấy alert trong `main` |
+| 7 | minor | `src/app/login/login-form.tsx` | Ô nhập thiếu `aria-invalid`/`aria-describedby` | Gắn id cho alert, nối với ô | điều phối viên | **đã sửa** (`:38`, `:67`; id `login-email-error`, `login-code-error`; thuộc tính bỏ hẳn khi không có lỗi) |
+| 8 | minor | `playwright.config.ts:13-15` | Chú thích ngược với `reuseExistingServer: true` | Sửa chú thích | điều phối viên | **đã sửa** |
+| 9 | nit | `src/lib/auth/next-path.ts:7-10` | URL tuyệt đối khác domain → `/` thay vì `/library` | | điều phối viên | hoãn (bỏ qua theo quyết định) |
+| 10 | nit | `src/lib/auth/current-user.test.ts:48-50` | Test thời hạn cookie đặt sai file | | điều phối viên | hoãn (bỏ qua theo quyết định) |
+| 11 | nit | `src/components/app/account-menu.tsx:40` | `aria-controls` trỏ tới phần tử chưa có | | điều phối viên | hoãn (bỏ qua theo quyết định) |
+| 12 | nit | `src/lib/auth/actions.ts` | Giới hạn theo IP tính theo IP server Next | Ghi vào rủi ro PR / E08-US01 | điều phối viên | hoãn (ghi rủi ro PR theo quyết định) |
+| 13 | nit | `src/lib/supabase/proxy-session.ts` | Chưa test đường làm mới access token hết hạn | | điều phối viên | hoãn (bỏ qua theo quyết định) |
+| 14 | minor | `src/lib/observability/sentry-options.ts:33-35` | Mới, nối tiếp #3. `beforeBreadcrumb` chỉ bỏ `console`/`ui.input`. Breadcrumb `navigation` (`data.from`/`data.to`) và `fetch`/`xhr` (`data.url`, gồm cả POST server action tới `/auth/confirm?token_hash=…`) vẫn giữ nguyên query. Nếu có lỗi phía client trên trang xác nhận trước khi bấm, `token_hash` còn sống đi kèm event lên Sentry. Sau khi bấm thì token đã dùng, hết giá trị. Khả năng thấp vì trang gần như tĩnh | Trong `beforeBreadcrumb`, với `breadcrumb.data` có `url`, `from`, `to` kiểu chuỗi thì gán `value.split(/[?#]/, 1)[0]`. Thêm 1 ca vào `sentry-options.test.ts` (breadcrumb navigation `to: "/auth/confirm?token_hash=x"` → `"/auth/confirm"`) | điều phối viên | mới |
+| 15 | nit | `docs/work/E00-US02/pr-body.md:7`, `docs/context/architecture.md:16` | Mới. Tài liệu vẫn ghi "route `/auth/confirm`" / "server action/route handler", chưa nói xác nhận link phải bấm nút và lý do (trình quét link). Story sau dễ đổi lại thành route GET | Sửa thành "trang `/auth/confirm` có nút, POST server action mới đổi token; GET không tiêu thụ token vì trình quét link email" ở cả hai chỗ | điều phối viên | mới |
+| 16 | nit | `src/app/auth/confirm/page.tsx:21-33` | Mới, rủi ro còn lại của #1. Người đang đăng nhập mở link do người khác gửi (chứa token của tài khoản kẻ xấu), bấm nút là bị chuyển sang tài khoản đó mà không có cảnh báo. Giờ cần nạn nhân tự bấm nên khó khai thác hơn nhiều, và trang không biết email của token trước khi xác minh | Ghi vào rủi ro PR. Tùy chọn: nếu `getCurrentUser()` có người dùng thì hiện thêm dòng "Bạn đang đăng nhập; xác nhận sẽ chuyển sang tài khoản trong thư" | điều phối viên | mới |
+| 17 | nit | `src/lib/supabase/client.ts:13` | Mới. `SESSION_COOKIE_OPTIONS` không đặt `secure`, nên cookie phiên trên production thiếu cờ Secure (mặc định `@supabase/ssr` cũng không đặt). Hosting chỉ chạy HTTPS nên rủi ro thấp | `{ httpOnly: true, secure: process.env.NODE_ENV === "production" }` | điều phối viên | mới |
 
-Mốc diff của vòng này: `0ea2419..c02b5f2`.
+Mốc diff của vòng này: `c02b5f2..51d5695`.
 
 ## Kiểm tra UI
 
-Reviewer chỉ kiểm lại một phần. Playwright MCP trong phiên này không có thao tác click, và profile trình duyệt đã đăng nhập sẵn tài khoản `ui-…@test.local`. Đã xác nhận: người đã đăng nhập mở `/login?next=%2Fsettings` thì về `/settings`, mở `/login?error=link` thì về `/library` (chuyển hướng phía client sau khi stream, vỏ `/login` có nháy qua). Cấu trúc a11y của thanh trên, `/library` và `/settings` khớp spec. Bản sửa L1 (ô mã 24 px) và L2 (ẩn lỗi mã cũ sau khi gửi lại) có E2E kiểm trong ca "mã sai hiện hướng dẫn nhận mã mới". Ảnh trong `screens/` chụp trước hai bản sửa này.
+Reviewer mở `/auth/confirm?token_hash=khong-hop-le&type=email&next=%2F%2Fevil.com` ở 375 px bằng Playwright MCP và chỉ xem, không bấm. Kết quả:
+
+- Tiêu đề trang "Xác nhận đăng nhập · NóiĐi".
+- Logo, h1, đoạn mô tả và một nút "Xác nhận đăng nhập" nằm trong khung thẻ giống `/login`.
+- Console không có lỗi hay cảnh báo.
+- Mở bằng GET không chuyển hướng và không làm đổi phiên.
+
+Không chụp lại 768/1280 px vì bố cục dùng đúng khung `max-w-md` của `/login`.
 
 | Màn hình | 375 px | 768 px | 1280 px | Ghi chú |
 | --- | --- | --- | --- | --- |
-| `/login` mặc định | đạt | đạt | đạt | theo kiểm tra UI 2026-11-06 |
-| `/login?error=link` | lệch nhỏ | lệch nhỏ | lệch nhỏ | lỗi nằm cuối thẻ, không ở trên khối email (#6) |
-| `/login` bước mã, mã sai, gửi lại | đạt | đạt | đạt | L1, L2 đã sửa, có E2E kiểm |
-| `/library`, menu tài khoản, `/library?notice=no-admin` | đạt | đạt | đạt | L3 (logo 36 px) giữ theo spec "logo cỡ hiện có" |
-| `/settings` | đạt | đạt | đạt | |
-| `/admin` | đạt | đạt | đạt | `robots noindex, nofollow`, không có thanh trên đúng spec |
+| `/auth/confirm` | đạt | không kiểm | không kiểm | khung thẻ và token giống `/login` |
+| `/login?error=link` | đạt (theo E2E) | | | lỗi đã lên đầu khối (#6) |
 
 ## Quyết định của chủ dự án (2026-11-06)
 
@@ -79,3 +85,10 @@ Reviewer chỉ kiểm lại một phần. Playwright MCP trong phiên này khôn
 - #5: **bật `httpOnly: true`** cho cookie phiên — điều phối viên sửa.
 - #3, #4, #6, #7, #8: điều phối viên sửa. Implementer **không** sửa các file: `src/lib/observability/sentry-options*.ts`, `src/proxy.ts`, `src/lib/supabase/proxy-session.ts`, `src/lib/supabase/server.ts`, `src/app/login/login-form.tsx`, `playwright.config.ts`.
 - #9–#13: nit, bỏ qua; #12 ghi vào rủi ro PR.
+
+## Sau vòng 2 (điều phối viên)
+
+- #14 đã sửa: `scrubBreadcrumb` cắt query/hash ở `data.url|from|to` (+ test).
+- #15 đã sửa: `architecture.md` và `pr-body.md` nêu GET `/auth/confirm` không tiêu thụ token và lý do.
+- #16: ghi vào rủi ro PR. #17 đã sửa: `secure: NODE_ENV === "production"`.
+- Xác minh: lint types test ĐẠT; e2e 7 đạt / 1 skip.

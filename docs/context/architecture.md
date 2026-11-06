@@ -13,7 +13,7 @@
 - Vitest (unit), pytest (pipeline), GitHub Actions CI (`web`: lint, kiểu, test, schema, build; `pipeline`: pytest). Node 24.
 - Chưa triển khai: chỉ chạy local. Vercel + Supabase staging ở E08-US01, production ở E08-US02.
 - Supabase local (CLI 2.121.0 qua npm, Docker): 12 bảng có RLS trong `supabase/migrations/`, test pgTAP trong `supabase/tests/`, seed 2 bài trong `supabase/seed/`; kiểu DB ở `src/lib/supabase/database.types.ts` (CI job `db` kiểm tra lệch).
-- Auth: `@supabase/ssr` chạy ở server, `src/proxy.ts` làm mới phiên và chặn lạc quan khi chưa đăng nhập; quyền admin được kiểm tra tại DAL `src/lib/auth/session.ts` qua bảng `admin_user` + RPC `is_admin()`. Email link/mã 6 số và Google dùng server action/route handler; mẫu thư trong `supabase/templates/`. Playwright auth ở `tests/e2e/`, chạy local với Supabase, chưa chạy trong CI.
+- Auth: `@supabase/ssr` chạy ở server, `src/proxy.ts` làm mới phiên và chặn lạc quan khi chưa đăng nhập; quyền admin được kiểm tra tại DAL `src/lib/auth/session.ts` qua bảng `admin_user` + RPC `is_admin()`. Email link/mã 6 số và Google dùng server action/route handler; `/auth/confirm` là trang có nút, chỉ POST (server action) mới gọi `verifyOtp` — GET không được tiêu thụ token vì trình quét link của email công ty mở link trước người dùng; mẫu thư trong `supabase/templates/`. Playwright auth ở `tests/e2e/`, chạy local với Supabase, chưa chạy trong CI.
 - **Next.js 16.4 khác dữ liệu huấn luyện của agent.** Trước khi dùng API Next.js (route, cache, metadata, server actions…), đọc hướng dẫn trong `node_modules/next/dist/docs/`.
 
 ## Kiến trúc đích
