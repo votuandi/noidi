@@ -3,6 +3,7 @@ id: E00-US02
 status: implemented
 implementer: codex
 updated: 2026-11-05
+pr: https://github.com/votuandi/noidi/pull/10
 ---
 
 # Cooking · E00-US02 · Đăng nhập, hồ sơ học và vai trò admin
