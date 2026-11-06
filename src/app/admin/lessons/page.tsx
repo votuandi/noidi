@@ -8,6 +8,9 @@ import type { ProductionLessonSummary } from "@/features/admin/content-dir";
 import { AdminPage } from "@/features/admin/components/admin-page";
 import { ScriptBadge } from "@/features/admin/components/script-badge";
 import { StateNotice } from "@/features/admin/components/state-notice";
+import { LessonGroupTabs } from "@/features/admin/components/lesson-group-tabs";
+import { SystemLessonList } from "@/features/admin/components/system-lesson-list";
+import { parseGroup, parseStatusFilter } from "@/features/admin/review";
 
 const loading = <div className="h-28 animate-pulse rounded-2xl bg-mist motion-reduce:animate-none" aria-hidden />;
 const columns = ["lesson", "cefr", "accents", "script", "updated"] as const;
@@ -56,9 +59,24 @@ async function ListHeading() {
   </div>;
 }
 
-export default function LessonsPage() {
+async function LessonGroups({ searchParams }: Pick<PageProps<"/admin/lessons">, "searchParams">) {
+  const query = await searchParams;
+  const group = parseGroup(query.group);
+  const status = parseStatusFilter(query.status);
+  return <>
+    <LessonGroupTabs group={group} status={status} />
+    {group === "system" ? <>
+      <p className="text-base text-ink-soft">{adminCopy.review.description}</p>
+      <Suspense key={status ?? "all"} fallback={loading}><SystemLessonList status={status} /></Suspense>
+    </> : <>
+      <Suspense fallback={loading}><ListHeading /></Suspense>
+      <Suspense fallback={loading}><LessonList /></Suspense>
+    </>}
+  </>;
+}
+
+export default function LessonsPage({ searchParams }: PageProps<"/admin/lessons">) {
   return <AdminPage title={adminCopy.lessons} breadcrumb={[{ label: adminCopy.admin, href: "/admin/dashboard" }, { label: adminCopy.lessons }]}>
-    <Suspense fallback={loading}><ListHeading /></Suspense>
-    <Suspense fallback={loading}><LessonList /></Suspense>
+    <Suspense fallback={loading}><LessonGroups searchParams={searchParams} /></Suspense>
   </AdminPage>;
 }
