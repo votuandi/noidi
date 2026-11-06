@@ -1,6 +1,6 @@
 ---
 id: E01-US08
-status: approved
+status: implemented
 implementer: codex
 updated: 2026-11-06
 ---
@@ -195,7 +195,7 @@ Breadcrumb: `Quản trị`, `Bài học` → `/admin/lessons`, `<title hoặc sl
 
 ### Bước 1 — Trạng thái kịch bản khớp pipeline
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/admin/script-state.ts`, `script-state.test.ts`; sửa `pipeline/tests/test_lesson_approval.py`.
 - **Tạo ra:** `canonicalJson(value: unknown): string` (sắp khóa đệ quy, mảng giữ thứ tự, rồi `JSON.stringify`); `scriptContentHash(script: Record<string, unknown>): string` (bỏ `status`, `approval`; sha256 hex qua `node:crypto`); `scriptState(script: Record<string, unknown>): ScriptState` (logic như mục 2). Không `server-only` (để unit test được).
 - **Test TS:** đọc fixture `pipeline/tests/fixtures/approval/approved-script.json` → `scriptContentHash` === `approval.sha256`, `scriptState` === `"approved"`; thêm `"x"` vào `lines[0].text` → `"modified"`; `status: "draft"` → `"draft"`; `status: "approved"` không có `approval` → `"modified"`; đổi thứ tự khóa không đổi hash.
@@ -205,7 +205,7 @@ Breadcrumb: `Quản trị`, `Bài học` → `/admin/lessons`, `<title hoặc sl
 
 ### Bước 2 — Đọc thư mục nội dung và URL theo dõi (thuần)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/admin/content-dir.ts` (+ test), `src/features/admin/monitoring-links.ts` (+ test). Không `server-only`; dùng `node:fs/promises`, `node:path`, `yaml` (`parse`).
 - **Tạo ra:**
   - `resolveContentRoot(env: string | undefined, cwd: string): string` — trống → `content/lessons`; tuyệt đối giữ nguyên; tương đối → `path.resolve(cwd, env)`.
@@ -220,7 +220,7 @@ Breadcrumb: `Quản trị`, `Bài học` → `/admin/lessons`, `<title hoặc sl
 
 ### Bước 3 — DAL server-only
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/admin/data.ts` — dòng đầu `import "server-only";`.
 - **Dùng:** `requireAdmin(nextPath: string): Promise<CurrentUser>` (`src/lib/auth/session.ts`), `createServerSupabaseClient()` (`src/lib/supabase/server.ts`), các hàm bước 1–2. **Tạo ra:** 4 hàm ở mục 5. Mỗi hàm gọi `requireAdmin` **đầu tiên**. Root = `resolveContentRoot(process.env.NOIDI_CONTENT_DIR, process.cwd())`. `getMonitoringLinks` cũng gọi `requireAdmin("/admin/dashboard")` (async).
 - **Skill:** `react-best-practices`: `server-cache-react` (bọc `listProductionLessons` bằng `cache()` của React để dashboard + layout không đọc đĩa hai lần), `async-parallel`.
@@ -229,7 +229,7 @@ Breadcrumb: `Quản trị`, `Bài học` → `/admin/lessons`, `<title hoặc sl
 
 ### Bước 4 — Khai báo menu và chuỗi
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/admin/nav.ts` (+ test), `src/content/admin.ts`.
 - **Tạo ra:** `type AdminNavItem = { label: string; href: \`/admin/${string}\`; icon: LucideIcon }`; `export const adminNav: readonly AdminNavItem[] = [{ "Tổng quan", "/admin/dashboard", LayoutDashboard }, { "Bài học", "/admin/lessons", BookText }]` (label lấy từ `adminCopy`); `isActiveNavItem(pathname: string, href: string): boolean` — bằng nhau hoặc `pathname.startsWith(href + "/")`. Ghi chú đầu file: "Story sau thêm mục: thêm một phần tử vào đây và tạo page.tsx tương ứng."
 - `src/content/admin.ts`: `export const adminCopy = { … }` chứa **mọi** chuỗi ở mục 6 (chép chính xác), các hàm nhỏ cho chuỗi có tham số (vd `scriptCommand(slug)`).
@@ -239,7 +239,7 @@ Breadcrumb: `Quản trị`, `Bài học` → `/admin/lessons`, `<title hoặc sl
 
 ### Bước 5 — Layout, menu, ngăn kéo, khung trang
 
-- [ ] Xong
+- [x] Xong
 - **File (tạo trong `src/features/admin/components/`):** `admin-nav-links.tsx` (`"use client"`, `usePathname`, đọc `adminNav` trực tiếp — không truyền icon qua props từ server), `admin-sidebar.tsx` (server; `AdminSidebar({ footer }: { footer: ReactNode })`), `admin-account.tsx` (server, async: `getCurrentUser()`; null hoặc không admin → `null`; ngược lại email + 2 hành động — **không** redirect ở đây), `admin-drawer.tsx` (`"use client"`; `AdminDrawer({ children }: { children: ReactNode })` — nút ☰ + `<dialog>`; children là sidebar do server render), `admin-page.tsx` (`AdminPage({ title, breadcrumb, children }: { title: string; breadcrumb: { label: string; href?: string }[]; children: ReactNode })`), `state-notice.tsx`, `script-badge.tsx` (`ScriptBadge`, `StepBadge`). Tạo `src/app/admin/layout.tsx` ghép các phần theo mục 6; `AdminAccount` bọc `Suspense` (fallback `div.h-24 rounded-xl bg-mist animate-pulse motion-reduce:animate-none`).
 - **Skill:** `composition-patterns`: `children-over-render-props` (drawer nhận sidebar làm children), `avoid-boolean-props` (`tone` thay vì `isError`); `react-best-practices`: `rendering-hoist-jsx`, `bundle-barrel-imports` (import icon từng cái từ `lucide-react`).
 - **Kiểm tra xong bước:** `node scripts/agents/verify.mjs lint types` → đạt.
@@ -247,7 +247,7 @@ Breadcrumb: `Quản trị`, `Bài học` → `/admin/lessons`, `<title hoặc sl
 
 ### Bước 6 — `/admin` và Dashboard
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/admin/page.tsx` (thay toàn bộ: chỉ `redirect("/admin/dashboard")` từ `next/navigation`, bỏ `metadata` riêng); `src/app/admin/dashboard/page.tsx`.
 - **Làm gì:** trang không async; `AdminPage` + 3 khối, mỗi khối là async server component trong `Suspense` riêng gọi hàm DAL tương ứng (song song). Sau đó grep `adminDescription`, `authCopy.app.back` trong `src/`; xóa khóa không còn ai dùng khỏi `src/content/auth.ts`.
 - **Kiểm tra xong bước:** `node scripts/agents/verify.mjs lint types test` → đạt.
@@ -255,7 +255,7 @@ Breadcrumb: `Quản trị`, `Bài học` → `/admin/lessons`, `<title hoặc sl
 
 ### Bước 7 — Bài học và chi tiết bài
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/admin/lessons/page.tsx`, `src/app/admin/lessons/[slug]/page.tsx`.
 - **Làm gì:** chi tiết: page không async, nhận `params: Promise<{ slug: string }>` (dùng `PageProps<"/admin/lessons/[slug]">`), truyền promise vào component con trong `Suspense`; con `await params`, gọi `getProductionLesson(slug)`; `not-found` → `notFound()`. `AdminPage` (breadcrumb + title) nằm trong component con vì title phụ thuộc dữ liệu. `metadata` tĩnh `{ title: "Bài học · Quản trị · NóiĐi" }`.
 - **Kiểm tra xong bước:** `node scripts/agents/verify.mjs lint types test build` → đạt (build bắt lỗi Cache Components).
