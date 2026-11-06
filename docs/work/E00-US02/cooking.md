@@ -1,6 +1,6 @@
 ---
 id: E00-US02
-status: approved
+status: implemented
 implementer: codex
 updated: 2026-11-05
 ---
@@ -152,7 +152,7 @@ Chung: chỉ token trong `design-system.md`; focus dùng viền toàn cục (kh�
 
 ### Bước 1 — Token, component nền, chuỗi chữ
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/globals.css` (thêm vào `@theme inline` sau `--color-sun`: `--color-good: #16a34a; --color-warn: #d97706; --color-bad: #dc2626;`), `docs/context/design-system.md` (chuyển 3 màu từ "đề xuất" vào bảng chính, ghi "thêm ở E00-US02"), `src/components/ui/button.tsx` (prop `type?: "button" | "submit"`, mặc định `"button"`), `src/components/logo.tsx` (props `href = "#top"`, `label = \`${site.name}, về đầu trang\``; dùng `next/link` khi `href` bắt đầu bằng `/`, giữ `<a>` cho `#…`).
 - **Tạo ra:** `src/content/auth.ts` export `authCopy` (`as const`) chứa đúng các chuỗi sau (khóa tự đặt):
   - Login: "Đăng nhập NóiĐi" · "Lưu tiến độ và học tiếp trên mọi thiết bị." · "Đăng nhập bằng Google" · "Đang chuyển tới Google…" · "hoặc" · "Email" · "ban@congty.com" · "Gửi link đăng nhập" · "Đang gửi…" · "Chưa có tài khoản? Nhập email là tự tạo." · "Đã gửi thư tới" · "Bấm link trong thư, hoặc nhập mã 6 số dưới đây." · "Mã 6 số" · "Đăng nhập" · "Đang kiểm tra…" · "Gửi lại thư" · "Đã gửi lại thư." · "Dùng email khác"
@@ -163,7 +163,7 @@ Chung: chỉ token trong `design-system.md`; focus dùng viền toàn cục (kh�
 
 ### Bước 2 — Hàm thuần: `next`, state đăng nhập
 
-- [ ] Xong
+- [x] Xong
 - **Tạo ra:** `src/lib/auth/next-path.ts`:
   - `export const DEFAULT_NEXT_PATH = "/library"`
   - `export function safeNextPath(raw: unknown): string` — trả path nội bộ (`pathname + search`) hoặc `DEFAULT_NEXT_PATH`. Luật: không phải chuỗi / rỗng / dài > 512 → mặc định. Bắt đầu bằng `/` → ứng viên; ngược lại thử `new URL(raw)`, chỉ nhận `http:`/`https:`, ứng viên = `pathname + search` (bỏ origin — redirect luôn theo origin của request hiện tại). Chuẩn hóa: `new URL(candidate, "http://noidi.invalid")` phải có `origin === "http://noidi.invalid"`, kết quả `pathname + search` không bắt đầu bằng `//`. Path bắt đầu bằng `/login` hoặc `/auth/` → mặc định (tránh vòng lặp).
@@ -179,7 +179,7 @@ Chung: chỉ token trong `design-system.md`; focus dùng viền toàn cục (kh�
 
 ### Bước 3 — Client Supabase server và proxy
 
-- [ ] Xong
+- [x] Xong
 - **Code hiện tại:** `src/lib/supabase/client.ts` có `createPublicSupabaseClient()` tự đọc env và ném lỗi.
 - **Tạo ra:** trong `client.ts`: `export function getSupabasePublicEnv(): { url: string; key: string } | null` (thiếu một trong hai → `null`); `createPublicSupabaseClient` dùng nó, giữ nguyên thông báo lỗi.
 - **Tạo ra:** `src/lib/supabase/server.ts`: `export async function createServerSupabaseClient(): Promise<AppSupabaseClient>` — `getSupabasePublicEnv()` null → ném `Error` như `client.ts`; `createServerClient<Database>(url, key, { cookies: { getAll, setAll } })` với `cookies()` của `next/headers`; `setAll` bọc `try/catch` rỗng có chú thích (Server Component không ghi được cookie; proxy đã làm mới). Không truyền `cookieOptions`.
@@ -194,7 +194,7 @@ Chung: chỉ token trong `design-system.md`; focus dùng viền toàn cục (kh�
 
 ### Bước 4 — Lớp truy cập dữ liệu (DAL)
 
-- [ ] Xong
+- [x] Xong
 - **Tạo ra:** `src/lib/auth/current-user.ts` (không import `next/*`, để test được):
   - `export type CurrentUser = { id: string; email: string; isAdmin: boolean }`
   - `export async function loadCurrentUser(client: AppSupabaseClient): Promise<CurrentUser | null>` — `getClaims()` ném lỗi, có `error`, hoặc thiếu `claims.sub` chuỗi → `null`. `email` = `claims.email` nếu là chuỗi, không thì `""`. `isAdmin` = `(await client.rpc("is_admin")).data === true`; rpc có `error` hoặc ném → `false`.
@@ -210,7 +210,7 @@ Chung: chỉ token trong `design-system.md`; focus dùng viền toàn cục (kh�
 
 ### Bước 5 — Server action và route handler
 
-- [ ] Xong
+- [x] Xong
 - **Dùng:** `safeNextPath`, `normalizeEmail`, `normalizeCode`, `mapSendError`, `LoginState`, `createServerSupabaseClient`, `isGoogleSignInEnabled`.
 - **Tạo ra:** `src/lib/auth/actions.ts` (`"use server"` đầu file; chỉ export hàm async):
   - `sendEmailLink(prev: LoginState, formData: FormData): Promise<LoginState>` — email sai → `{ ...prev, step: "email", error: "invalid-email", resent: false }`. Tạo client (ném → `error: "config"`). `emailRedirectTo` = `new URL(safeNextPath(formData.get("next")), origin).toString()` với `origin = (await headers()).get("origin")` nếu là URL http(s) hợp lệ, không thì bỏ `emailRedirectTo` (Supabase dùng `site_url`). `signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo } })`. Lỗi → `{ step: prev.step, email, error: mapSendError(error), resent: false }`. Thành công → `{ step: "code", email, error: null, resent: prev.step === "code" }`.
@@ -225,7 +225,7 @@ Chung: chỉ token trong `design-system.md`; focus dùng viền toàn cục (kh�
 
 ### Bước 6 — Trang `/login`
 
-- [ ] Xong
+- [x] Xong
 - **Tạo ra:** `src/app/login/page.tsx` (server): `metadata.title = "Đăng nhập · NóiĐi"`. Vỏ tĩnh (logo, tiêu đề, mô tả) ngoài Suspense; trong `<Suspense fallback={skeleton}>` component `LoginGate({ searchParams })` await `searchParams`, `getCurrentUser()` có → `redirect(safeNextPath(next))`; không có → `<LoginForm next={safeNextPath(next)} initialError={loginErrorFromParam(error)} />`.
 - **Tạo ra:** `src/app/login/login-form.tsx` (`"use client"`): props `{ next: string; initialError: LoginError | null }`. Ba `useActionState`: `sendEmailLink`, `verifyEmailCode`, `signInWithGoogle` (mỗi cái `initialLoginState`). Bước hiện tại = `code` khi state gửi thư có `step === "code"` và người dùng chưa bấm "Dùng email khác" (state client `editingEmail`). Mỗi form có `<input type="hidden" name="next" value={next} />`; form mã có thêm email ẩn. Chữ, trạng thái theo mục 6.
 - **Skill:** `react-best-practices`: `rerender-derived-state` (bước hiện tại suy ra từ state, không `useEffect` đồng bộ); `composition-patterns`: `architecture-avoid-boolean-props` (tách `EmailStep` / `CodeStep` thay vì cờ boolean).
@@ -234,7 +234,7 @@ Chung: chỉ token trong `design-system.md`; focus dùng viền toàn cục (kh�
 
 ### Bước 7 — Khung app, menu, `/library`, `/settings`
 
-- [ ] Xong
+- [x] Xong
 - **Dùng:** `getCurrentUser`, `requireUser`, `signOut`, `authCopy`.
 - **Tạo ra:** các file theo mục 6. `searchParams` và mọi lời gọi DAL nằm trong component con bọc `<Suspense>`; không `await` ở đầu `layout`/`page`.
 - **Skill:** `react-best-practices`: `async-suspense-boundaries`, `server-serialization` (chỉ truyền `email`, `isAdmin` xuống client); `composition-patterns`: `patterns-children-over-render-props`.
@@ -243,7 +243,7 @@ Chung: chỉ token trong `design-system.md`; focus dùng viền toàn cục (kh�
 
 ### Bước 8 — Cổng `/admin`
 
-- [ ] Xong
+- [x] Xong
 - **Dùng:** `requireAdmin("/admin")`.
 - **Làm gì:** theo mục 6. Nội dung admin chỉ render sau khi `requireAdmin` trả về; không có server action nào trong trang này.
 - **Kiểm tra xong bước:** `node scripts/agents/verify.mjs lint types` → ĐẠT.
@@ -251,7 +251,7 @@ Chung: chỉ token trong `design-system.md`; focus dùng viền toàn cục (kh�
 
 ### Bước 9 — Lệnh cấp quyền, tài liệu
 
-- [ ] Xong
+- [x] Xong
 - **Tạo ra:** `supabase/scripts/admin-role.mjs` — `node supabase/scripts/admin-role.mjs <grant|revoke> <email> [--note <chữ>]`. Đọc `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY` từ `process.env`; thiếu → in "Thiếu NEXT_PUBLIC_SUPABASE_URL hoặc SUPABASE_SECRET_KEY (xem .env.example)", exit 1. Sai cú pháp → in hướng dẫn, exit 2. Tìm user bằng `auth.admin.listUsers({ page, perPage: 200 })` lặp tới hết, so email không phân biệt hoa thường; không thấy → "Chưa có tài khoản <email>. Đăng nhập một lần ở /login rồi chạy lại.", exit 1. `grant` → `upsert({ user_id, note })` vào `admin_user`, in "Đã cấp quyền admin cho <email>." `revoke` → `delete`, in "Đã thu quyền admin của <email>." (0 dòng: "<email> vốn không phải admin."). Lỗi Supabase → in `error.message`, exit 1. Client tạo với `{ auth: { persistSession: false, autoRefreshToken: false } }`.
 - **Sửa:** `package.json` scripts: `"admin:grant": "node --env-file-if-exists=.env.local supabase/scripts/admin-role.mjs grant"`, `"admin:revoke": "node --env-file-if-exists=.env.local supabase/scripts/admin-role.mjs revoke"`, `"e2e": "playwright test"`.
 - **Tạo:** `supabase/.env.example` với 3 biến Google (giá trị giả) + chú thích "chép thành supabase/.env". `.env.example`: thêm một dòng chú thích trỏ tới `supabase/.env.example` cho Google.
@@ -262,7 +262,7 @@ Chung: chỉ token trong `design-system.md`; focus dùng viền toàn cục (kh�
 
 ### Bước 10 — Playwright
 
-- [ ] Xong
+- [x] Xong
 - **Tạo:** `playwright.config.ts`: nạp `.env.local` bằng `process.loadEnvFile(".env.local")` khi file tồn tại; `testDir: "tests/e2e"`, `fullyParallel: false`, `workers: 1`, `retries: 0`, `use: { baseURL: "http://localhost:8050", trace: "retain-on-failure" }`, `projects: [{ name: "chromium", use: devices["Desktop Chrome"] }]`, `webServer: { command: "npm run dev", url: "http://localhost:8050", reuseExistingServer: true, timeout: 120_000 }`.
 - **Tạo:** `tests/e2e/helpers/auth.ts`: `uniqueEmail(tag: string): string` (`e2e-${tag}-${Date.now()}@test.local`); `latestEmail(to: string, after: Date): Promise<{ html: string; text: string }>` (thăm dò Mailpit mục 2 mỗi 250 ms, tối đa 10 s, chỉ nhận thư `Created >= after`); `loginLink(html): string` (href chứa `/auth/confirm?`, thay `&amp;` → `&`); `loginCode(text): string`; `loginWithCode(page, email, path = "/login"): Promise<void>`; `runAdminRole(action: "grant" | "revoke", email)` gọi `execFileSync(process.execPath, ["--env-file-if-exists=.env.local", "supabase/scripts/admin-role.mjs", action, email])`; `profileCount(userEmail)` dùng supabase-js + `SUPABASE_SECRET_KEY` (tìm user rồi đếm `profile`).
 - **Tạo:** `tests/e2e/e00-us02-auth.spec.ts` với các ca ở mục 8 (tên test tiếng Việt).
