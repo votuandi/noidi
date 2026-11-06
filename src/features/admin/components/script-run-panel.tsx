@@ -62,7 +62,7 @@ export function ScriptRunPanel({ slug, hasScript, options, latest }: PanelProps)
     <dialog ref={dialog} aria-labelledby="regenerate-title" className="m-auto w-full max-w-md rounded-3xl bg-white p-6 backdrop:bg-ink/40">
       <h2 id="regenerate-title" className="font-display text-2xl font-bold text-ink">{copy.confirmTitle}</h2><p className="mt-4 text-base text-ink-soft">{copy.confirmBody}</p>
       <div className="mt-6 flex flex-wrap gap-3"><button ref={cancel} type="button" autoFocus onClick={() => dialog.current?.close()} className="inline-flex min-h-11 items-center rounded-full border border-ink/20 px-5 font-semibold text-ink">{copy.cancel}</button>
-        <Button tone="blue" disabled={pending} onClick={() => { if (force.current) force.current.value = "1"; form.current?.requestSubmit(); dialog.current?.close(); }}>{copy.confirm}</Button></div>
+        <Button tone="blue" disabled={pending} onClick={() => { if (force.current) force.current.value = "1"; form.current?.requestSubmit(); if (force.current) force.current.value = "0"; dialog.current?.close(); }}>{copy.confirm}</Button></div>
     </dialog>
   </div>;
 }

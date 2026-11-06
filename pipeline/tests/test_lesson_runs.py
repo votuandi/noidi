@@ -53,3 +53,18 @@ def test_heartbeat(tmp_path):
         while read_lock(tmp_path)["heartbeatAt"] == before and time.monotonic() < deadline:
             time.sleep(0.02)
         assert read_lock(tmp_path)["heartbeatAt"] > before
+
+
+def test_empty_lock_counts_as_live_until_old(tmp_path):
+    import os
+    lock = tmp_path / ".pipeline/lock.json"
+    lock.parent.mkdir()
+    lock.write_text("", encoding="utf-8")
+    with pytest.raises(RunLocked):
+        with script_run(tmp_path, run_id=None, source="cli", provider="gemini", model="m", effort="low", force=False):
+            pass
+    old = time.time() - 120
+    os.utime(lock, (old, old))
+    with script_run(tmp_path, run_id=None, source="cli", provider="gemini", model="m", effort="low", force=False) as run:
+        run.fail("x", False)
+    assert [row["result"] for row in history(tmp_path)] == ["interrupted", "failed"]

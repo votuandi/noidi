@@ -30,3 +30,9 @@ it("spawn lỗi dọn khóa và lưu thất bại", async () => {
   await expect(readFile(path.join(root, "test/.pipeline/lock.json"))).rejects.toMatchObject({ code: "ENOENT" });
   expect((await readRunState(root, "test")).history[0]).toMatchObject({ result: "failed", retryable: false });
 });
+it("khóa rỗng vừa tạo vẫn được coi là đang chạy", async () => {
+  const folder = path.join(root, "test", ".pipeline"); await mkdir(folder, { recursive: true });
+  await writeFile(path.join(folder, "lock.json"), "");
+  expect(await startScriptRun(root, "test", params)).toMatchObject({ ok: false });
+  expect(mock.spawn).not.toHaveBeenCalled();
+});

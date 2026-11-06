@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { appendFile, mkdir, open, readFile, unlink } from "node:fs/promises";
+import { appendFile, mkdir, open, readFile, stat, unlink } from "node:fs/promises";
 import path from "node:path";
 import { pipelineEnv, pipelinePrefix, UV_MISSING } from "./run";
 import type { RunEntry, RunLock } from "./types";
@@ -14,7 +14,8 @@ async function readLock(file: string): Promise<Partial<RunLock> | null> {
     return value && typeof value === "object" && !Array.isArray(value) ? value : {};
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-    return {};
+    // File vừa tạo bằng "wx" có thể còn rỗng: tuổi của file thay cho heartbeat.
+    try { return { heartbeatAt: (await stat(file)).mtime.toISOString() }; } catch { return null; }
   }
 }
 function entry(lock: Partial<RunLock>, now: Date, result: RunEntry["result"], message: string): RunEntry {

@@ -44,7 +44,7 @@ export function BriefForm({ mode, slug, initial, focusOptions, hasScript }: {
       <input {...attrs(name)} maxLength={maxLength} required={required} value={value(name)} onChange={(e) => update(name, e.target.value)} />
     </Field>;
   }
-  const known = new Set(["slug", "title", "topic", "situation", "cefr", "form", "speakers", "focus", "wpm", "notes",
+  const known = new Set([...(mode === "create" ? ["slug"] : []), "title", "topic", "situation", "cefr", "form", "speakers", "focus", "wpm", "notes",
     ...Array.from({ length: count }, (_, i) => ["name", "accent", "role"].map((key) => `speakers.${i}.${key}`)).flat()]);
   return <form action={action} className="flex max-w-2xl flex-col gap-6">
     <input type="hidden" name="mode" value={mode} />

@@ -32,7 +32,12 @@ def read_lock(lesson_dir):
     except FileNotFoundError:
         return None
     except (ValueError, UnicodeError):
-        return {}
+        # File vừa tạo bằng O_EXCL có thể còn rỗng: tuổi của file thay cho heartbeat.
+        try:
+            mtime = (lesson_dir / ".pipeline/lock.json").stat().st_mtime
+        except FileNotFoundError:
+            return None
+        return {"heartbeatAt": datetime.fromtimestamp(mtime, timezone.utc).isoformat().replace("+00:00", "Z")}
 
 
 def lock_is_stale(lock, now):

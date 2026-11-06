@@ -106,7 +106,7 @@ export async function getScriptTab(slug: string) {
   }
   let report: Report | null = null;
   let checkError: string | null = null;
-  if (lesson.kind === "ok" && lesson.data.scriptData && !runs.active) {
+  if (pipelineEnabled() && lesson.kind === "ok" && lesson.data.scriptData && !runs.active) {
     const checked = await runPipeline<{ state: "draft" | "approved" | "modified"; report: Report }>(["check", slug, "--json", "--no-write", "--root", root]);
     if (checked.ok) { report = checked.report; lesson.data.script = checked.state; }
     else checkError = checked.error;
