@@ -103,8 +103,8 @@ test("cổng admin và menu cập nhật sau khi cấp rồi thu quyền", async
   runAdminRole("grant", email);
   try {
     await page.goto("/admin");
-    await expect(page).toHaveURL("http://localhost:8050/admin");
-    await expect(page.getByRole("heading", { name: "Quản trị", exact: true })).toBeVisible();
+    await expect(page).toHaveURL("http://localhost:8050/admin/dashboard");
+    await expect(page.getByRole("heading", { name: "Tổng quan", exact: true })).toBeVisible();
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
     await page.goto("/library");
     await account().click();
