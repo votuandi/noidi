@@ -5,6 +5,7 @@
 //   node scripts/agents/verify.mjs                  -> lint, types, test, schema, seed, skills, pipeline, build
 //   node scripts/agents/verify.mjs types lint       -> chỉ các bước nêu tên
 //   node scripts/agents/verify.mjs db              -> pgTAP + kiểu DB (cần Docker, npm run db:start)
+//   node scripts/agents/verify.mjs e2e             -> Playwright (cần Supabase local, không chạy mặc định)
 //
 // In mỗi bước một dòng đạt/lỗi, kèm 60 dòng cuối khi lỗi. Mã thoát: 0 đạt · 1 có bước lỗi · 2 sai tham số.
 
@@ -30,10 +31,11 @@ const STEPS = {
   skills: [["scripts/agents/sync-skills.mjs", "--check"]],
   // Cần Docker và Supabase local đang chạy (npm run db:start); không chạy được trong sandbox Codex.
   db: [[SUPABASE, "test", "db"], ["supabase/scripts/db-types.mjs", "--check"]],
+  e2e: [["node_modules/@playwright/test/cli.js", "test"]],
   pipeline: [[PYTHON, "-m", "pytest"]],
   build: [[NEXT, "build"]],
 };
-const DEFAULT_STEPS = Object.keys(STEPS).filter((n) => n !== "db");
+const DEFAULT_STEPS = Object.keys(STEPS).filter((n) => n !== "db" && n !== "e2e");
 
 const names = process.argv.slice(2);
 const unknown = names.filter((n) => !(n in STEPS));
