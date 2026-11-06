@@ -42,11 +42,11 @@ Tab `/admin/lessons/[slug]/audio`. **Chưa kiểm** bằng e2e/ui-verifier ở 3
 
 ### Trước khi merge
 
-- [ ] Review đạt (PR đã bỏ nháp) — không merge PR nháp
+- [x] Review đạt (PR đã bỏ nháp) — không merge PR nháp
 - [ ] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
 
 ### Review
 
-Chưa review.
+`approved` sau 2 vòng (story-reviewer, opus). Vòng 1: 1 blocker (import alias làm hỏng test route), 1 major (e2e ẩn danh gặp 307 của proxy), 5 minor, 1 nit — đã sửa blocker, major và 4 minor; hoãn #6 (làm chặt `test_align`) và #8 (chuỗi UI viết cứng). Vòng 2: không phát hiện mới. Chi tiết: `docs/work/E01-US02/review.md`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
