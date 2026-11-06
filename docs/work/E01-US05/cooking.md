@@ -1,6 +1,6 @@
 ---
 id: E01-US05
-status: approved
+status: implemented
 implementer: codex
 updated: 2026-11-06
 ---
@@ -152,7 +152,7 @@ Chữ cố định (đưa vào `adminCopy.review`):
 
 ### Bước 1 — Hàm thuần và chuỗi
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/admin/review.ts` (tạo, không `server-only`), `review.test.ts`, `src/content/admin.ts` (thêm khối `review` vào `adminCopy`).
 - **Tạo ra:**
   - Hằng số/kiểu mục 4.
@@ -166,7 +166,7 @@ Chữ cố định (đưa vào `adminCopy.review`):
 
 ### Bước 2 — DAL đọc bài hệ thống
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/admin/data.ts` (sửa, thêm cạnh `getLessonStatusCounts`).
 - **Tạo ra:**
   - `listSystemLessons(status: LessonStatus | null): Promise<{ kind: "ok"; data: SystemLessonSummary[] } | { kind: "error" }>` — `requireAdmin("/admin/lessons")`; select `id, slug, title, cefr, accent, duration_ms, status, version, updated_at`, `.eq("status", status)` khi có, `order("updated_at", { ascending: false })`; lỗi/exception → `error`.
@@ -178,7 +178,7 @@ Chữ cố định (đưa vào `adminCopy.review`):
 
 ### Bước 3 — Server action
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/admin/lessons/system/actions.ts`, `actions.test.ts`.
 - **Dùng:** `requireAdmin`, `createServerSupabaseClient` (`@/lib/supabase/server`), `revalidatePath` (`next/cache`), `reviewErrorMessage`, `CHECKLIST_KEYS`, `SOURCES`, `LICENSES`, `ReviewActionState`.
 - **Làm gì:** theo mục 5. Checkbox không gửi = `false`. Không đọc email/người làm từ form (RPC lấy từ phiên).
@@ -193,7 +193,7 @@ Chữ cố định (đưa vào `adminCopy.review`):
 
 ### Bước 4 — Danh sách và lọc
 
-- [ ] Xong
+- [x] Xong
 - **File:** `lesson-status-badge.tsx` (`LessonStatusBadge({ status }: { status: LessonStatus })`), `lesson-group-tabs.tsx` (`LessonGroupTabs({ group, status }: { group: "production" | "system"; status: LessonStatus | null })`), `system-lesson-list.tsx` (async server `SystemLessonList({ status })`), sửa `src/app/admin/lessons/page.tsx`.
 - **Code hiện tại:** `LessonsPage()` không nhận props, render `ListHeading` + `LessonList` trong `Suspense`. Đổi thành `LessonsPage({ searchParams }: PageProps<"/admin/lessons">)`; một async component con trong `Suspense` `await searchParams`, gọi `parseGroup`/`parseStatusFilter`, render tab + nhóm tương ứng (cacheComponents: không await searchParams ở cấp page ngoài Suspense).
 - **Skill:** `composition-patterns`: `architecture-avoid-boolean-props` (badge nhận `status`, không nhận cờ); `react-best-practices`: `server-serialization` (truyền tối thiểu xuống client).
@@ -202,7 +202,7 @@ Chữ cố định (đưa vào `adminCopy.review`):
 
 ### Bước 5 — Trang chi tiết
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/admin/lessons/system/[slug]/page.tsx`, `not-found.tsx`, `review-form.tsx` (client: `ReviewForm({ lessonId, version, slug, review, source, license }: …)` dùng `useActionState(saveReview, { status: "idle" })`), `status-actions.tsx` (client: `StatusActions({ lessonId, version, slug, status, blockers }: { …; blockers: string[] })`, hai `useActionState` cho `publishLesson`/`archiveLesson`; đóng dialog khi gửi).
 - **Làm gì:** page theo mẫu `src/app/admin/lessons/[slug]/page.tsx` (component async trong `Suspense`, `params` là Promise); `kind: "not-found"` → `notFound()`; `kind: "error"` → `StateNotice` lỗi DB. Tính `blockers` ở server bằng `publishBlockers`. `key={\`${version}-${updated_at}\`}` cho `ReviewForm` để form đồng bộ sau khi lưu.
 - **Skill:** `react-best-practices`: `rerender-derived-state` (blockers tính ở server, không state); `composition-patterns`: `patterns-explicit-variants` (StatusActions chọn nút theo `status`).
