@@ -1,4 +1,12 @@
 turn_pause_ms: 400
+sentence_pause_ms: 250
+turn_pause_range_ms: [100, 2000]
+tts_rates: [-20, -15, -10, -5, 0, 5, 10, 15, 20]
+trim_lead_ms: 50
+trim_tail_ms: 150
+lufs_target: -16
+lufs_tolerance: 1
+true_peak_max: -1
 rare_zipf: 3.5
 levels:
   A2: {duration_s: [45, 90], wpm: [110, 130], max_sentence_words: 12, rare_ratio: 0.03, natural: null}

@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from noidi_pipeline.lesson.runs import RunLocked, read_lock, script_run
+from noidi_pipeline.lesson.runs import RunLocked, read_lock, script_run, pipeline_run
 from noidi_pipeline.lesson.workflow import write_json_atomic
 
 PARAMS = dict(provider="gemini", model="fake", effort="medium", force=False)
@@ -68,3 +68,40 @@ def test_empty_lock_counts_as_live_until_old(tmp_path):
     with script_run(tmp_path, run_id=None, source="cli", provider="gemini", model="m", effort="low", force=False) as run:
         run.fail("x", False)
     assert [row["result"] for row in history(tmp_path)] == ["interrupted", "failed"]
+
+
+AUDIO = dict(provider="fake", voices={"A": "en-US-AvaNeural"}, ratePct=0, turnPauseMs=400, force=False)
+
+
+def test_audio_lock_and_history(tmp_path):
+    with pipeline_run(tmp_path, kind="audio", fields=AUDIO) as run:
+        lock = read_lock(tmp_path)
+        assert lock["kind"] == "audio"
+        assert all(lock[k] == v for k, v in AUDIO.items())
+        with pytest.raises(RunLocked):
+            with script_run(tmp_path, **PARAMS):
+                pass
+        run.succeed_audio(dict(durationMs=1200, wpm=140, warnings=[{}], characters=30))
+    entry = history(tmp_path)[0]
+    assert entry["durationMs"] == 1200 and entry["warnings"] == 1
+    assert entry["kind"] == "audio" and entry["result"] == "ok"
+    assert "model" not in entry and "errors" not in entry
+
+
+def test_script_blocks_audio(tmp_path):
+    with script_run(tmp_path, **PARAMS):
+        with pytest.raises(RunLocked):
+            with pipeline_run(tmp_path, kind="audio", fields=AUDIO):
+                pass
+
+
+def test_stale_audio(tmp_path):
+    old = datetime.now(timezone.utc) - timedelta(seconds=61)
+    (tmp_path / ".pipeline").mkdir()
+    write_json_atomic(tmp_path / ".pipeline/lock.json", dict(AUDIO, kind="audio", runId="old",
+                      source="cli", startedAt=old.isoformat(), heartbeatAt=old.isoformat()))
+    with script_run(tmp_path, **PARAMS):
+        pass
+    entry = history(tmp_path)[0]
+    assert entry["result"] == "interrupted" and entry["kind"] == "audio" and entry["retryable"]
+    assert entry["durationMs"] is None

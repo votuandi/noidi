@@ -6,6 +6,7 @@ import threading
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from uuid import uuid4
+from typing import Literal
 
 from .workflow import write_json_atomic
 
@@ -66,6 +67,13 @@ def append_run(lesson_dir, entry):
 
 
 def entry_from_lock(lock, now, result, message, retryable):
+    if lock.get("kind", "script") == "audio":
+        return {"runId": lock.get("runId", "unknown"), "kind": "audio", "source": lock.get("source", "cli"),
+                "provider": lock.get("provider", ""), "voices": lock.get("voices", {}),
+                "ratePct": lock.get("ratePct", 0), "turnPauseMs": lock.get("turnPauseMs", 400),
+                "force": lock.get("force", False), "startedAt": lock.get("startedAt", iso(now)), "finishedAt": iso(now),
+                "result": result, "durationMs": None, "wpm": None, "warnings": None, "characters": None,
+                "message": message, "retryable": retryable}
     return {"runId": lock.get("runId", "unknown"), "kind": "script", "source": lock.get("source", "cli"),
             "provider": lock.get("provider", ""), "model": lock.get("model", ""),
             "effort": lock.get("effort", "medium"), "force": lock.get("force", False),
@@ -86,16 +94,21 @@ class RunRecorder:
     def fail(self, message, retryable):
         self.entry = entry_from_lock(self.lock, self.now(), "failed", message, retryable)
 
+    def succeed_audio(self, transcript: dict):
+        self.entry = entry_from_lock(self.lock, self.now(), "ok", None, False)
+        self.entry.update(durationMs=transcript["durationMs"], wpm=transcript["wpm"],
+                          warnings=len(transcript["warnings"]), characters=transcript["characters"])
+
 
 @contextmanager
-def script_run(lesson_dir, *, run_id=None, source="cli", provider, model, effort, force,
-               now=utcnow, heartbeat_s=10.0):
+def pipeline_run(lesson_dir, *, kind: Literal["script", "audio"], fields: dict, run_id=None, source="cli",
+                 now=utcnow, heartbeat_s=10.0):
     folder = lesson_dir / ".pipeline"
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / "lock.json"
     lock = read_lock(lesson_dir)
     if run_id:
-        if lock is None or lock.get("runId") != run_id or lock_is_stale(lock, now()):
+        if lock is None or lock.get("runId") != run_id or lock.get("kind", "script") != kind or lock_is_stale(lock, now()):
             raise RunLocked("Không tìm thấy khóa của lượt chạy này.")
     else:
         if lock is not None:
@@ -103,8 +116,7 @@ def script_run(lesson_dir, *, run_id=None, source="cli", provider, model, effort
                 raise RunLocked(LOCKED)
             append_run(lesson_dir, entry_from_lock(lock, now(), "interrupted", INTERRUPTED, True))
             path.unlink(missing_ok=True)
-        lock = dict(runId=str(uuid4()), kind="script", source="cli", provider=provider, model=model,
-                    effort=effort, force=force, startedAt=iso(now()), heartbeatAt=iso(now()))
+        lock = dict(fields, runId=str(uuid4()), kind=kind, source=source, startedAt=iso(now()), heartbeatAt=iso(now()))
         try:
             fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
         except FileExistsError:
@@ -140,3 +152,11 @@ def script_run(lesson_dir, *, run_id=None, source="cli", provider, model, effort
             current = read_lock(lesson_dir)
             if current is not None and current.get("runId") == lock["runId"]:
                 path.unlink(missing_ok=True)
+
+
+@contextmanager
+def script_run(lesson_dir, *, run_id=None, source="cli", provider, model, effort, force,
+               now=utcnow, heartbeat_s=10.0):
+    with pipeline_run(lesson_dir, kind="script", fields=dict(provider=provider, model=model, effort=effort, force=force),
+                      run_id=run_id, source=source, now=now, heartbeat_s=heartbeat_s) as run:
+        yield run
