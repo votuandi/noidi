@@ -51,6 +51,8 @@ npm run e2e -- e01-us09 e01-us08   # chạy cả khi có và không có cờ
 
 ### Review
 
-Đang review.
+Approved sau 2 vòng (vòng 1: 1 major + 4 minor; đã sửa major và 3 minor, hoãn 1 minor: mất lý do lỗi khi tiến trình con thoát trước khi nhận khóa). Chi tiết: `docs/work/E01-US09/review.md`.
+
+**Lưu ý:** e2e đạt trước bản sửa review (cờ tắt và cờ bật). Sau bản sửa, e2e chưa chạy lại được vì dev server cục bộ ở cổng 8050 bị treo server action đăng nhập (không liên quan code). Unit, pytest, lint, types đạt. Trước khi merge, chạy lại `npm run e2e -- e01-us09 e01-us08` trên server mới, cả có và không có `NOIDI_ADMIN_PIPELINE=1`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
