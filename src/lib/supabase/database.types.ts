@@ -55,14 +55,14 @@ export type Database = {
                   ]
                 },"lesson": {
                   Row: {
-                    "accent": string,"cefr": string,"created_at": string,"duration_ms": number,"id": string,"license": string,"media": NonNullable<Json>,"slug": string,"source": string,"status": string,"title": string,"topic": string,"updated_at": string,"version": number,"wpm": number
+                    "accent": string,"cefr": string,"created_at": string,"duration_ms": number,"id": string,"license": string | null,"media": NonNullable<Json>,"slug": string,"source": string | null,"status": string,"title": string,"topic": string,"updated_at": string,"version": number,"wpm": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "accent": string,"cefr": string,"created_at"?: string,"duration_ms": number,"id"?: string,"license": string,"media": NonNullable<Json>,"slug": string,"source": string,"status"?: string,"title": string,"topic": string,"updated_at"?: string,"version"?: number,"wpm": number
+                    "accent": string,"cefr": string,"created_at"?: string,"duration_ms": number,"id"?: string,"license"?: string | null,"media": NonNullable<Json>,"slug": string,"source"?: string | null,"status"?: string,"title": string,"topic": string,"updated_at"?: string,"version"?: number,"wpm": number
                   }
                   Update: {
-                    "accent"?: string,"cefr"?: string,"created_at"?: string,"duration_ms"?: number,"id"?: string,"license"?: string,"media"?: NonNullable<Json>,"slug"?: string,"source"?: string,"status"?: string,"title"?: string,"topic"?: string,"updated_at"?: string,"version"?: number,"wpm"?: number
+                    "accent"?: string,"cefr"?: string,"created_at"?: string,"duration_ms"?: number,"id"?: string,"license"?: string | null,"media"?: NonNullable<Json>,"slug"?: string,"source"?: string | null,"status"?: string,"title"?: string,"topic"?: string,"updated_at"?: string,"version"?: number,"wpm"?: number
                   }
                   Relationships: [
                     
@@ -101,6 +101,46 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "lesson_progress_lesson_id_fkey"
+      columns: ["lesson_id"]
+isOneToOne: false
+      referencedRelation: "lesson"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"lesson_review": {
+                  Row: {
+                    "lesson_id": string,"listened": boolean,"no_internal": boolean,"source_license": boolean,"tests": boolean,"timing": boolean,"translation": boolean,"updated_at": string,"updated_by": string | null,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "lesson_id": string,"listened"?: boolean,"no_internal"?: boolean,"source_license"?: boolean,"tests"?: boolean,"timing"?: boolean,"translation"?: boolean,"updated_at"?: string,"updated_by"?: string | null,"version": number
+                  }
+                  Update: {
+                    "lesson_id"?: string,"listened"?: boolean,"no_internal"?: boolean,"source_license"?: boolean,"tests"?: boolean,"timing"?: boolean,"translation"?: boolean,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "lesson_review_lesson_id_version_fkey"
+      columns: ["lesson_id","version"]
+isOneToOne: true
+      referencedRelation: "lesson_content"
+      referencedColumns: ["lesson_id","version"]
+    }
+                  ]
+                },"lesson_status_event": {
+                  Row: {
+                    "actor_email": string | null,"actor_id": string | null,"created_at": string,"from_status": string,"id": number,"lesson_id": string,"to_status": string,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_email"?: string | null,"actor_id"?: string | null,"created_at"?: string,"from_status": string,"id"?: never,"lesson_id": string,"to_status": string,"version": number
+                  }
+                  Update: {
+                    "actor_email"?: string | null,"actor_id"?: string | null,"created_at"?: string,"from_status"?: string,"id"?: never,"lesson_id"?: string,"to_status"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "lesson_status_event_lesson_id_fkey"
       columns: ["lesson_id"]
 isOneToOne: false
       referencedRelation: "lesson"
@@ -255,8 +295,20 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "is_admin":
+            "archive_lesson":
+{ Args: { "p_lesson_id": string }; Returns: undefined
+                           },
+"is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"is_commercial_license":
+{ Args: { "p_license": string }; Returns: boolean
+                           },
+"publish_lesson":
+{ Args: { "p_lesson_id": string,"p_version": number }; Returns: undefined
+                           },
+"save_lesson_review":
+{ Args: { "p_items": Json,"p_lesson_id": string,"p_license": string,"p_source": string,"p_version": number }; Returns: undefined
                            }
           }
           Enums: {
