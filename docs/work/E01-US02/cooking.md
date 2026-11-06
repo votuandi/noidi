@@ -3,6 +3,7 @@ id: E01-US02
 status: implemented
 implementer: codex
 updated: 2026-11-06
+pr: https://github.com/votuandi/noidi/pull/15
 ---
 
 # Cooking · E01-US02 · Tạo audio và timestamp từng từ (tab Audio)
