@@ -11,7 +11,7 @@ Story: [E01-US05](https://github.com/votuandi/noidi/blob/story/e01-us05-admin-da
 - [x] Chỉ admin xem và đổi trạng thái; kiểm ở server: `requireAdmin` trong DAL/action, RPC trả 42501 cho người không phải admin (pgTAP `07`, `actions.test.ts`)
 - [x] Nút Xuất bản chỉ bật khi đủ checklist + có nguồn và giấy phép; giấy phép NC/ND bị chặn kèm lý do: `publishBlockers` (Vitest), RPC + CHECK `lesson_published_licensed` (pgTAP)
 - [x] Checklist lưu theo phiên bản: `lesson_review` PK `(lesson_id, version)`, có `stale_version` (pgTAP)
-- [x] Gỡ bài: người đang học dở vẫn đọc được bài và nội dung: policy theo `lesson_progress` (pgTAP)
+- [x] Gỡ bài: người đang học dở vẫn đọc được bài và nội dung: policy theo `lesson_progress`. Người học không tự tạo được tiến độ cho bài chưa published và không đổi được `lesson_id` (pgTAP)
 - [x] Người học/anon không đọc được bài draft/archived (pgTAP `06`, `07`)
 - [ ] Dashboard cập nhật ngay: `revalidatePath("/admin", "layout")` (Vitest); e2e **chưa chạy được**, xem phần Rủi ro
 
@@ -47,6 +47,6 @@ Danh sách (tab nhóm + chip lọc, bảng md+ / thẻ trên mobile) và trang k
 
 ### Review
 
-(chờ)
+Đạt sau 2 vòng (`story-reviewer`). Vòng 1 có 1 blocker: người học tự tạo hoặc sửa `lesson_progress` để đọc được bài archived. Đã sửa bằng policy insert chỉ cho bài published cộng trigger giữ khóa, và thêm 12 ca pgTAP. Còn mở: minor #4 (form reset khi gặp lỗi hiếm, hoãn) và 2 nit ghi chú. Chi tiết ở `docs/work/E01-US05/review.md`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
