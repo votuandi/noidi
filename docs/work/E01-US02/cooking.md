@@ -1,6 +1,6 @@
 ---
 id: E01-US02
-status: approved
+status: implemented
 implementer: codex
 updated: 2026-11-06
 ---
@@ -179,7 +179,7 @@ Chữ (thêm `adminCopy.audioTab` trong `src/content/admin.ts`, chép chính xá
 
 ### Bước 1 — Danh mục giọng, hằng số, đăng ký nhà cung cấp
 
-- [ ] Xong
+- [x] Xong
 - **File:** `data/voices.yaml` (tạo), `data/thresholds.yaml` (sửa), `lesson/tts.py` (tạo); test `pipeline/tests/test_lesson_tts.py`.
 - **voices.yaml** (khóa `azure`, mỗi mục `{id, label, gender: female|male}`, giọng đầu tiên của vùng là mặc định): `en-US`: AvaNeural "Ava (nữ)", AndrewNeural "Andrew (nam)", JennyNeural "Jenny (nữ)", GuyNeural "Guy (nam)"; `en-GB`: SoniaNeural, RyanNeural; `en-AU`: NatashaNeural, WilliamNeural; `en-IN`: NeerjaNeural, PrabhatNeural; `en-SG`: LunaNeural, WayneNeural. `id` đầy đủ dạng `en-IN-NeerjaNeural`.
 - **thresholds.yaml** thêm: `sentence_pause_ms: 250`, `turn_pause_range_ms: [100, 2000]`, `tts_rates: [-20, -15, -10, -5, 0, 5, 10, 15, 20]`, `trim_lead_ms: 50`, `trim_tail_ms: 150`, `lufs_target: -16`, `lufs_tolerance: 1`, `true_peak_max: -1`.
@@ -202,7 +202,7 @@ Chữ (thêm `adminCopy.audioTab` trong `src/content/admin.ts`, chép chính xá
 
 ### Bước 2 — Nhà cung cấp giả và Azure
 
-- [ ] Xong
+- [x] Xong
 - **File:** `lesson/tts_fake.py`, `lesson/tts_azure.py` (tạo); test trong `test_lesson_tts.py`.
 - **Dùng:** `Boundary`, `Clip`, `TtsError` (bước 1).
 - **`FakeTts`** (`name = "fake"`, `sample_rate = 24000`): tách từ bằng `checks.WORD` trên `text.replace("’", "'")`; im lặng đầu 120 ms; mỗi từ là sóng sin 440 Hz biên độ 8000, dài `round((80 + 25 * len(từ)) * 100 / (100 + rate_pct))` ms; giữa hai từ 70 ms im lặng; im lặng cuối 200 ms. Boundary `start/end` = mẫu đầu/cuối của đoạn sóng. Ghi nhận `self.calls: list[tuple[text, voice, rate_pct]]`. Tham số khởi tạo `fail_on: int | None = None` → lần gọi thứ `fail_on` (bắt đầu từ 1) ném `TtsError("Lỗi giả lập.", True)`. Dùng `array("h")` + `math.sin`, không thư viện mới.
@@ -214,7 +214,7 @@ Chữ (thêm `adminCopy.audioTab` trong `src/content/admin.ts`, chép chính xá
 
 ### Bước 3 — Khớp từ, ghép, cảnh báo, trạng thái, duyệt (logic thuần)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `lesson/audio.py` (tạo); test `pipeline/tests/test_lesson_audio.py`.
 - **Dùng:** `Clip`, `Boundary`, `TtsError`; `content_hash`, `gate_or_exit` (`approval.py`); `checks.WORD`; `load_yaml_data`.
 - **Tạo ra:**
@@ -232,7 +232,7 @@ Chữ (thêm `adminCopy.audioTab` trong `src/content/admin.ts`, chép chính xá
 
 ### Bước 4 — ffmpeg
 
-- [ ] Xong
+- [x] Xong
 - **File:** `lesson/ffmpeg.py` (tạo); test `pipeline/tests/test_lesson_audio_ffmpeg.py`.
 - **Tạo ra:** `require_ffmpeg() -> None` (`shutil.which` cho `ffmpeg` và `ffprobe`; thiếu → `AudioError("Không tìm thấy ffmpeg trong PATH; cài ffmpeg rồi thử lại.")`); `write_wav(path, pcm, sample_rate)` (module `wave`, mono 16-bit); `normalize(src: Path, dst: Path, sample_rate: int) -> None` (2 lượt như mục 2, `-ac 1 -c:a pcm_s16le`, giữ `sample_rate`); `encode_m4a(src: Path, dst: Path) -> None` (`-c:a aac -b:a 64k -ac 1 -movflags +faststart`); `measure(path: Path) -> tuple[float, float]` (LUFS, true peak dBTP từ `ebur128=peak=true`, dòng `I:`/`Peak:` cuối). Mọi lệnh: `subprocess.run([...], capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)`, thêm `-hide_banner -nostdin -y`; mã khác 0 → `AudioError("ffmpeg lỗi: <4 dòng cuối stderr>")`.
 - **Test có ffmpeg:** đánh dấu `pytest.mark.skipif(shutil.which("ffmpeg") is None and os.environ.get("NOIDI_REQUIRE_FFMPEG") != "1", ...)` — CI đặt biến này để **không** được bỏ qua. Ca: tín hiệu từ `FakeTts` → `normalize` → `measure` cho −16 ± 1 LUFS; `encode_m4a` → `ffprobe` thấy `codec_name=aac`, `channels=1`.
@@ -241,7 +241,7 @@ Chữ (thêm `adminCopy.audioTab` trong `src/content/admin.ts`, chép chính xá
 
 ### Bước 5 — Một lượt tạo audio
 
-- [ ] Xong
+- [x] Xong
 - **File:** `lesson/audio_workflow.py` (tạo); test trong `test_lesson_audio.py` + tích hợp trong `test_lesson_audio_ffmpeg.py`.
 - **Dùng:** bước 1–4.
 - **Tạo ra:** `generate_audio(folder: Path, script: dict, tts: TtsProvider, *, provider: str, voices: dict[str,str], rate_pct: int, turn_pause_ms: int, run_id: str, now: Callable[[], datetime]) -> dict` (trả transcript đã ghi). Trình tự: `require_ffmpeg()` → kiểm `rate_pct ∈ tts_rates`, `turn_pause_ms` trong `turn_pause_range_ms` (sai → `AudioError("Tốc độ đọc phải là một trong -20…20, bước 5.")` / `AudioError("Khoảng nghỉ phải từ 100 đến 2000 ms.")`) → TTS từng câu theo `voices[line.speaker]` → `align_words` → `assemble` → thư mục tạm `folder/.pipeline/tmp-audio-<run_id>/`: `raw.wav`, `audio.wav` (normalize), `audio.m4a`, `measure(audio.m4a)` → transcript (mục 4; `characters` = tổng `len(text)` các câu; `cefr`/`wpmRange` từ `script["cefr"]` + thresholds; `createdAt` ISO `Z`; `status: "draft"`) ghi vào thư mục tạm (bỏ `raw.wav`) → thay thế: nếu có `audio/` thì đổi tên thành `.pipeline/audio-old-<run_id>`, đổi tên thư mục tạm thành `audio/`, xóa bản cũ; lỗi khi đổi tên → khôi phục bản cũ, ném `AudioError("Không thay được thư mục audio (file đang mở?); đóng trình phát rồi thử lại.")`. `finally`: xóa thư mục tạm nếu còn. Lỗi ở bất kỳ bước nào trước khi thay → `audio/` cũ còn nguyên.
@@ -250,7 +250,7 @@ Chữ (thêm `adminCopy.audioTab` trong `src/content/admin.ts`, chép chính xá
 
 ### Bước 6 — Khóa và lịch sử theo `kind`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `lesson/runs.py` (sửa); `pipeline/tests/test_lesson_runs.py` (thêm ca).
 - **Code hiện tại:** `entry_from_lock` gán cứng `"kind": "script"`; `script_run(lesson_dir, *, run_id, source, provider, model, effort, force, now, heartbeat_s)` tạo khóa `kind="script"`.
 - **Làm gì:** tách `pipeline_run(lesson_dir, *, kind: Literal["script","audio"], fields: dict, run_id=None, source="cli", now=utcnow, heartbeat_s=10.0)` (contextmanager, thân hiện tại của `script_run`, khóa = `dict(runId, kind, source, **fields, startedAt, heartbeatAt)`); `script_run(...)` giữ chữ ký, gọi `pipeline_run(kind="script", fields={provider, model, effort, force})`. `entry_from_lock` đọc `lock.get("kind", "script")`: script → các trường như cũ; audio → `{runId, kind, source, provider, voices, ratePct, turnPauseMs, force, startedAt, finishedAt, result, durationMs: None, wpm: None, warnings: None, characters: None, message, retryable}`. `RunRecorder.succeed_audio(transcript: dict)` điền `durationMs, wpm, warnings=len(transcript["warnings"]), characters`. Khóa đang có của kind khác vẫn chặn (`LOCKED`).
@@ -259,7 +259,7 @@ Chữ (thêm `adminCopy.audioTab` trong `src/content/admin.ts`, chép chính xá
 
 ### Bước 7 — Lệnh CLI
 
-- [ ] Xong
+- [x] Xong
 - **File:** `lesson/cli.py` (sửa); test `pipeline/tests/test_lesson_audio_cli.py` (Typer `CliRunner`, `NOIDI_TTS_FAKE=1`, root tạm có brief + script đã duyệt bằng `approve` của `approval.py`).
 - **Code hiện tại:** mẫu lệnh `script` (dòng ~197: resolve → `script_run` → `run.fail`/`_fail`), `_emit`, `_lesson_dir`, `_read_script`.
 - **Làm gì:**
@@ -272,7 +272,7 @@ Chữ (thêm `adminCopy.audioTab` trong `src/content/admin.ts`, chép chính xá
 
 ### Bước 8 — Kiểu, lịch sử, khởi chạy phía web
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/admin/pipeline/types.ts`, `runs.ts`, `run.ts` (sửa); `src/features/admin/audio-state.ts` + `.test.ts` (tạo); sửa `runs.test.ts`, `types.test.ts`.
 - **Tạo ra:**
   - `types.ts`: `ScriptLock` (= `RunLock` cũ), `AudioLock = { runId; kind: "audio"; source: "web"|"cli"; provider: string; voices: Record<string,string>; ratePct: number; turnPauseMs: number; force: boolean; startedAt; heartbeatAt }`, `RunLock = ScriptLock | AudioLock`; `ScriptRunEntry` (= `RunEntry` cũ), `AudioRunEntry = Omit<AudioLock,"heartbeatAt"> & { finishedAt; result; durationMs: number|null; wpm: number|null; warnings: number|null; characters: number|null; message: string|null; retryable: boolean }`, `RunEntry = ScriptRunEntry | AudioRunEntry`; `VoiceOptions` đúng hình dạng `voices --json` (bỏ `ok`).
@@ -284,7 +284,7 @@ Chữ (thêm `adminCopy.audioTab` trong `src/content/admin.ts`, chép chính xá
 
 ### Bước 9 — Route phát file
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/admin/audio-files.ts` + `.test.ts` (tạo); `src/app/admin/lessons/[slug]/audio/file/[name]/route.ts` (tạo). Đọc trước `node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventions/route.md` (`RouteContext<'/admin/lessons/[slug]/audio/file/[name]'>`).
 - **Tạo ra:** `resolveAudioFile(root: string, slug: string, name: string): { file: string; type: "audio/mp4" | "audio/wav" } | null` (slug qua `isValidSlug`; tên theo mục 5; mọi tên khác, kể cả có `/`, `\`, `..`, `%2F` đã giải mã → `null`); `parseRange(header: string | null, size: number): { start: number; end: number } | null | "invalid"` (chỉ một khoảng `bytes=a-b`, `bytes=a-`, `bytes=-n`; ngoài kích thước/nhiều khoảng → `"invalid"`; không header → `null`).
 - **Route `GET`:** `const user = await getCurrentUser()`; `adminGateRedirect(user, "/admin") !== null` → `new Response(null, { status: 404 })` (không redirect). `resolveAudioFile(contentRoot(), slug, name)` null → 404; `lstat` không phải file thường (symlink, thư mục, ENOENT) → 404; Range `"invalid"` → 416 với `Content-Range: bytes */<size>`; còn lại stream `createReadStream(file, {start, end})` qua `Readable.toWeb`, header như mục 5. Không cần cờ pipeline.
@@ -294,7 +294,7 @@ Chữ (thêm `adminCopy.audioTab` trong `src/content/admin.ts`, chép chính xá
 
 ### Bước 10 — Server action và dữ liệu trang
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/admin/lessons/actions.ts` (+ `actions.test.ts`), `src/features/admin/content-dir.ts`, `src/features/admin/data.ts`.
 - **Dùng:** `gate`, `text`, `errorState`, `unexpected` có sẵn trong `actions.ts`; `startAudioRun`, `getVoiceOptions`, `VOICE_PATTERN`, `runPipeline`, `contentRoot`.
 - **`startAudio(_prev, form)`:** `requireAdmin("/admin/lessons")` → `gate(slug)` → `getVoiceOptions()` (lỗi → `errorState(error)`) → `provider` phải có trong `providers` với `hasKey` (không → `"Nhà cung cấp không hợp lệ hoặc chưa có khóa."`) → `speakerIds = texts(form, "speakerIds")` mỗi id `/^[A-C]$/`, không trùng, 1–3 id; giọng `text(form, \`voice:${id}\`)` khớp `VOICE_PATTERN` và có trong `Object.values(options.voices).flat()` (không → `"Giọng không hợp lệ."`) → `turnPauseMs` số nguyên trong `defaults.pauseRange` (không → `"Khoảng nghỉ phải từ 100 đến 2000 ms."`) → `ratePct` thuộc `defaults.rates` (không → `"Tốc độ đọc không hợp lệ."`) → `startAudioRun(contentRoot(), slug, {..., force: text(form,"force") === "1"})` → `refresh()`.
@@ -308,7 +308,7 @@ Chữ (thêm `adminCopy.audioTab` trong `src/content/admin.ts`, chép chính xá
 
 ### Bước 11 — Giao diện tab Audio
 
-- [ ] Xong
+- [x] Xong
 - **File:** theo bản đồ (bước 11). UI spec ở mục 6.
 - **Làm gì:**
   - `lesson-header.tsx`/`lesson-steps.tsx`: `current: "brief" | "script" | "audio"`; `LessonSteps` nhận thêm `audioState`; Audio thành `Link` tới `/admin/lessons/${slug}/audio` (luôn là link, trang tự hiện trạng thái khóa), có `CircleCheck text-good` + `sr-only` " (đã duyệt)" khi `approved`; Chú thích/Bài test/Đưa lên giữ "Sắp có".
