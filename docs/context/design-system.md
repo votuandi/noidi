@@ -13,15 +13,10 @@ Nguồn: `src/app/globals.css` (`@theme inline`) và các component landing hi�
 | `mist` | `#eaf1ff` | `bg-mist` | Nền thẻ, vùng phụ |
 | `tangerine` | `#ff7a1a` | `bg-tangerine` | Kêu gọi hành động nổi bật, viền focus |
 | `sun` | `#ffc92e` | `bg-sun` | Nhấn phụ, hover của tangerine |
+| `good` | `#16a34a` | `text-good`, `bg-good` | Từ phát âm tốt, đáp án đúng (thêm ở E00-US02) |
+| `warn` | `#d97706` | `text-warn`, `bg-warn` | Từ cần chỉnh (thêm ở E00-US02) |
+| `bad` | `#dc2626` | `text-bad`, `bg-bad` | Từ sai, lỗi (thêm ở E00-US02) |
 | trắng | `#ffffff` | `bg-white` | Nền trang |
-
-Màu trạng thái cho app học (chưa có trong `@theme` — thêm ở story UI đầu tiên):
-
-| Token đề xuất | Hex | Dùng cho |
-| --- | --- | --- |
-| `good` | `#16a34a` | Từ phát âm tốt, đáp án đúng |
-| `warn` | `#d97706` | Từ cần chỉnh |
-| `bad` | `#dc2626` | Từ sai, lỗi |
 
 Luôn kèm biểu tượng hoặc nhãn — không truyền đạt chỉ bằng màu.
 
@@ -58,7 +53,7 @@ Luôn kèm biểu tượng hoặc nhãn — không truyền đạt chỉ bằng 
 | Component | Đường dẫn | Ghi chú |
 | --- | --- | --- |
 | `ButtonLink` | `src/components/button-link.tsx` | Link dạng nút, tone: `orange`, `yellow`, `blue`, `outline`, `ink`, `mist`; dùng chung tone với `Button` |
-| `Button` | `src/components/ui/button.tsx` | Nút thật `type="button"`, cùng tone với `ButtonLink`; cao tối thiểu 52 px, hỗ trợ disabled và reduced motion |
+| `Button` | `src/components/ui/button.tsx` | Nút thật `type="button"` (mặc định) hoặc `submit`, cùng tone với `ButtonLink`; cao tối thiểu 52 px, hỗ trợ disabled và reduced motion |
 | `Reveal`, `Stagger`, `StaggerItem`, `SectionHeading` | `src/components/reveal.tsx` | Chuyển động khi cuộn |
 | `Phone` | `src/components/phone.tsx` | Khung điện thoại minh họa |
 | `Logo` | `src/components/logo.tsx` | |

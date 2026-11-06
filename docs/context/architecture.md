@@ -2,10 +2,10 @@
 
 Đọc file này thay vì đọc cả `docs/plan/03-software-plan.md`. Cập nhật khi một story thay đổi kiến trúc.
 
-## Hiện trạng repo (2026-11-03)
+## Hiện trạng repo (2026-11-05)
 
 - Một app **Next.js 16.4** (App Router, React 19.3, TypeScript, Tailwind CSS v4 qua `@tailwindcss/turbopack`) ở **thư mục gốc**, mã trong `src/`.
-- Mới có landing page: `src/app/page.tsx`, các section trong `src/components/`, nội dung chữ trong `src/content/landing.ts`.
+- Landing page: `src/app/page.tsx`, các section trong `src/components/`, nội dung chữ trong `src/content/landing.ts`; trang đăng nhập và khung ứng dụng học đã có, thư viện/admin đang là trang tạm.
 - `next.config.ts` bật `cacheComponents` và `partialPrefetching`.
 - PostHog EU + Sentry qua `instrumentation*.ts`; `src/lib/analytics/` quản lý sự kiện có kiểu, lọc runtime và thời gian học; hướng dẫn tại `docs/context/analytics.md`.
 - npm workspaces: `packages/lesson-schema/` (`@noidi/lesson-schema`) — `lesson.schema.json` (draft-07) là nguồn chuẩn; `src/lesson.generated.ts` sinh tự động; `validateLesson()` dùng Ajv.
@@ -13,7 +13,7 @@
 - Vitest (unit), pytest (pipeline), GitHub Actions CI (`web`: lint, kiểu, test, schema, build; `pipeline`: pytest). Node 24.
 - Chưa triển khai: chỉ chạy local. Vercel + Supabase staging ở E08-US01, production ở E08-US02.
 - Supabase local (CLI 2.121.0 qua npm, Docker): 12 bảng có RLS trong `supabase/migrations/`, test pgTAP trong `supabase/tests/`, seed 2 bài trong `supabase/seed/`; kiểu DB ở `src/lib/supabase/database.types.ts` (CI job `db` kiểm tra lệch).
-- Chưa có: đăng nhập, E2E.
+- Auth: `@supabase/ssr` chạy ở server, `src/proxy.ts` làm mới phiên và chặn lạc quan khi chưa đăng nhập; quyền admin được kiểm tra tại DAL `src/lib/auth/session.ts` qua bảng `admin_user` + RPC `is_admin()`. Email link/mã 6 số và Google dùng server action/route handler; `/auth/confirm` là trang có nút, chỉ POST (server action) mới gọi `verifyOtp` — GET không được tiêu thụ token vì trình quét link của email công ty mở link trước người dùng; mẫu thư trong `supabase/templates/`. Playwright auth ở `tests/e2e/`, chạy local với Supabase, chưa chạy trong CI.
 - **Next.js 16.4 khác dữ liệu huấn luyện của agent.** Trước khi dùng API Next.js (route, cache, metadata, server actions…), đọc hướng dẫn trong `node_modules/next/dist/docs/`.
 
 ## Kiến trúc đích

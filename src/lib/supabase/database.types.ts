@@ -25,7 +25,21 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "daily_activity": {
+            "admin_user": {
+                  Row: {
+                    "granted_at": string,"note": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "granted_at"?: string,"note"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "granted_at"?: string,"note"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"daily_activity": {
                   Row: {
                     "date": string,"lessons_done": number,"minutes": number,"sentences_shadowed": number,"user_id": string
                   }
@@ -241,7 +255,9 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            [_ in never]: never
+            "is_admin":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           }
           }
           Enums: {
             [_ in never]: never

@@ -22,6 +22,25 @@ npm run db:reset      # dựng lại DB từ migration + seed 2 bài mẫu (audi
 npx supabase status   # lấy URL và khóa để điền .env.local
 ```
 
+### Đăng nhập và quyền admin (local)
+
+Mở `http://localhost:8050/login`, nhập email để nhận link hoặc mã 6 số. Thư local nằm ở Mailpit: `http://127.0.0.1:54324`. Lần đăng nhập đầu tự tạo tài khoản và hồ sơ học.
+
+Tài khoản phải đăng nhập một lần trước khi cấp quyền. Các lệnh đọc `NEXT_PUBLIC_SUPABASE_URL` và `SUPABASE_SECRET_KEY` từ `.env.local`:
+
+```bash
+npm run admin:grant -- you@example.com
+npm run admin:revoke -- you@example.com
+# Có thể ghi chú khi cấp quyền:
+npm run admin:grant -- you@example.com --note "Quản trị nội dung"
+```
+
+Để bật Google, tạo OAuth client loại **Web application** trong Google Cloud Console, đặt redirect URI là `http://127.0.0.1:54321/auth/v1/callback`. Chép `supabase/.env.example` thành `supabase/.env`, điền client ID/secret rồi khởi động lại Supabase bằng `npm run db:stop && npm run db:start`. File `supabase/.env` chỉ nằm ở máy local.
+
+Thử Safari iOS trên cùng mạng LAN: chạy `npx next dev -p 8050 -H 0.0.0.0`, mở `http://<IP-LAN>:8050/login` trên điện thoại, nhập email, đọc mã 6 số trong Mailpit trên laptop rồi gõ mã vào điện thoại. Link trong thư trỏ về `localhost` nên không mở được trên điện thoại. Kiểm tra thêm đăng xuất và đăng nhập lại trên Safari desktop; thử Google sau khi cấu hình OAuth thật.
+
+Chạy E2E Chromium bằng `npm run e2e` sau `npm run db:start`; cần `.env.local` có đủ URL, publishable key và secret key. Playwright tự mở dev server port 8050 hoặc dùng server đang chạy. E2E hiện chạy local, chưa đưa vào CI.
+
 Kiểm tra toàn bộ trước khi mở PR — lint, kiểu, unit test, schema bài học, seed, pytest:
 
 ```bash
@@ -38,6 +57,9 @@ npm run check
 | `npm run db:types` | Sinh `src/lib/supabase/database.types.ts` sau khi thêm migration |
 | `npm run db:check` | pgTAP + kiểu DB khớp migration; cần DB đang chạy |
 | `npm run db:stop` | Dừng Supabase local |
+| `npm run admin:grant -- <email> [--note "ghi chú"]` | Cấp admin cho tài khoản đã đăng nhập |
+| `npm run admin:revoke -- <email>` | Thu quyền admin |
+| `npm run e2e` | Playwright Chromium cho auth; cần Supabase local |
 | `uv --directory pipeline run noidi validate <lesson.json>` | Kiểm tra một bài theo schema |
 | `npm run build` | Build production |
 
