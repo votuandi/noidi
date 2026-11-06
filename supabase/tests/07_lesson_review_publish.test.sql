@@ -1,5 +1,5 @@
 begin;
-select plan(24);
+select plan(36);
 
 -- A: admin; B: người học đang học dở bài r-archived; C: người học khác.
 insert into auth.users (id, email) values
@@ -34,10 +34,17 @@ select throws_ok($$insert into public.lesson_review (lesson_id, version) values 
 select throws_ok($$insert into public.lesson_status_event (lesson_id, version, from_status, to_status) values ('11111111-1111-4111-8111-111111111111', 1, 'draft', 'published')$$, '42501', null, 'người học không ghi thẳng lịch sử');
 select is((select count(*)::int from public.lesson_review), 0, 'người học không đọc lesson_review');
 
+select lives_ok($$update public.lesson_progress set position_ms = 500 where lesson_id = '22222222-2222-4222-8222-222222222222'$$, 'người đang học dở vẫn cập nhật tiến độ bài archived');
+select throws_ok($$update public.lesson_progress set lesson_id = '11111111-1111-4111-8111-111111111111' where lesson_id = '22222222-2222-4222-8222-222222222222'$$, '42501', null, 'không đổi được lesson_id của tiến độ');
+update public.lesson set title = 'x' where slug = 'r-archived';
+
 set local request.jwt.claims = '{"sub":"cccccccc-cccc-4ccc-8ccc-cccccccccccc","role":"authenticated"}';
+select throws_ok($$insert into public.lesson_progress (user_id, lesson_id, step) values ('cccccccc-cccc-4ccc-8ccc-cccccccccccc', '22222222-2222-4222-8222-222222222222', 'listen')$$, '42501', null, 'người học không tự tạo tiến độ cho bài archived');
+select throws_ok($$insert into public.lesson_progress (user_id, lesson_id, step) values ('cccccccc-cccc-4ccc-8ccc-cccccccccccc', '11111111-1111-4111-8111-111111111111', 'listen')$$, '42501', null, 'người học không tự tạo tiến độ cho bài draft');
 select is((select count(*)::int from public.lesson where status <> 'published'), 0, 'người học không có progress không thấy bài archived');
 select is((select count(*)::int from public.lesson_content where payload = '{"archived":true}'::jsonb), 0, 'người học không có progress không thấy nội dung archived');
 reset role;
+select is((select title from public.lesson where slug = 'r-archived'), 'Đã gỡ', 'người học không sửa thẳng bảng lesson');
 
 set local role anon;
 set local request.jwt.claims = '{"role":"anon"}';
@@ -61,6 +68,15 @@ select lives_ok($$select public.save_lesson_review('11111111-1111-4111-8111-1111
 select lives_ok($$select public.publish_lesson('11111111-1111-4111-8111-111111111111', 1)$$, 'đủ điều kiện → xuất bản');
 select results_eq($$select from_status, to_status, actor_email from public.lesson_status_event where lesson_id = '11111111-1111-4111-8111-111111111111'$$,
   $$values ('draft'::text, 'published'::text, 'admin@test.local'::text)$$, 'ghi lịch sử kèm người làm');
+select throws_ok($$select public.publish_lesson('11111111-1111-4111-8111-111111111111', 1)$$, 'P0001', 'invalid_transition', 'không xuất bản lại bài đang published');
+select throws_ok($$select public.save_lesson_review('11111111-1111-4111-8111-111111111111', 1, '{"listened":true}'::jsonb, null, null)$$, 'P0001', 'invalid_items', 'checklist thiếu khóa → từ chối');
+select throws_ok($$select public.save_lesson_review('11111111-1111-4111-8111-111111111111', 1,
+  '{"listened":true,"timing":true,"translation":true,"tests":true,"source_license":true,"no_internal":true}'::jsonb, 'cc-licensed', 'cc-by-nc')$$, '23514', null, 'bài published không đổi sang giấy phép NC');
+select lives_ok($$select public.save_lesson_review('11111111-1111-4111-8111-111111111111', 1,
+  '{"listened":false,"timing":true,"translation":true,"tests":true,"source_license":true,"no_internal":true}'::jsonb, 'cc-licensed', 'cc-by')$$, 'bỏ tick sau khi xuất bản');
+select is((select status from public.lesson where slug = 'r-draft'), 'published', 'bỏ tick không gỡ bài');
+select lives_ok($$select public.archive_lesson('11111111-1111-4111-8111-111111111111')$$, 'admin gỡ bài published');
+select throws_ok($$select public.archive_lesson('11111111-1111-4111-8111-111111111111')$$, 'P0001', 'invalid_transition', 'không gỡ bài đã gỡ');
 reset role;
 
 -- Phiên bản mới: checklist làm lại.

@@ -304,6 +304,9 @@ isOneToOne: false
 "is_commercial_license":
 { Args: { "p_license": string }; Returns: boolean
                            },
+"lesson_is_published":
+{ Args: { "p_lesson_id": string }; Returns: boolean
+                           },
 "publish_lesson":
 { Args: { "p_lesson_id": string,"p_version": number }; Returns: undefined
                            },

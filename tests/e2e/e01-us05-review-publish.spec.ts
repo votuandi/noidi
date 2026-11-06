@@ -65,6 +65,12 @@ test("admin gỡ bài, lưu checklist và xuất bản lại; người học kh�
     await page.goto("/admin/dashboard");
     await expect(await archivedCounter(page)).toHaveText(String(initialArchived));
 
+    // Trả checklist về trống để chạy lại test mà không cần db:reset.
+    await page.goto("/admin/lessons/system/standup-delay-b1");
+    for (const checkbox of await checkboxes.all()) await checkbox.uncheck();
+    await page.getByRole("button", { name: "Lưu checklist", exact: true }).click();
+    await expect(page.getByText("Đã lưu checklist.", { exact: true })).toBeVisible();
+
     await page.context().clearCookies();
     await loginWithCode(page, uniqueEmail("learner-review-denied"));
     await page.goto("/admin/lessons/system/standup-delay-b1");

@@ -24,6 +24,9 @@ as $$
   select coalesce(p_license in ('owned', 'consent', 'contract', 'public-domain', 'cc-by', 'cc-by-sa'), false);
 $$;
 
+revoke execute on function public.is_commercial_license(text) from public, anon;
+grant execute on function public.is_commercial_license(text) to authenticated, service_role;
+
 alter table public.lesson add constraint lesson_published_licensed check (
   status <> 'published' or (source is not null and public.is_commercial_license(license)));
 
@@ -72,6 +75,43 @@ revoke all on public.lesson_review, public.lesson_status_event from anon;
 revoke insert, update, delete, truncate, references, trigger on public.lesson_review, public.lesson_status_event from authenticated;
 
 -- Người học đang học dở đọc được bài đã gỡ ---------------------------------------
+-- Policy đọc bài archived tin vào lesson_progress, nên lesson_progress phải không tự tạo được cho bài
+-- chưa xuất bản và không đổi được lesson_id/user_id của dòng đã có (nếu không, ai cũng tự mở khóa bài đã gỡ).
+
+-- Security definer để không đi qua RLS của lesson (policy archived của lesson đọc lesson_progress → đệ quy).
+create or replace function public.lesson_is_published(p_lesson_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (select 1 from public.lesson where id = p_lesson_id and status = 'published');
+$$;
+
+revoke execute on function public.lesson_is_published(uuid) from public, anon;
+grant execute on function public.lesson_is_published(uuid) to authenticated;
+
+drop policy "lesson_progress: chủ nhân thêm" on public.lesson_progress;
+create policy "lesson_progress: chủ nhân thêm cho bài published" on public.lesson_progress
+  for insert to authenticated
+  with check ((select auth.uid()) = user_id and public.lesson_is_published(lesson_id));
+
+create or replace function public.lesson_progress_keep_keys()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.user_id is distinct from old.user_id or new.lesson_id is distinct from old.lesson_id then
+    raise exception 'lesson_progress_keys_immutable' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger lesson_progress_keep_keys before update on public.lesson_progress
+  for each row execute function public.lesson_progress_keep_keys();
 
 create policy "lesson: người đang học đọc bài archived" on public.lesson
   for select to authenticated

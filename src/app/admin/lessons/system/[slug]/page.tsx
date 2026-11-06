@@ -18,7 +18,7 @@ async function SystemLesson({ params }: Pick<PageProps<"/admin/lessons/system/[s
   const { slug } = await params;
   const result = await getSystemLesson(slug);
   if (result.kind === "not-found") notFound();
-  if (result.kind === "error") return <AdminPage title={copy.info} breadcrumb={[{ label: adminCopy.admin, href: "/admin/dashboard" }, { label: adminCopy.lessons, href: "/admin/lessons?group=system" }]}>
+  if (result.kind === "error") return <AdminPage title={slug} breadcrumb={[{ label: adminCopy.admin, href: "/admin/dashboard" }, { label: adminCopy.lessons, href: "/admin/lessons?group=system" }]}>
     <StateNotice tone="error" action={<ButtonLink tone="mist" href={`/admin/lessons/system/${slug}`}>{adminCopy.reload}</ButtonLink>}>{adminCopy.databaseError}</StateNotice>
   </AdminPage>;
   const { lesson, transcript, hasContent, review, events } = result.data;

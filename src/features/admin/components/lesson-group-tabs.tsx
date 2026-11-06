@@ -12,7 +12,7 @@ export function LessonGroupTabs({ group, status }: { group: "production" | "syst
     {group === "system" ? <nav aria-label={adminCopy.review.filterLabel} className="mt-4 flex flex-wrap gap-2">
       {([null, "draft", "published", "archived"] as const).map((value) => <Link key={value ?? "all"}
         href={`/admin/lessons?group=system${value ? `&status=${value}` : ""}`} aria-current={status === value ? "page" : undefined}
-        className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-medium ${status === value ? "border-azure bg-azure text-white" : "border-ink/20 text-ink"}`}>{value ? adminCopy.statuses[value] : adminCopy.review.all}</Link>)}
+        className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-medium ${status === value ? "border-azure bg-azure text-white" : "border-ink/20 text-ink hover:border-ink/40 hover:bg-mist"}`}>{value ? adminCopy.statuses[value] : adminCopy.review.all}</Link>)}
     </nav> : null}
   </div>;
 }
