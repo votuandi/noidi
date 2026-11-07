@@ -1,0 +1,405 @@
+{
+  "version": 1,
+  "recordings": {
+    "s01-correct": {
+      "errors": [],
+      "checked": false,
+      "notes": ""
+    },
+    "s01-error": {
+      "errors": [
+        {
+          "index": 2,
+          "word": "fixed",
+          "type": "final_consonant"
+        },
+        {
+          "index": 3,
+          "word": "the",
+          "type": "other"
+        }
+      ],
+      "checked": false,
+      "notes": ""
+    },
+    "s02-correct": {
+      "errors": [],
+      "checked": false,
+      "notes": ""
+    },
+    "s02-error": {
+      "errors": [
+        {
+          "index": 2,
+          "word": "updated",
+          "type": "final_consonant"
+        },
+        {
+          "index": 5,
+          "word": "endpoints",
+          "type": "final_consonant"
+        }
+      ],
+      "checked": false,
+      "notes": ""
+    },
+    "s03-correct": {
+      "errors": [],
+      "checked": false,
+      "notes": ""
+    },
+    "s03-error": {
+      "errors": [
+        {
+          "index": 2,
+          "word": "tests",
+          "type": "final_consonant"
+        },
+        {
+          "index": 5,
+          "word": "without",
+          "type": "other"
+        }
+      ],
+      "checked": false,
+      "notes": ""
+    },
+    "s04-correct": {
+      "errors": [],
+      "checked": false,
+      "notes": ""
+    },
+    "s04-error": {
+      "errors": [
+        {
+          "index": null,
+          "word": null,
+          "type": "choppy"
+        }
+      ],
+      "checked": false,
+      "notes": ""
+    },
+    "s05-correct": {
+      "errors": [],
+      "checked": false,
+      "notes": ""
+    },
+    "s05-error": {
+      "errors": [
+        {
+          "index": 6,
+          "word": "validation",
+          "type": "stress"
+        },
+        {
+          "index": 9,
+          "word": "afternoon",
+          "type": "stress"
+        }
+      ],
+      "checked": false,
+      "notes": ""
+    },
+    "s06-correct": {
+      "errors": [],
+      "checked": false,
+      "notes": ""
+    },
+    "s06-error": {
+      "errors": [
+        {
+          "index": 3,
+          "word": "needs",
+          "type": "final_consonant"
+        },
+        {
+          "index": 5,
+          "word": "approvals",
+          "type": "final_consonant"
+        }
+      ],
+      "checked": false,
+      "notes": ""
+    },
+    "s07-correct": {
+      "errors": [],
+      "checked": false,
+      "notes": ""
+    },
+    "s07-error": {
+      "errors": [
+        {
+          "index": 3,
+          "word": "approved",
+          "type": "final_consonant"
+        },
+        {
+          "index": 6,
+          "word": "deploy",
+          "type": "stress"
+        }
+      ],
+      "checked": false,
+      "notes": ""
+    },
+    "s08-correct": {
+      "errors": [],
+      "checked": false,
+      "notes": ""
+    },
+    "s08-error": {
+      "errors": [
+        {
+          "index": 5,
+          "word": "other",
+          "type": "other"
+        },
+        {
+          "index": 9,
+          "word": "tasks",
+          "type": "final_consonant"
+        }
+      ],
+      "checked": false,
+      "notes": ""
+    },
+    "s09-correct": {
+      "errors": [],
+      "checked": false,
+      "notes": ""
+    },
+    "s09-error": {
+      "errors": [
+        {
+          "index": null,
+          "word": null,
+          "type": "choppy"
+        }
+      ],
+      "checked": false,
+      "notes": ""
+    },
+    "s10-correct": {
+      "errors": [],
+      "checked": false,
+      "notes": ""
+    },
+    "s10-error": {
+      "errors": [
+        {
+          "index": 1,
+          "word": "must",
+          "type": "final_consonant"
+        },
+        {
+          "index": 3,
+          "word": "mandatory",
+          "type": "stress"
+        }
+      ],
+      "checked": false,
+      "notes": ""
+    },
+    "s11-correct": {
+      "errors": [],
+      "checked": false,
+      "notes": ""
+    },
+    "s11-error": {
+      "errors": [
+        {
+          "index": 9,
+          "word": "work",
+          "type": "final_consonant"
+        },
+        {
+          "index": 10,
+          "word": "email",
+          "type": "final_consonant"
+        }
+      ],
+      "checked": false,
+      "notes": ""
+    },
+    "s12-correct": {
+      "errors": [],
+      "checked": false,
+      "notes": ""
+    },
+    "s12-error": {
+      "errors": [
+        {
+          "index": null,
+          "word": null,
+          "type": "choppy"
+        }
+      ],
+      "checked": false,
+      "notes": ""
+    },
+    "s13-correct": {
+      "errors": [],
+      "checked": false,
+      "notes": ""
+    },
+    "s13-error": {
+      "errors": [
+        {
+          "index": 10,
+          "word": "required",
+          "type": "final_consonant"
+        },
+        {
+          "index": 11,
+          "word": "field",
+          "type": "final_consonant"
+        }
+      ],
+      "checked": false,
+      "notes": ""
+    },
+    "s14-correct": {
+      "errors": [],
+      "checked": false,
+      "notes": ""
+    },
+    "s14-error": {
+      "errors": [
+        {
+          "index": 0,
+          "word": "exactly",
+          "type": "stress"
+        },
+        {
+          "index": 8,
+          "word": "accounts",
+          "type": "final_consonant"
+        }
+      ],
+      "checked": false,
+      "notes": ""
+    },
+    "s15-correct": {
+      "errors": [],
+      "checked": false,
+      "notes": ""
+    },
+    "s15-error": {
+      "errors": [
+        {
+          "index": null,
+          "word": null,
+          "type": "choppy"
+        }
+      ],
+      "checked": false,
+      "notes": ""
+    },
+    "s16-correct": {
+      "errors": [],
+      "checked": false,
+      "notes": ""
+    },
+    "s16-error": {
+      "errors": [
+        {
+          "index": 6,
+          "word": "launch",
+          "type": "final_consonant"
+        },
+        {
+          "index": 12,
+          "word": "module",
+          "type": "stress"
+        }
+      ],
+      "checked": false,
+      "notes": ""
+    },
+    "s17-correct": {
+      "errors": [],
+      "checked": false,
+      "notes": ""
+    },
+    "s17-error": {
+      "errors": [
+        {
+          "index": 3,
+          "word": "move",
+          "type": "final_consonant"
+        },
+        {
+          "index": 7,
+          "word": "wednesday",
+          "type": "other"
+        }
+      ],
+      "checked": false,
+      "notes": ""
+    },
+    "s18-correct": {
+      "errors": [],
+      "checked": false,
+      "notes": ""
+    },
+    "s18-error": {
+      "errors": [
+        {
+          "index": 4,
+          "word": "comfortable",
+          "type": "stress"
+        },
+        {
+          "index": 7,
+          "word": "regression",
+          "type": "stress"
+        }
+      ],
+      "checked": false,
+      "notes": ""
+    },
+    "s19-correct": {
+      "errors": [],
+      "checked": false,
+      "notes": ""
+    },
+    "s19-error": {
+      "errors": [
+        {
+          "index": 3,
+          "word": "detailed",
+          "type": "final_consonant"
+        },
+        {
+          "index": 8,
+          "word": "slack",
+          "type": "other"
+        }
+      ],
+      "checked": false,
+      "notes": ""
+    },
+    "s20-correct": {
+      "errors": [],
+      "checked": false,
+      "notes": ""
+    },
+    "s20-error": {
+      "errors": [
+        {
+          "index": 7,
+          "word": "partner's",
+          "type": "final_consonant"
+        },
+        {
+          "index": 9,
+          "word": "environment",
+          "type": "stress"
+        }
+      ],
+      "checked": false,
+      "notes": ""
+    }
+  }
+}

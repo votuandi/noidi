@@ -94,14 +94,14 @@ Kiểm tra mọi bước: `cd spikes/pronunciation && .venv/bin/python -m pytest
 
 ### Bước 1 — nền: env, đường dẫn, kiểu, tách từ
 
-- [ ] Xong
+- [x] Xong
 - **Tạo ra:** `load_env(repo_root: Path) -> None`; `paths.SPIKE_DIR` (thư mục `spikes/pronunciation`, tính từ `__file__`), `REPO_ROOT`, `DATA_DIR`, `RESULTS_DIR`, `RECORDINGS_RAW = recordings/raw`, `RECORDINGS_WAV = recordings/wav`; `load_config() -> dict` (yaml `config.yaml`); `load_sentences() -> dict[str, Sentence]`; các kiểu mục 5; `tokenize(text: str) -> list[str]`: chữ thường, tách khoảng trắng, bỏ ký tự ngoài `[a-z0-9]` ở đầu/cuối mỗi từ, bỏ từ rỗng (giữ `'` và `-` bên trong).
 - **Test** `test_text.py`: `"Wait, do you mean this coming Friday or next Friday?"` → 10 từ, `friday` ở 6 và 9; `"I'll drop ... Slack channel."` giữ `i'll`; `"sign-up form?"` → `["sign-up","form"]`; mọi `planned_errors[].index` của `sentences.json` trỏ đúng `word`.
 - **AC:** nền cho mọi AC.
 
 ### Bước 2 — âm vị và căn chuỗi
 
-- [ ] Xong
+- [x] Xong
 - **Tạo ra:**
   - `align(ref: Sequence[T], hyp: Sequence[U], equal: Callable[[T,U],bool]) -> list[tuple[Literal["match","sub","del","ins"], int|None, int|None]]` — Levenshtein chi phí 1 cho sub/del/ins, truy vết; hòa thì ưu tiên `match` > `sub` > `del` > `ins`.
   - `ARPA_TO_IPA: dict[str,str]` (39 âm, để hiển thị: AA ɑ, AE æ, AH ʌ (stress 0 → ə), AO ɔ, AW aʊ, AY aɪ, B b, CH tʃ, D d, DH ð, EH ɛ, ER ɝ (stress 0 → ɚ), EY eɪ, F f, G ɡ, HH h, IH ɪ, IY i, JH dʒ, K k, L l, M m, N n, NG ŋ, OW oʊ, OY ɔɪ, P p, R ɹ, S s, SH ʃ, T t, TH θ, UH ʊ, UW u, V v, W w, Y j, Z z, ZH ʒ).
@@ -112,7 +112,7 @@ Kiểm tra mọi bước: `cd spikes/pronunciation && .venv/bin/python -m pytest
 
 ### Bước 3 — Azure
 
-- [ ] Xong
+- [x] Xong
 - **Dùng:** `tokenize`, `align`, kiểu mục 5, `config["azure"]`.
 - **Tạo ra:** `parse_azure_json(j: dict, text: str, cfg: dict) -> tuple[list[WordResult], dict[str,float]]` (thuần, có test) và `assess_azure(wav: Path, text: str, cfg: dict, recording_id: str | None = None) -> AssessResult`.
 - **Làm gì:** bỏ từ `ErrorType == "Insertion"`; còn lại gán tuần tự vào `tokenize(text)`; nếu số lượng lệch thì `align` theo chuỗi từ (equal = so chữ) và từ không khớp coi là `omission`. `error_type` = `ErrorType.lower()` nếu là `mispronunciation|omission`, ngược lại `none`. `flagged = ErrorType in cfg.flag_error_types or AccuracyScore < cfg.word_score_threshold`. `break_before = cfg.break_error_type in Feedback.Prosody.Break.ErrorTypes`. `start_ms = Offset // 10_000`, `end_ms = (Offset+Duration) // 10_000`. Phones lấy `Phoneme` + `AccuracyScore`. `overall` = 5 điểm của `NBest[0].PronunciationAssessment`. `latency_ms` đo bằng `time.perf_counter()` quanh **riêng** `recognize_once()` (tạo recognizer trước). Mọi ngoại lệ hoặc không nhận dạng → `AssessResult(error=..., words=[], latency_ms=None)`; không ném ra ngoài; chuỗi lỗi không chứa giá trị `AZURE_SPEECH_KEY`. Thiếu `AZURE_SPEECH_KEY`/`REGION` → `error="thiếu AZURE_SPEECH_KEY hoặc AZURE_SPEECH_REGION"`. Chỉ gửi audio + câu tham chiếu.
@@ -121,7 +121,7 @@ Kiểm tra mọi bước: `cd spikes/pronunciation && .venv/bin/python -m pytest
 
 ### Bước 4 — mã nguồn mở
 
-- [ ] Xong
+- [x] Xong
 - **Dùng:** `reference_phones`, `phone_equal`, `align`, `MODEL_TO_ARPA`, `ARPA_TO_IPA`.
 - **Tạo ra:** `score_from_tokens(text: str, tokens: list[tuple[str,int]], cfg: dict) -> tuple[list[WordResult], dict[str,float]]` (thuần; `tokens` = (token model, khung đầu)) và `class OssScorer: __init__(cfg)` (nạp model một lần, `import torch, transformers` **bên trong** `__init__` để test không nạp), `assess(wav: Path, text: str, recording_id=None) -> AssessResult`.
 - **Làm gì:** đổi token → chuỗi ARPAbet (token nhiều âm thì mọi âm cùng khung). `align(ref_flat, hyp, phone_equal)`. Âm chèn gán cho từ của âm chuẩn đứng trước (đầu câu → từ đầu). Mỗi từ: `score = 100 × match / (len(ref) + ins)`; `error_type`: toàn `del` → `omission`, có lỗi → `mispronunciation`, không → `none`, oov → `oov` (`score=None`, `flagged=False`). `flagged = score < cfg.word_score_threshold or (cfg.flag_final_consonant and âm chuẩn cuối là phụ âm và thao tác trên nó là del/sub)`. Thời điểm từ = khung match/sub đầu → cuối (+1 khung) × `frame_sec`; từ toàn del → `None`. `break_before` = khoảng từ `end_ms` từ trước (có thời điểm gần nhất) đến `start_ms` ≥ `pause_ms`. Phones: âm chuẩn đổi IPA, `score` 100 nếu match, 0 nếu khác. `overall = {"AccuracyScore": trung bình score từ không oov, "unmapped": số token "?"}`. `assess`: đọc WAV 16 kHz mono bằng `wave` + numpy (float32 /32768), sai định dạng → `error`; `latency_ms` đo từ đọc file đến xong `score_from_tokens`; ngoại lệ → `error`.
@@ -129,14 +129,14 @@ Kiểm tra mọi bước: `cd spikes/pronunciation && .venv/bin/python -m pytest
 
 ### Bước 5 — bản ghi và đáp án
 
-- [ ] Xong
+- [x] Xong
 - **Tạo ra:** `parse_recording_name(name: str) -> tuple[str, Literal["correct","error"]] | None` (regex `^(s\d{2})-(correct|error)\.(wav|m4a|mp3|ogg|webm|aac|flac)$`, không phân biệt hoa thường phần đuôi); `expected_ids(sentences) -> list[str]` (40 id); `prepare(raw_dir, wav_dir) -> PrepareReport{converted, invalid_names, unknown_sentences, missing}` — ffmpeg `-y -loglevel error -i src -ac 1 -ar 16000 -c:a pcm_s16le dst`, `FileNotFoundError` của ffmpeg → báo lỗi rõ; `init_labels(sentences, path, force=False)` (không ghi đè nếu đã có, trừ `force`); `load_labels(path) -> dict`.
 - Thêm `spikes/pronunciation/recordings/` vào `.gitignore` gốc (gần dòng `content/lessons/*/audio/*.wav`).
 - **Test** `test_audio.py`, `test_labels.py`: tên hợp lệ/không hợp lệ (`s7-correct.m4a`, `s07-ok.m4a`); `s21-error.m4a` → `unknown_sentences`; thiếu file → `missing` liệt kê đủ; `init_labels` sinh 40 khóa, `s04-error` có lỗi `choppy` `index: null`; không ghi đè khi đã có.
 
 ### Bước 6 — chỉ số và báo cáo
 
-- [ ] Xong
+- [x] Xong
 - **Tạo ra:** `evaluate(results: dict[str, AssessResult], labels: dict, sentences, cfg, provider: str, word_threshold: float | None = None) -> dict` và `render_report(summaries: dict[str, dict], cfg, generated_at: str) -> str`.
 - **Quy tắc (giữ đúng):**
   - Lỗi theo từ được phát hiện ⇔ từ cùng `index` có `flagged`. Lỗi `choppy` phát hiện ⇔ `số từ break_before (trừ từ đầu) / (n_từ − 1) ≥ cfg.choppy.min_break_fraction`.
@@ -152,7 +152,7 @@ Kiểm tra mọi bước: `cd spikes/pronunciation && .venv/bin/python -m pytest
 
 ### Bước 7 — CLI và README
 
-- [ ] Xong
+- [x] Xong
 - **Dùng:** mọi hàm trên.
 - **Lệnh Typer** (`cli.py`, `app = typer.Typer()`; `load_env(REPO_ROOT)` ở callback):
   - `labels-init [--force]`.
