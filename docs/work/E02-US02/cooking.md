@@ -1,6 +1,6 @@
 ---
 id: E02-US02
-status: approved
+status: implemented
 implementer: codex
 updated: 2026-11-07
 ---
@@ -180,7 +180,7 @@ Nhãn lạ: `topicLabel(slug)` / `accentLabel(code)` trả nguyên giá trị.
 
 ### Bước 2 — Logic thuần: chữ, lọc, trạng thái
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/content/library.ts` (mục 6). `src/features/library/filters.ts` (không `server-only`, không import React):
   - `export type Cefr = "A2" | "B1" | "B2"`; `export const CEFRS: readonly Cefr[]`.
   - `export type DurationBucket = "short" | "medium" | "long"`; `export const DURATION_BUCKETS`; `durationBucket(ms: number): DurationBucket` — `< 60_000` short, `<= 120_000` medium, còn lại long.
@@ -201,7 +201,7 @@ Nhãn lạ: `topicLabel(slug)` / `accentLabel(code)` trả nguyên giá trị.
 
 ### Bước 3 — DAL `src/features/library/data.ts`
 
-- [ ] Xong
+- [x] Xong
 - **Dùng:** `createServerSupabaseClient` (`src/lib/supabase/server.ts`, cách dùng xem `src/features/admin/data.ts`), `learnerStates`, `LibraryLessonBase`.
 - **Tạo ra:**
   - `export type LibraryLesson = LibraryLessonBase & { state: LearnerState }`.
@@ -227,7 +227,7 @@ Nhãn lạ: `topicLabel(slug)` / `accentLabel(code)` trả nguyên giá trị.
 
 ### Bước 5 — Trang `/lesson/[slug]` và nghe thử
 
-- [ ] Xong
+- [x] Xong
 - `src/features/library/preview.ts`: `previewLimitSeconds(previewMs: number): number` (= `previewMs / 1000`); `shouldStopPreview(currentTime: number, limitSeconds: number): boolean` (`currentTime >= limitSeconds - 0.05`). Test `preview.test.ts`: 17 051 ms → giới hạn 10 s; 4 000 ms → 4 s; dừng ở 9.96, chưa dừng ở 9.9.
 - `preview-player.tsx` (`"use client"`), props `{ src: string; previewMs: number }`: `<audio preload="none" src>` ẩn; bấm phát: nếu `currentTime >= limit` thì về 0, rồi `play()` (catch → trạng thái lỗi); `timeupdate` → cập nhật tiến độ, `shouldStopPreview` → `pause()` và `currentTime = 0`; `ended` → về 0; `error` → lỗi. Trạng thái `"idle" | "playing" | "error"`. Gỡ listener khi unmount.
 - `page.tsx`: trang đồng bộ, `<Suspense>` bọc component async đọc `params`, `requireUser("/lesson/" + slug)`, `getPublishedLesson` → `notFound()` / lỗi (`StateNotice` + `ButtonLink` "Tải lại" về chính URL) / nội dung (mục 6). `not-found.tsx` theo mục 6.
@@ -238,7 +238,7 @@ Nhãn lạ: `topicLabel(slug)` / `accentLabel(code)` trả nguyên giá trị.
 
 ### Bước 6 — Liên kết admin
 
-- [ ] Xong
+- [x] Xong
 - `src/content/admin.ts` `review`: thêm `viewInLibrary: "Xem trong Thư viện"`. Trang `src/app/admin/lessons/system/[slug]/page.tsx`, cạnh dòng `copy.publishedNote` (chỉ khi `lesson.status === "published"`): `ButtonLink tone="mist"` (`@/features/admin/components/button-link`) `href={`/lesson/${lesson.slug}`}`. Cập nhật `src/content/admin.test.ts` nếu nó kiểm danh sách khóa.
 - **Kiểm tra xong bước:** `node scripts/agents/verify.mjs lint types test` → ĐẠT.
 
