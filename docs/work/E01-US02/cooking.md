@@ -327,7 +327,7 @@ Chữ (thêm `adminCopy.audioTab` trong `src/content/admin.ts`, chép chính xá
 
 ### Bước 12 — e2e, CI, tài liệu
 
-- [ ] Xong
+- [x] Xong
 - **`tests/e2e/e01-us02-audio.spec.ts`** (mẫu `e01-us09-brief-script.spec.ts`, `test.setTimeout(180_000)`, `loginWithCode` + `runAdminRole`, `finally` xóa thư mục và revoke):
   1. `test.skip(process.env.NOIDI_ADMIN_PIPELINE !== "1" || process.env.NOIDI_TTS_FAKE !== "1")`. Tạo `<root>/e2e-us02-<ts>/` từ `pipeline/tests/fixtures/lesson/brief-b1-dialogue.yaml` + `script-b1-dialogue.json` (đổi `id`), duyệt bằng `execFileSync("uv", ["--directory", "pipeline", "run", "lesson", "approve", slug, "--by", "e2e", "--accept-warnings", "e2e", "--root", root])`.
   2. Mở `/admin/lessons/<slug>/audio`; chọn "Giả lập (test)"; người nói 1 chọn giọng en-IN thứ hai, người nói 2 giữ mặc định; bấm "Nghe thử giọng của Priya" → thấy `audio` dưới hàng; đặt khoảng nghỉ 600; bấm "Tạo audio" → thấy "Đang tạo audio…" rồi (≤ 90 s) thấy "Báo cáo audio" và "Thời lượng".

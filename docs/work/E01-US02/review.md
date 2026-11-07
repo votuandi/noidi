@@ -74,7 +74,7 @@ Mốc diff vòng 1: `ab47db4..5b45dbd`. Mốc diff vòng 2: `5b45dbd..454fd31`.
 
 | Màn hình | 375 px | 768 px | 1280 px | Ghi chú |
 | --- | --- | --- | --- | --- |
-| `/admin/lessons/[slug]/audio` | không kiểm được | không kiểm được | không kiểm được | Playwright MCP không kết nối (CONNECT_TIMEOUT); e2e cần Supabase local + dev server (`NOIDI_ADMIN_PIPELINE=1`, `NOIDI_TTS_FAKE=1`). Đọc code: chữ khớp mục 6 của cooking, select có `label`, nút `min-h-11`, spinner `motion-reduce:animate-none`, câu tiếng Anh `lang="en"`, chỉ dùng token màu (không hex/px). |
+| `/admin/lessons/[slug]/audio` | đạt | đạt | đạt | 2026-11-07, ui-verifier + e2e 2/2 (xem `ui-check.md`, `implement-report.md`). Trạng thái có audio + cảnh báo, khóa, đã duyệt, kịch bản đổi, cờ tắt, hộp xác nhận Tạo lại (e2e). Nút nghe thử có tên riêng sau khi sửa `Button` chuyển tiếp `aria-label`. |
 | `/admin/lessons/[slug]/script` (khóa audio) | không kiểm được | không kiểm được | không kiểm được | `scriptBusy` + `RunPoller` khi `active.kind === "audio"`. |
 
 ## Điều phối viên · sửa sau vòng 1

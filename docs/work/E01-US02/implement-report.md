@@ -39,3 +39,18 @@ Không cài gói, commit, push hoặc đổi nhánh.
 ### Kiểm tra UI
 
 Chưa xác minh: bạn chọn bỏ qua e2e (`tests/e2e/e01-us02-audio.spec.ts`) và ui-verifier ở phiên này (cần Supabase local + dev server với `NOIDI_ADMIN_PIPELINE=1`, `NOIDI_TTS_FAKE=1`). Azure thật chưa chạy (chưa có khóa).
+
+## Điều phối viên · e2e + UI · 2026-11-07
+
+Môi trường: WSL2 (Ubuntu), Supabase local, `next dev` với `NOIDI_ADMIN_PIPELINE=1`, `NOIDI_TTS_FAKE=1`, ffmpeg 8.0.1, uv 0.13.7.
+
+- **e2e `tests/e2e/e01-us02-audio.spec.ts`: đạt 2/2.** Ca chính (cờ bật) đạt trong 14,5 s; ca "cờ tắt ẩn nút tạo audio" đạt khi chạy với `NOIDI_ADMIN_PIPELINE=0`.
+- **Sửa 1 — test** (`e01-us02-audio.spec.ts:25-26`): `getByLabel("Nhà cung cấp TTS", { exact: true })` không bao giờ khớp vì nhãn bọc `<select>` nên Playwright cộng cả chữ `<option>` vào nhãn (đã kiểm bằng trang tối giản: exact → 0, không exact → 1). Đổi sang `getByRole("combobox", { name, exact: true })`. Tên accessible của ô đúng, UI không sai.
+- **Sửa 2 — app** (`src/components/ui/button.tsx`): `Button` không chuyển tiếp `aria-label`, nên hai nút nghe thử đều tên "Nghe thử" (không phân biệt người nói; TypeScript không bắt vì thuộc tính có gạch ngang). Thêm prop `"aria-label"`. Không có `Button` nào khác truyền `aria-*`.
+- `verify.mjs lint types test`: đạt sau khi sửa.
+- pytest (WSL): 260 đạt.
+- Ghi chú môi trường: Supabase local giới hạn `email_sent = 2`/giờ; chạy e2e nhiều lần phải `docker restart supabase_auth_noi-di`.
+
+### Kiểm tra UI
+
+ui-verifier: **đạt** ở 375/768/1280 px, không có phát hiện major trở lên, console sạch. Chi tiết: [`ui-check.md`](ui-check.md). Azure thật vẫn chưa chạy (chưa có khóa).
