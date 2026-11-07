@@ -14,6 +14,7 @@ Story: [E02-US02](https://github.com/votuandi/noidi/blob/story/e02-us02-thu-vien
 - [x] Nghe thử 10 giây đầu — unit `preview.test.ts`; e2e phát rồi tự dừng, audio lỗi có thông báo
 - [x] < 1 s với 100 bài trên 4G — `e02-us02-library-perf.spec.ts` trên bản build, giả lập 150 ms / 1,6 Mbps: 565 / 622 / 594 ms (trung vị 594 ms)
 - [x] Trạng thái rỗng (kèm Xóa lọc) và chưa có bài nào — e2e
+- [x] Thẻ "Đang học" / "Đã xong · 89 điểm" — e2e ghi tiến độ và điểm
 
 ### Cách kiểm thử
 
@@ -51,6 +52,6 @@ npx playwright test tests/e2e/e02-us02-library.spec.ts
 
 ### Review
 
-Đang chờ.
+Approved vòng 1 (story-reviewer, ngữ cảnh sạch): 0 blocker, 0 major; 4 minor (sửa 3, hoãn 1 — nháy khi khôi phục lọc), 5 nit. Chi tiết: docs/work/E02-US02/review.md.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
