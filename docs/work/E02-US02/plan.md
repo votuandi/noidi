@@ -1,6 +1,6 @@
 ---
 id: E02-US02
-status: draft
+status: approved
 updated: 2026-11-07
 ---
 
