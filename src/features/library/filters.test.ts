@@ -49,3 +49,13 @@ describe("library filters", () => {
     expect(() => writeStoredFilters({ removeItem, setItem }, { ...EMPTY_FILTERS, cefr: "B1" })).not.toThrow();
   });
 });
+
+describe("filterOptions giữ giá trị đang chọn", () => {
+  it("thêm chủ đề, giọng, thời lượng đang chọn dù không còn bài", () => {
+    const options = filterOptions(lessons, { topic: "zz-unknown", cefr: null, accent: "en-ZZ", duration: "long" });
+    expect(options.topics).toContain("zz-unknown");
+    expect(options.accents).toContain("en-ZZ");
+    expect(options.durations).toContain("long");
+    expect(new Set(options.topics).size).toBe(options.topics.length);
+  });
+});

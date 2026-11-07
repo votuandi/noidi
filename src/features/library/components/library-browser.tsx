@@ -15,7 +15,7 @@ function storage(): Storage | null {
 }
 export function LibraryBrowser({ lessons }: { lessons: LibraryLesson[] }) {
   const params = useSearchParams();
-  const filters = parseFilters(new URLSearchParams(params.toString()));
+  const filters = useMemo(() => parseFilters(new URLSearchParams(params.toString())), [params]);
   useEffect(() => {
     const current = parseFilters(new URLSearchParams(window.location.search));
     if (!hasFilters(current)) {
@@ -24,7 +24,7 @@ export function LibraryBrowser({ lessons }: { lessons: LibraryLesson[] }) {
     }
   }, []);
   const filtered = useMemo(() => filterLessons(lessons, filters), [lessons, filters]);
-  const options = useMemo(() => filterOptions(lessons), [lessons]);
+  const options = useMemo(() => filterOptions(lessons, filters), [lessons, filters]);
   function change(next: LibraryFilters) {
     const query = serializeFilters(next);
     window.history.replaceState(null, "", query ? "?" + query : window.location.pathname);

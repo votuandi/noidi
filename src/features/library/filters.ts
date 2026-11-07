@@ -31,12 +31,15 @@ export function filterLessons<T extends LibraryLessonBase>(lessons: T[], f: Libr
     (f.cefr === null || l.cefr === f.cefr) && (f.accent === null || l.accent === f.accent) &&
     (f.duration === null || durationBucket(l.durationMs) === f.duration));
 }
-export function filterOptions(lessons: LibraryLessonBase[]) {
+// Giá trị đang chọn (từ URL/localStorage) luôn có chip, kể cả khi không còn bài nào khớp, để người học thấy và bỏ được lọc.
+export function filterOptions(lessons: LibraryLessonBase[], selected: LibraryFilters = EMPTY_FILTERS) {
   const durations = new Set(lessons.map(l => durationBucket(l.durationMs)));
+  if (selected.duration) durations.add(selected.duration);
+  const withSelected = (values: string[], value: string | null) => value ? [...new Set([...values, value])] : values;
   return {
-    topics: [...new Set(lessons.map(l => l.topic))].sort((a,b) => topicLabel(a).localeCompare(topicLabel(b), "vi")),
+    topics: [...new Set(withSelected(lessons.map(l => l.topic), selected.topic))].sort((a,b) => topicLabel(a).localeCompare(topicLabel(b), "vi")),
     cefrs: [...CEFRS],
-    accents: [...new Set(lessons.map(l => l.accent))].sort((a,b) => accentLabel(a).localeCompare(accentLabel(b), "vi")),
+    accents: [...new Set(withSelected(lessons.map(l => l.accent), selected.accent))].sort((a,b) => accentLabel(a).localeCompare(accentLabel(b), "vi")),
     durations: DURATION_BUCKETS.filter(d => durations.has(d)),
   };
 }

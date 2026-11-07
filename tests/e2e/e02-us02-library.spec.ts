@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { loginWithCode, runAdminRole, uniqueEmail } from "./helpers/auth";
-import { setLessonStatus } from "./helpers/lessons";
+import { setLearnerProgress, setLessonStatus } from "./helpers/lessons";
 
 test.setTimeout(90_000);
 test.use({ viewport: { width: 1280, height: 900 } });
@@ -105,4 +105,18 @@ test("audio lỗi có thông báo", async ({ page }) => {
   await page.goto("/lesson/standup-delay-b1");
   await page.getByRole("button", { name: "Nghe thử 10 giây", exact: true }).click();
   await expect(page.getByText("Không phát được bản nghe thử. Thử lại sau.", { exact: true })).toBeVisible();
+  await page.unroute("**/storage/v1/object/public/lessons/**");
+  await page.getByRole("button", { name: "Nghe thử 10 giây", exact: true }).click();
+  await expect.poll(() => page.locator("audio").evaluate((audio: HTMLAudioElement) => audio.paused)).toBe(false);
+});
+test("thẻ hiện đang học và đã xong kèm điểm cao nhất", async ({ page }) => {
+  const email = uniqueEmail("library-progress");
+  await loginWithCode(page, email);
+  await setLearnerProgress(email, "standup-delay-b1", { completed: true, scores: [72.4, 88.6] });
+  await setLearnerProgress(email, "repeat-on-call-b1", { completed: false });
+  await page.goto("/library");
+  const card = (title: string) => cards(page).filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+  await expect(card(standup)).toContainText("Đã xong");
+  await expect(card(standup)).toContainText("89 điểm");
+  await expect(card(repeat)).toContainText("Đang học");
 });

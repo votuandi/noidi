@@ -39,6 +39,8 @@ export function PreviewPlayer({ src, previewMs }: { src: string; previewMs: numb
     const audio = audioRef.current;
     if (!audio) return;
     if (state === "playing") { audio.pause(); setState("idle"); return; }
+    // Sau lỗi tải, phần tử audio giữ trạng thái lỗi: tải lại nguồn để lần bấm sau thử lại được.
+    if (state === "error" || audio.error) { audio.load(); setState("idle"); }
     if (audio.currentTime >= limit) { audio.currentTime = 0; setTime(0); }
     try { await audio.play(); setState("playing"); }
     catch { setState("error"); }
@@ -56,7 +58,7 @@ export function PreviewPlayer({ src, previewMs }: { src: string; previewMs: numb
       <span className="text-base font-semibold text-ink">{libraryCopy.previewPlay}</span>
       <span className="ml-auto text-sm tabular-nums text-ink-soft">{formatDuration(time * 1000)} / {formatDuration(limit * 1000)}</span>
     </div>
-    <div role="progressbar" aria-label={libraryCopy.previewProgress} aria-valuemin={0} aria-valuemax={limit} aria-valuenow={time} className="h-2 overflow-hidden rounded-full bg-white">
+    <div role="progressbar" aria-label={libraryCopy.previewProgress} aria-valuemin={0} aria-valuemax={limit} aria-valuenow={Math.round(time)} className="h-2 overflow-hidden rounded-full bg-white">
       <div className="h-full rounded-full bg-azure" style={{ width: `${limit > 0 ? time / limit * 100 : 0}%` }} />
     </div>
     {state === "error" ? <p role="alert" className="flex items-start gap-2 text-sm text-bad"><CircleAlert className="size-4 shrink-0" aria-hidden />{libraryCopy.previewError}</p> : null}
