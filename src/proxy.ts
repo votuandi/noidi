@@ -6,4 +6,4 @@ export async function proxy(request: NextRequest) {
   return updateSession(request, { requireSession: request.nextUrl.pathname !== "/login" });
 }
 
-export const config = { matcher: ["/login", "/library/:path*", "/settings/:path*", "/admin/:path*"] };
+export const config = { matcher: ["/login", "/library/:path*", "/lesson/:path*", "/settings/:path*", "/admin/:path*"] };
