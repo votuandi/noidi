@@ -1,6 +1,7 @@
 {
   "id": "standup-delay-b1",
   "title": "Báo trễ tiến độ trong daily standup",
+  "situation": "Báo trong daily standup rằng phần kiểm thử chậm hai ngày và nhờ đồng nghiệp hỗ trợ.",
   "topic": "meetings",
   "cefr": "B1",
   "accent": "en-US",
