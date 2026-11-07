@@ -1,6 +1,6 @@
 ---
 id: E00-US05
-status: approved
+status: implemented
 implementer: codex
 updated: 2026-11-07
 ---

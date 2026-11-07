@@ -37,6 +37,7 @@ Trước khi xây shadowing (E05, E06), developer cần biết máy chấm phát
 | 10 | Đo độ trễ thế nào? | Thời gian tường từ lúc gửi file đã ghi xong đến khi có kết quả, 40 lần mỗi bên, lấy p50/p95. Azure: SDK `recognize_once` với file WAV, region `southeastasia`. Mã nguồn mở: suy luận CPU trên máy bạn (ghi cấu hình máy; model đã nạp sẵn, không tính lần nạp đầu) | Suy ra |
 | 11 | Chi phí 15 phút/ngày tính thế nào? | Hai kịch bản: thường (5 phút audio được chấm/ngày trong 15 phút học) và trần (15 phút). Azure theo bảng giá công khai tại ngày chạy (ghi link + ngày); mã nguồn mở theo giá thuê máy chủ CPU tối thiểu chạy được model, cộng chi phí vận hành vì kiến trúc hiện không có server | Suy ra |
 | 12 | Hạn mức miễn phí? | Azure: gói F0 (ghi số giờ/tháng, giới hạn đồng thời theo trang chính thức tại ngày chạy). Mã nguồn mở: không có hạn mức, ghi chi phí máy | Suy ra |
+| 13 | (Sau implement, 2026-11-07) Bỏ bước ghi 40 bản, kiểm chứng khi có UI ghi âm? | Có. ADR 0002 "tạm chấp nhận" chọn Azure dựa trên số liệu đã đo (độ trễ, giá, mức chi tiết, khớp kiến trúc); phần ghi 40 bản + tỷ lệ phát hiện dời sang AC mới của E06-US01 (trang dev ghi âm + CLI spike). Bước 3–4 của mục 10 không làm trong story này | Bạn |
 
 ## 4. Phạm vi
 
@@ -121,9 +122,9 @@ Phương án đã cân nhắc và loại:
 
 1. Cooking: chốt 20 câu + lỗi dự định (phủ đủ 4 loại lỗi, từ 3 bài), quy tắc đánh dấu và ngưỡng, định dạng file, bảng đổi âm vị.
 2. Implement (Codex): project `spikes/pronunciation/`, các lệnh `prepare | run | score | report`, pytest; commit `config.yaml` trước khi có dữ liệu thật. Điều phối viên cài gói (`uv sync`, tải model) vì sandbox Codex không có mạng.
-3. **Bước thủ công của bạn:** ghi 40 bản; người kiểm sửa `data/labels.json`.
-4. Chạy thật 2 bên, `score`, `report`; commit kết quả.
-5. Viết ADR 0002 + cập nhật `architecture.md`.
+3. ~~**Bước thủ công của bạn:** ghi 40 bản; người kiểm sửa `data/labels.json`.~~ Dời sang E06-US01 (quyết định 13).
+4. ~~Chạy thật 2 bên, `score`, `report`; commit kết quả.~~ Dời sang E06-US01.
+5. Viết ADR 0002 (tạm chấp nhận) + cập nhật `architecture.md`.
 6. PR, review.
 
 ## 11. Checklist đủ rõ
