@@ -22,7 +22,8 @@ test("chọn giọng, nghe thử, tạo và duyệt audio", async ({ page, brows
     execFileSync("uv", ["--directory", "pipeline", "run", "lesson", "approve", slug, "--by", "e2e", "--accept-warnings", "e2e", "--root", root],
       { encoding: "utf8", windowsHide: true, env: { ...process.env, PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1" } });
     await page.goto(base);
-    await page.getByLabel("Nhà cung cấp TTS", { exact: true }).selectOption("fake");
+    // Nhãn bọc <select>: getByLabel exact cộng cả chữ của <option> nên không khớp; tìm theo tên accessible.
+    await page.getByRole("combobox", { name: "Nhà cung cấp TTS", exact: true }).selectOption("fake");
     await page.locator('[name="voice:A"]').selectOption("en-IN-PrabhatNeural");
     await page.getByRole("button", { name: "Nghe thử giọng của Priya", exact: true }).click();
     await expect(page.locator("fieldset").filter({ hasText: "Priya" }).locator("audio")).toBeVisible();
