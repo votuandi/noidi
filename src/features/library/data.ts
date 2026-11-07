@@ -1,5 +1,6 @@
 import "server-only";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { withUser } from "@/lib/db";
+import { lessonMediaUrl } from "@/lib/storage/objects";
 import { CEFRS, sortLessons, type Cefr, type LibraryLessonBase } from "./filters";
 import { learnerStates, stateOf, type LearnerState } from "./status";
 
@@ -16,16 +17,15 @@ function lessonBase(row: LessonRow): LibraryLessonBase | null {
 }
 export async function listLibrary(userId: string): Promise<{ kind: "ok"; lessons: LibraryLesson[] } | { kind: "error" }> {
   try {
-    const client = await createServerSupabaseClient();
-    const [lessons, progress, attempts] = await Promise.all([
-      client.from("lesson").select(columns).eq("status", "published"),
-      client.from("lesson_progress").select("lesson_id, completed_at").eq("user_id", userId),
-      client.from("test_attempt").select("lesson_id, score").eq("user_id", userId),
-    ]);
-    if (lessons.error || progress.error || attempts.error) return { kind: "error" };
-    const states = learnerStates(progress.data, attempts.data);
+    // RLS: noidi_app thay mặt người học; vẫn lọc published tường minh (admin đọc được cả bài nháp qua policy).
+    const [lessons, progress, attempts] = await withUser({ id: userId }, (db) => Promise.all([
+      db.query<LessonRow>(`select ${columns} from public.lesson where status = 'published'`),
+      db.query<{ lesson_id: string; completed_at: string | null }>("select lesson_id, completed_at from public.lesson_progress where user_id = $1", [userId]),
+      db.query<{ lesson_id: string; score: number }>("select lesson_id, score from public.test_attempt where user_id = $1", [userId]),
+    ]));
+    const states = learnerStates(progress, attempts);
     const result: LibraryLesson[] = [];
-    for (const row of lessons.data) {
+    for (const row of lessons) {
       const base = lessonBase(row);
       if (base) result.push({ ...base, state: stateOf(states, base.id) });
     }
@@ -36,14 +36,12 @@ export type LessonIntro = LibraryLessonBase & { audioUrl: string; previewMs: num
 export async function getPublishedLesson(slug: string): Promise<{ kind: "ok"; lesson: LessonIntro } | { kind: "not-found" } | { kind: "error" }> {
   if (slug.length > 80 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return { kind: "not-found" };
   try {
-    const client = await createServerSupabaseClient();
-    const result = await client.from("lesson").select(`${columns}, media`).eq("slug", slug).eq("status", "published").maybeSingle();
-    if (result.error) return { kind: "error" };
-    if (!result.data) return { kind: "not-found" };
-    const base = lessonBase(result.data);
-    const media = result.data.media;
-    if (!base || !media || typeof media !== "object" || Array.isArray(media) || typeof media.audio !== "string") return { kind: "not-found" };
-    return { kind: "ok", lesson: { ...base, audioUrl: client.storage.from("lessons").getPublicUrl(media.audio).data.publicUrl,
-      previewMs: Math.min(10_000, base.durationMs) } };
+    const row = await withUser(null, (db) => db.one<LessonRow & { media: unknown }>(
+      `select ${columns}, media from public.lesson where slug = $1 and status = 'published'`, [slug]));
+    if (!row) return { kind: "not-found" };
+    const base = lessonBase(row);
+    const media = row.media;
+    if (!base || !media || typeof media !== "object" || Array.isArray(media) || !("audio" in media) || typeof media.audio !== "string") return { kind: "not-found" };
+    return { kind: "ok", lesson: { ...base, audioUrl: lessonMediaUrl(media.audio), previewMs: Math.min(10_000, base.durationMs) } };
   } catch { return { kind: "error" }; }
 }

@@ -1,0 +1,27 @@
+# Hạ tầng local của NóiĐi: Postgres (kèm pgTAP) và Mailpit (hộp thư giả lập cho thư đăng nhập).
+# Chạy: npm run db:start · dừng: npm run db:stop. Dữ liệu nằm trong volume noidi_pg (xóa: docker compose down -v).
+name: noidi
+services:
+  db:
+    build: ./db/docker
+    image: noidi-postgres:17
+    environment:
+      POSTGRES_USER: noidi
+      POSTGRES_PASSWORD: noidi
+      POSTGRES_DB: noidi
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - noidi_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U noidi -d noidi"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  mail:
+    image: axllent/mailpit:v1.31.3
+    ports:
+      - "127.0.0.1:55025:1025"
+      - "127.0.0.1:55080:8025"
+volumes:
+  noidi_pg:

@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
-import { createClient } from "@supabase/supabase-js";
+import { withDb } from "./db";
 import { expect, type Page } from "@playwright/test";
 
-const mailpit = "http://127.0.0.1:54324";
+const mailpit = process.env.MAILPIT_URL || "http://127.0.0.1:55080";
 
 export function uniqueEmail(tag: string): string {
   return `e2e-${tag}-${Date.now()}@test.local`;
@@ -52,23 +52,13 @@ export async function loginWithCode(page: Page, email: string, path = "/login"):
 }
 
 export function runAdminRole(action: "grant" | "revoke", email: string): void {
-  execFileSync(process.execPath, ["--env-file-if-exists=.env.local", "supabase/scripts/admin-role.mjs", action, email], { stdio: "pipe", timeout: 15_000 });
+  execFileSync(process.execPath, ["--env-file-if-exists=.env.local", "db/scripts/admin-role.mjs", action, email], { stdio: "pipe", timeout: 15_000 });
 }
 
 export async function profileCount(userEmail: string): Promise<number> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const secret = process.env.SUPABASE_SECRET_KEY;
-  if (!url || !secret) throw new Error("Thiếu cấu hình Supabase cho E2E.");
-  const client = createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
-  for (let page = 1; ; page++) {
-    const { data, error } = await client.auth.admin.listUsers({ page, perPage: 200 });
-    if (error) throw error;
-    const user = data.users.find((candidate) => candidate.email?.toLowerCase() === userEmail.toLowerCase());
-    if (user) {
-      const { count, error: profileError } = await client.from("profile").select("user_id", { count: "exact", head: true }).eq("user_id", user.id);
-      if (profileError) throw profileError;
-      return count ?? 0;
-    }
-    if (data.users.length < 200) return 0;
-  }
+  return withDb(async (client) => (await client.query<{ n: number }>(
+    "select count(*)::int as n from public.profile p join auth.users u on u.id = p.user_id where u.email = $1",
+    [userEmail.toLowerCase()])).rows[0].n);
 }
+
+export const SESSION_COOKIE = "noidi_session";

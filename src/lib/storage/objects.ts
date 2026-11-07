@@ -1,0 +1,104 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { createReadStream } from "node:fs";
+import { lstat, mkdir, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { Readable } from "node:stream";
+import { parseRange } from "../../features/admin/audio-files";
+
+/**
+ * Kho file thay Supabase Storage. Hai kho:
+ *   * `lessons`  — công khai, đọc qua /media/lessons/<đường dẫn> (route handler, hỗ trợ Range). Chỉ server/script ghi.
+ *   * `recordings` — riêng tư, "<user_id>/<tên file>.wav"; đọc bằng URL ký ≤ 1 giờ (createRecordingSignedUrl).
+ * Driver hiện có: thư mục local (STORAGE_DIR, mặc định .storage/). Triển khai thật (E08) thêm driver S3-compatible
+ * sau cùng interface này: readObject/putObject/deleteObject.
+ */
+export type Bucket = "lessons" | "recordings";
+export const BUCKETS: readonly Bucket[] = ["lessons", "recordings"];
+
+const CONTENT_TYPES: Record<string, string> = {
+  ".m4a": "audio/mp4", ".mp4": "video/mp4", ".json": "application/json", ".wav": "audio/wav",
+};
+const ALLOWED: Record<Bucket, string[]> = { lessons: [".m4a", ".mp4", ".json"], recordings: [".wav"] };
+export const MAX_OBJECT_BYTES: Record<Bucket, number> = { lessons: 50 * 1024 * 1024, recordings: 10 * 1024 * 1024 };
+
+/** Đường dẫn object hợp lệ: các đoạn [A-Za-z0-9._-], không đoạn rỗng, không bắt đầu bằng dấu chấm, đuôi được phép. */
+export function isValidObjectPath(bucket: Bucket, objectPath: string): boolean {
+  if (objectPath.length > 512) return false;
+  const parts = objectPath.split("/");
+  if (!parts.every((part) => /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/.test(part))) return false;
+  return ALLOWED[bucket].includes(path.extname(objectPath).toLowerCase());
+}
+
+export function contentTypeOf(objectPath: string): string {
+  return CONTENT_TYPES[path.extname(objectPath).toLowerCase()] ?? "application/octet-stream";
+}
+
+export function storageRoot(): string {
+  const dir = process.env.STORAGE_DIR || ".storage";
+  return path.resolve(/* turbopackIgnore: true */ process.cwd(), dir);
+}
+
+function objectFile(bucket: Bucket, objectPath: string): string {
+  if (!isValidObjectPath(bucket, objectPath)) throw new Error("Đường dẫn object không hợp lệ");
+  return path.join(storageRoot(), bucket, ...objectPath.split("/"));
+}
+
+/** URL công khai của file bài học (đường dẫn trong lesson.media). */
+export function lessonMediaUrl(objectPath: string): string {
+  if (!isValidObjectPath("lessons", objectPath)) throw new Error("Đường dẫn media không hợp lệ");
+  return `/media/lessons/${objectPath.split("/").map(encodeURIComponent).join("/")}`;
+}
+
+export async function putObject(bucket: Bucket, objectPath: string, data: Uint8Array, { overwrite = false } = {}): Promise<void> {
+  if (data.byteLength > MAX_OBJECT_BYTES[bucket]) throw new Error("File quá lớn");
+  const file = objectFile(bucket, objectPath);
+  await mkdir(path.dirname(file), { recursive: true });
+  // recordings: không ghi đè (mỗi lượt ghi một tên file mới), giống quyền "chỉ thêm" thời Supabase.
+  await writeFile(file, data, { flag: overwrite ? "w" : "wx" });
+}
+
+export async function deleteObject(bucket: Bucket, objectPath: string): Promise<void> {
+  await rm(objectFile(bucket, objectPath), { force: true });
+}
+
+/** Trả file như một Response (200/206/404/416), dùng cho route /media. */
+export async function objectResponse(bucket: Bucket, objectPath: string, rangeHeader: string | null, cacheControl: string): Promise<Response> {
+  const headers = { "Accept-Ranges": "bytes", "Cache-Control": cacheControl, "X-Content-Type-Options": "nosniff" };
+  if (!isValidObjectPath(bucket, objectPath)) return new Response(null, { status: 404, headers });
+  const file = objectFile(bucket, objectPath);
+  const info = await lstat(file).catch(() => null);
+  if (!info?.isFile()) return new Response(null, { status: 404, headers });
+  const range = parseRange(rangeHeader, info.size);
+  if (range === "invalid") return new Response(null, { status: 416, headers: { ...headers, "Content-Range": `bytes */${info.size}` } });
+  const start = range?.start ?? 0, end = range?.end ?? info.size - 1;
+  const body = info.size ? Readable.toWeb(createReadStream(file, { start, end })) as ReadableStream<Uint8Array> : null;
+  return new Response(body, { status: range ? 206 : 200, headers: {
+    ...headers, "Content-Type": contentTypeOf(objectPath), "Content-Length": String(range ? end - start + 1 : info.size),
+    ...(range ? { "Content-Range": `bytes ${start}-${end}/${info.size}` } : {}),
+  } });
+}
+
+// URL ký --------------------------------------------------------------------------------------
+
+function signingKey(): Buffer {
+  const secret = process.env.AUTH_SECRET;
+  if (!secret || secret.length < 32) throw new Error("Thiếu AUTH_SECRET (≥ 32 ký tự, xem .env.example)");
+  return createHmac("sha256", secret).update("noidi:storage-url").digest();
+}
+
+function signature(bucket: Bucket, objectPath: string, expires: number): string {
+  return createHmac("sha256", signingKey()).update(`${bucket}/${objectPath}:${expires}`).digest("hex");
+}
+
+export function signObjectUrl(bucket: Bucket, objectPath: string, seconds: number, now = Date.now()): string {
+  const expires = Math.floor(now / 1000) + seconds;
+  const encoded = objectPath.split("/").map(encodeURIComponent).join("/");
+  return `/media/${bucket}/${encoded}?expires=${expires}&sig=${signature(bucket, objectPath, expires)}`;
+}
+
+export function verifyObjectSignature(bucket: Bucket, objectPath: string, expires: string | null, sig: string | null, now = Date.now()): boolean {
+  if (!expires || !sig || !/^\d{1,12}$/.test(expires) || !/^[0-9a-f]{64}$/.test(sig)) return false;
+  if (Number(expires) * 1000 < now) return false;
+  const expected = Buffer.from(signature(bucket, objectPath, Number(expires)), "hex");
+  return timingSafeEqual(expected, Buffer.from(sig, "hex"));
+}

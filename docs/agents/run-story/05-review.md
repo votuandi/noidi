@@ -14,7 +14,7 @@ Mục tiêu: một vòng review độc lập, sửa hết lỗi mức **blocker*
 - Diff **bỏ file sinh tự động** (giới hạn theo file nếu diff lớn: `--stat` trước):
 
   ```bash
-  git diff origin/main...HEAD -- . ':!package-lock.json' ':!supabase/seed.sql' ':!src/lib/supabase/database.types.ts' ':!**/*.generated.ts' ':!**/lesson.json' ':!.claude/skills/**' ':!.agents/skills/**'
+  git diff origin/main...HEAD -- . ':!package-lock.json' ':!db/seed.sql' ':!src/lib/db/types.ts' ':!**/*.generated.ts' ':!**/lesson.json' ':!.claude/skills/**' ':!.agents/skills/**'
   ```
 
   File sinh tự động được kiểm bằng lệnh `--check` của chúng, không cần đọc.

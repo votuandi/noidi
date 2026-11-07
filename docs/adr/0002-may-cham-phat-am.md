@@ -6,7 +6,7 @@
 
 ## Bối cảnh
 
-Shadowing (E05) và phản hồi phát âm (E06) cần một máy chấm cho điểm theo từ và âm vị trên câu tham chiếu đã biết, đủ nhạy với lỗi người Việt hay mắc (bỏ âm cuối, sai trọng âm, đọc rời, /ð/ → /d/), độ trễ p95 không quá 3 s, và chi phí chịu được với người học 15 phút mỗi ngày. Kiến trúc hiện không có server riêng: Next.js trên Vercel cộng Supabase.
+Shadowing (E05) và phản hồi phát âm (E06) cần một máy chấm cho điểm theo từ và âm vị trên câu tham chiếu đã biết, đủ nhạy với lỗi người Việt hay mắc (bỏ âm cuối, sai trọng âm, đọc rời, /ð/ → /d/), độ trễ p95 không quá 3 s, và chi phí chịu được với người học 15 phút mỗi ngày. Kiến trúc hiện không có server riêng: Next.js trên Vercel cộng Supabase (từ 2026-11-07 là Postgres tự quản lý, ADR 0003 — không đổi kết luận ở đây).
 
 Spike so hai bên:
 

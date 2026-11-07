@@ -1,15 +1,8 @@
-import { createClient } from "@supabase/supabase-js";
+import { userIdByEmail, withDb } from "./db";
 
-function serviceClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const secret = process.env.SUPABASE_SECRET_KEY;
-  if (!url || !secret) throw new Error("Thiếu cấu hình Supabase cho E2E.");
-  return createClient(url, secret, { auth: { persistSession: false, autoRefreshToken: false } });
-}
 export async function setLessonStatus(slug: string, status: "draft" | "published" | "archived"): Promise<void> {
-  const { data, error } = await serviceClient().from("lesson").update({ status }).eq("slug", slug).select("id").single();
-  if (error) throw error;
-  if (!data) throw new Error(`Không có bài ${slug}`);
+  const { rowCount } = await withDb((client) => client.query("update public.lesson set status = $2 where slug = $1", [slug, status]));
+  if (!rowCount) throw new Error(`Không có bài ${slug}`);
 }
 export async function insertPerfLessons(n: number): Promise<void> {
   const lessons = Array.from({ length: n }, (_, i) => {
@@ -22,42 +15,27 @@ export async function insertPerfLessons(n: number): Promise<void> {
       source: "original-tts", license: "owned", status: "published", version: 1,
     };
   });
-  const { error } = await serviceClient().from("lesson").insert(lessons);
-  if (error) throw error;
+  await withDb((client) => client.query(
+    `insert into public.lesson (slug, title, situation, topic, cefr, accent, duration_ms, wpm, media, source, license, status, version)
+     select slug, title, situation, topic, cefr, accent, duration_ms, wpm, media, source, license, status, version
+     from json_populate_recordset(null::public.lesson, $1)`, [JSON.stringify(lessons)]));
 }
 export async function deletePerfLessons(): Promise<void> {
-  const { error } = await serviceClient().from("lesson").delete().like("slug", "perf-lesson-%");
-  if (error) throw error;
+  await withDb((client) => client.query("delete from public.lesson where slug like 'perf-lesson-%'"));
 }
 
-async function userIdByEmail(email: string): Promise<string> {
-  const client = serviceClient();
-  for (let page = 1; ; page++) {
-    const { data, error } = await client.auth.admin.listUsers({ page, perPage: 200 });
-    if (error) throw error;
-    const user = data.users.find(candidate => candidate.email?.toLowerCase() === email.toLowerCase());
-    if (user) return user.id;
-    if (data.users.length < 200) throw new Error(`Không có người dùng ${email}`);
-  }
-}
-async function lessonId(slug: string): Promise<string> {
-  const { data, error } = await serviceClient().from("lesson").select("id").eq("slug", slug).single();
-  if (error) throw error;
-  return data.id;
-}
-// Ghi tiến độ và điểm cho người học (chỉ dùng trong e2e, bằng khóa secret).
+// Ghi tiến độ và điểm cho người học (chỉ dùng trong e2e, bằng quyền owner).
 export async function setLearnerProgress(email: string, slug: string, progress: { completed: boolean; scores?: number[] }): Promise<void> {
-  const client = serviceClient();
-  const [userId, id] = await Promise.all([userIdByEmail(email), lessonId(slug)]);
-  const { error } = await client.from("lesson_progress").upsert({
-    user_id: userId, lesson_id: id, step: progress.completed ? "shadowing" : "listen",
-    completed_at: progress.completed ? new Date().toISOString() : null,
+  const userId = await userIdByEmail(email);
+  await withDb(async (client) => {
+    const lesson = (await client.query<{ id: string }>("select id from public.lesson where slug = $1", [slug])).rows[0];
+    if (!lesson) throw new Error(`Không có bài ${slug}`);
+    await client.query(
+      `insert into public.lesson_progress (user_id, lesson_id, step, completed_at) values ($1, $2, $3, $4)
+       on conflict (user_id, lesson_id) do update set step = excluded.step, completed_at = excluded.completed_at`,
+      [userId, lesson.id, progress.completed ? "shadowing" : "listen", progress.completed ? new Date().toISOString() : null]);
+    for (const score of progress.scores ?? []) {
+      await client.query("insert into public.test_attempt (user_id, lesson_id, type, answers, score) values ($1, $2, 'mcq', '[]', $3)", [userId, lesson.id, score]);
+    }
   });
-  if (error) throw error;
-  if (progress.scores?.length) {
-    const { error: attemptError } = await client.from("test_attempt").insert(progress.scores.map(score => ({
-      user_id: userId, lesson_id: id, type: "mcq", answers: [], score,
-    })));
-    if (attemptError) throw attemptError;
-  }
 }

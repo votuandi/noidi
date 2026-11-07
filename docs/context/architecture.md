@@ -2,12 +2,12 @@
 
 Đọc file này thay vì đọc cả `docs/plan/03-software-plan.md`. Cập nhật khi một story thay đổi kiến trúc.
 
-## Hiện trạng repo (2026-11-05)
+## Hiện trạng repo (2026-11-07)
 
 - Một app **Next.js 16.4** (App Router, React 19.3, TypeScript, Tailwind CSS v4 qua `@tailwindcss/turbopack`) ở **thư mục gốc**, mã trong `src/`.
 - Landing page: `src/app/page.tsx`, các section trong `src/components/`, nội dung chữ trong `src/content/landing.ts`; trang đăng nhập và khung ứng dụng học đã có, thư viện `/library` và giới thiệu bài `/lesson/[slug]` dùng DAL server-only `src/features/library/`; lọc ở client, nhớ qua URL + `localStorage`.
-- Admin CMS khung: `src/app/admin/` (layout + dashboard + lessons), menu khai báo ở `src/features/admin/nav.ts`, DAL `src/features/admin/data.ts` (server-only, `requireAdmin` mỗi hàm); admin đọc mọi `lesson`/`lesson_content` (cả draft, archived) qua policy `is_admin()`. Policy SELECT cộng dồn (OR), nên mọi truy vấn phía người học (thư viện, bài học) phải lọc `status = 'published'` tường minh — không dựa vào RLS, nếu không admin sẽ thấy bài nháp ở trang người học. Server action admin sau này gọi `requireAdmin` đầu hàm.
-  Duyệt/xuất bản/gỡ bài DB qua RPC `save_lesson_review`/`publish_lesson`/`archive_lesson` (security definer, kiểm `is_admin()`); checklist theo phiên bản ở `lesson_review`, lịch sử ở `lesson_status_event`; route `/admin/lessons/system/[slug]`.
+- Admin CMS khung: `src/app/admin/` (layout + dashboard + lessons), menu khai báo ở `src/features/admin/nav.ts`, DAL `src/features/admin/data.ts` (server-only, `requireAdmin` mỗi hàm); admin đọc mọi `lesson`/`lesson_content` (cả draft, archived) qua policy `is_admin()` (truy vấn trong `withUser`). Policy SELECT cộng dồn (OR), nên mọi truy vấn phía người học (thư viện, bài học) phải lọc `status = 'published'` tường minh — không dựa vào RLS, nếu không admin sẽ thấy bài nháp ở trang người học. Server action admin sau này gọi `requireAdmin` đầu hàm.
+  Duyệt/xuất bản/gỡ bài DB qua hàm SQL `save_lesson_review`/`publish_lesson`/`archive_lesson` (gọi `select public.…()` trong `withUser`; security definer, kiểm `is_admin()`); checklist theo phiên bản ở `lesson_review`, lịch sử ở `lesson_status_event`; route `/admin/lessons/system/[slug]`.
 - Admin tạo/sửa brief, sinh/sửa/duyệt kịch bản và tab **Audio** qua `src/features/admin/pipeline/` gọi CLI Python (`options`, `brief`, `save`, `check --json`, `approve --json`, `voices --json`, `audio`, `voice-preview --json`, `audio-approve --json`); SDK LLM/TTS chỉ import khi sinh. Cờ `NOIDI_ADMIN_PIPELINE=1` mới bật thao tác ghi/chạy. `script --effort --run-id` và `audio --run-id` dùng khóa heartbeat chung với `kind: script|audio`, lịch sử CLI/web trong `content/lessons/<slug>/.pipeline/` (`lock.json`, `runs.jsonl`, không commit); cả hai tab polling khi chạy. Audio chọn giọng từng người nói, nghe thử, chỉnh khoảng nghỉ/tốc độ, nghe kết quả, xem báo cáo và duyệt; file chỉ admin được phát qua route hỗ trợ Range. Chú thích/Bài test/Đưa lên còn nhãn Sắp có.
 - `next.config.ts` bật `cacheComponents` và `partialPrefetching`.
 - PostHog EU + Sentry qua `instrumentation*.ts`; `src/lib/analytics/` quản lý sự kiện có kiểu, lọc runtime và thời gian học; hướng dẫn tại `docs/context/analytics.md`.
@@ -16,18 +16,22 @@
   Azure Speech TTS (adapter giả lập khi test) cung cấp PCM 24 kHz mono và word boundary; ffmpeg chuẩn hóa −16 LUFS và mã hóa AAC/M4A. `lesson voices | audio | voice-preview | audio-approve` tạo/duyệt `audio/` sau cổng kịch bản. Các bước sau audio dùng `audio_gate_or_exit`. Commit `audio/audio.m4a`, `audio/transcript.json`; `audio/audio.wav` bị gitignore. Nghe thử cache tại `.pipeline/previews/`.
 - `spikes/pronunciation/`: project uv riêng (torch CPU, transformers, Azure SDK, không chạy trong CI), CLI `spike` so Azure Pronunciation Assessment với wav2vec2 local; ngưỡng chốt trong `config.yaml`. Chấm phát âm: Azure, tạm chấp nhận theo `docs/adr/0002-may-cham-phat-am.md`, kiểm chứng bằng giọng thật ở E06-US01.
 - Vitest (unit), pytest (pipeline), GitHub Actions CI (`web`: lint, kiểu, test, schema, build; `pipeline`: pytest). Node 24.
-- Chưa triển khai: chỉ chạy local. Vercel + Supabase staging ở E08-US01, production ở E08-US02.
-- Supabase local (CLI 2.121.0 qua npm, Docker): 12 bảng có RLS trong `supabase/migrations/`, test pgTAP trong `supabase/tests/`, seed 2 bài trong `supabase/seed/`; kiểu DB ở `src/lib/supabase/database.types.ts` (CI job `db` kiểm tra lệch).
-- Auth: `@supabase/ssr` chạy ở server, `src/proxy.ts` làm mới phiên và chặn lạc quan khi chưa đăng nhập; quyền admin được kiểm tra tại DAL `src/lib/auth/session.ts` qua bảng `admin_user` + RPC `is_admin()`. Email link/mã 6 số và Google dùng server action/route handler; `/auth/confirm` là trang có nút, chỉ POST (server action) mới gọi `verifyOtp` — GET không được tiêu thụ token vì trình quét link của email công ty mở link trước người dùng; mẫu thư trong `supabase/templates/`. Playwright auth ở `tests/e2e/`, chạy local với Supabase, chưa chạy trong CI.
+- Chưa triển khai: chỉ chạy local. Vercel + Postgres staging + kho object S3-compatible ở E08-US01, production ở E08-US02.
+- **PostgreSQL 17 tự quản lý** (đã bỏ Supabase ngày 2026-11-07, [ADR 0003](../adr/0003-postgres-tu-quan-ly.md)). Local: `compose.yaml` (Postgres + pgTAP cổng 55432, Mailpit SMTP 55025 / web 55080). Migration SQL trong `db/migrations/` (baseline `20261107150000_baseline.sql`, chạy bằng `npm run db:migrate`), test pgTAP trong `db/tests/` (`npm run db:test`), test tích hợp `*.db.test.ts` (chạy khi `NOIDI_DB_TESTS=1`), seed 2 bài trong `db/seed/`; kiểu dòng ở `src/lib/db/types.ts` sinh từ DB (CI job `db` kiểm tra lệch).
+- Truy cập DB: `src/lib/db` (server-only, `pg`). `withUser(user, fn)` = transaction với role `noidi_app` + `app.user_id`, RLS áp dụng — dùng cho mọi dữ liệu người học/admin; `system(fn)` = quyền owner, chỉ cho auth, script và việc hệ thống. Không có client DB ở trình duyệt.
+- Kho file `src/lib/storage/`: `lessons` công khai qua `/media/lessons/<đường dẫn>` (Range, cache immutable), `recordings` riêng tư qua URL ký HMAC ≤ 1 giờ (`/media/recordings/…`); driver hiện có là thư mục `STORAGE_DIR` (mặc định `.storage/`, gitignore).
+- Auth tự viết trong `src/lib/auth/`: link + mã 6 số qua SMTP (`nodemailer`, mẫu thư trong `email.ts`), Google OAuth PKCE (`/auth/callback`), phiên DB (`auth.sessions`, cookie httpOnly `noidi_session` 60 ngày trượt). `src/proxy.ts` chỉ chặn lạc quan theo cookie; DAL `src/lib/auth/session.ts` kiểm phiên thật và quyền admin (`admin_user`). `/auth/confirm` là trang có nút, chỉ POST (server action) mới tiêu token — GET không được tiêu vì trình quét link của email công ty mở link trước người dùng. Link trong thư dùng `APP_URL`. Playwright auth ở `tests/e2e/`, chạy local với Postgres + Mailpit, chưa chạy trong CI.
 - **Next.js 16.4 khác dữ liệu huấn luyện của agent.** Trước khi dùng API Next.js (route, cache, metadata, server actions…), đọc hướng dẫn trong `node_modules/next/dist/docs/`.
 
 ## Kiến trúc đích
 
 ```
-Trình duyệt (PWA) ──► Supabase (Postgres + Auth + Storage, bảo vệ bằng RLS)
-       │   └──────► Dịch vụ chấm phát âm (token ngắn hạn, sau lớp adapter)
-       └──────────► Next.js trên Vercel (route handler: cấp token, chấm tóm tắt bằng LLM, Admin CMS /admin)
-CLI pipeline Python (máy local) ──► LLM/TTS ──► gói bài ──► Supabase Storage + DB
+Trình duyệt (PWA) ──► Next.js trên Vercel (server component/action, route handler: đăng nhập, /media, token, chấm tóm tắt, Admin CMS /admin)
+       │                  ├──► PostgreSQL (RLS qua withUser; auth.* chỉ owner)
+       │                  ├──► Kho object S3-compatible (local: thư mục .storage/)
+       │                  └──► SMTP (thư đăng nhập)
+       └──────────► Dịch vụ chấm phát âm (token ngắn hạn, sau lớp adapter)
+CLI pipeline Python (máy local) ──► LLM/TTS ──► gói bài ──► (Admin local) kho object + DB
 Admin CMS chạy local ──► gọi CLI pipeline (chỉ khi cờ môi trường bật; bản deploy ẩn nút chạy)
 ```
 
@@ -41,12 +45,13 @@ Admin CMS chạy local ──► gọi CLI pipeline (chỉ khi cờ môi trườ
 | `src/app/api/` | Route handler: `speech-token`, `summary-grade`… |
 | `src/components/ui/` | Component dùng chung (nút, thẻ, dialog…) |
 | `src/features/<tên>/` | Code theo tính năng: `player`, `listening`, `tests`, `shadowing`, `scoring`, `progress`, `vocab` |
-| `src/lib/` | Supabase client, adapter chấm điểm, tiện ích |
+| `src/lib/` | `db/` (pool, withUser/system, kiểu sinh tự động), `auth/`, `storage/`, adapter chấm điểm, tiện ích |
 | `packages/lesson-schema/` | JSON Schema gói bài + kiểu TS sinh tự động |
 | `pipeline/` | CLI Python sản xuất nội dung |
 | `content/lessons/` | Brief, kịch bản và bản đọc cho người duyệt; sinh lại kịch bản đã có cần `--force` |
 | `content/lessons/<slug>/audio/` | Audio sản xuất: commit `audio.m4a` + `transcript.json`, bỏ qua `audio.wav`; tạo lại cần `--force` và duyệt lại |
-| `supabase/migrations/` | Migration SQL |
+| `db/` | `migrations/` SQL, `tests/` pgTAP, `scripts/` (migrate, reset, seed, types, test, admin-role, import-supabase), `seed/`, `docker/` (image Postgres + pgTAP) |
+| `src/app/media/` | Route phục vụ file kho `lessons` (công khai) và `recordings` (URL ký) |
 | `tests/e2e/` | Playwright |
 | `docs/plan/` | Kế hoạch, story · `docs/work/<ID>/` hồ sơ từng story · `docs/adr/` quyết định kỹ thuật |
 
@@ -57,9 +62,10 @@ Cấu trúc này được chốt dần qua E00-US01 và E00-US03; story nào tha
 - Nội dung bài học: `lesson.situation` là tình huống tiếng Việt tùy chọn cho thẻ thư viện; `lesson` + `lesson_content.payload` (JSONB, chỉ đọc, có phiên bản) theo schema `packages/lesson-schema`.
 - Dữ liệu người dùng: bảng chuẩn hóa có RLS — `profile`, `lesson_progress`, `test_attempt`, `summary_attempt`, `speech_attempt`, `phoneme_stat`, `vocab_item`, `daily_activity`, `score_report`.
 - Bảng tham chiếu: `vn_error_rule`.
-- Storage: bucket `lessons` công khai, đường dẫn `<slug>/v<version>/<file>`, `lesson.media` lưu đường dẫn trong bucket; bucket `recordings` riêng tư, đường dẫn `<user_id>/<file>.wav`, người dùng chỉ được tải lên thư mục của mình (không có policy select/delete); đọc qua URL ký ≤ 1 giờ do server tạo bằng `createRecordingSignedUrl()` (`src/lib/supabase/recordings.ts`) với khóa secret; xóa bản ghi cũng làm ở server.
-- Điểm số (`test_attempt.score`, điểm trong `speech_attempt`, `phoneme_stat`, `daily_activity`) hiện chủ nhân tự ghi được qua RLS; story chấm điểm (E04, E05) nên chuyển phần ghi điểm sang server/service role nếu cần chống sửa điểm.
-- Ghi bài học, `vn_error_rule`: chỉ service role. Dữ liệu người dùng: chủ nhân (`user_id = auth.uid()`); khóa ngoại tới `auth.users` ON DELETE CASCADE.
+- Kho file: `lessons` công khai, đường dẫn `<slug>/v<version>/<file>`, `lesson.media` lưu đường dẫn trong kho, URL là `lessonMediaUrl()` → `/media/lessons/…`; `recordings` riêng tư, đường dẫn `<user_id>/<file>.wav`, chỉ server ghi (`putObject`, không ghi đè) sau khi kiểm phiên; đọc qua URL ký ≤ 1 giờ do server tạo bằng `createRecordingSignedUrl()` (`src/lib/storage/recordings.ts`); xóa bản ghi cũng làm ở server.
+- Điểm số (`test_attempt.score`, điểm trong `speech_attempt`, `phoneme_stat`, `daily_activity`): mọi ghi đã đi qua server, nhưng RLS vẫn cho chủ nhân ghi các bảng này; story chấm điểm (E04, E05) tính điểm ở server rồi ghi (không nhận điểm từ client), cân nhắc dùng `system()` hoặc thu quyền ghi cột điểm nếu cần chống sửa điểm.
+- Ghi bài học, `vn_error_rule`: chỉ owner (`system()`/script). Dữ liệu người dùng: chủ nhân (`user_id = auth.uid()`, `auth.uid()` đọc `app.user_id` do `withUser` đặt); khóa ngoại tới `auth.users` ON DELETE CASCADE.
+- Bảng mới trong `public`: bật RLS + policy `to noidi_app` + GRANT tường minh cho `noidi_app` (mặc định không có quyền) + test pgTAP; chạy `npm run db:types` sau migration.
 - Chi tiết cột: `docs/plan/03-software-plan.md` mục 3.
 
 ## Âm thanh
@@ -73,7 +79,8 @@ Cấu trúc này được chốt dần qua E00-US01 và E00-US03; story nào tha
 - Admin dashboard: `NOIDI_ADMIN_POSTHOG_URL`, `NOIDI_ADMIN_SENTRY_URL` (chỉ server, không bí mật; chỉ chấp nhận HTTPS; để trống thì không hiện link).
 - Biến công khai: tiền tố `NEXT_PUBLIC_`. Khóa dịch vụ chỉ dùng ở server.
 - Mọi biến mới ghi vào `.env.example`. `.env*` khác bị gitignore.
-- Supabase: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (công khai), `SUPABASE_SECRET_KEY` (chỉ server/script).
+- DB và kho file: `DATABASE_URL` (owner, bí mật, chỉ server/script), `DATABASE_POOL_MAX` (tùy chọn), `STORAGE_DIR` (driver local).
+- Đăng nhập: `AUTH_SECRET` (≥ 32 ký tự; HMAC mã/link, ký cookie OAuth và URL kho file), `APP_URL` (bắt buộc ở production), `SMTP_URL`, `EMAIL_FROM`, `AUTH_EMAIL_COOLDOWN_SECONDS` (mặc định 60, local 1), `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` (trống = tắt Google; redirect URI `<APP_URL>/auth/callback`).
 - Telemetry: `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST`, `NEXT_PUBLIC_SENTRY_DSN` (công khai); `NEXT_PUBLIC_APP_RELEASE`, `NEXT_PUBLIC_APP_ENV` do build sinh; `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` chỉ build; `POSTHOG_PERSONAL_API_KEY`, `POSTHOG_PROJECT_ID`, `POSTHOG_API_HOST` chỉ script dashboard.
 - Admin pipeline: `NOIDI_ADMIN_PIPELINE` chỉ bật khi đúng `1`, mặc định tắt; chỉ server đọc. Web không ghi YAML/JSON nội dung, mọi sửa/duyệt đi qua CLI và `requireAdmin`.
 - TTS local: `NOIDI_TTS_PROVIDER` mặc định `azure`; `AZURE_SPEECH_KEY` (bí mật) và `AZURE_SPEECH_REGION` (ví dụ `southeastasia`); `NOIDI_TTS_FAKE` chỉ đúng `1` mới hiện/cho dùng nhà cung cấp giả (e2e), mặc định tắt. Không dùng tiền tố `NEXT_PUBLIC_`. Máy local và CI pipeline cần ffmpeg/ffprobe trên PATH; CI bắt buộc chạy test ffmpeg bằng `NOIDI_REQUIRE_FFMPEG=1`.

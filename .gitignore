@@ -64,3 +64,10 @@ __pycache__/
 content/lessons/*/.pipeline/
 content/lessons/*/audio/*.wav
 spikes/pronunciation/recordings/
+
+# Bản sao lưu DB và kho file local (Postgres tự host)
+/backups/
+/.storage/
+# Thư mục tạm của Supabase CLI cũ
+/db/.temp/
+/db/.branches/

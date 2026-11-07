@@ -130,7 +130,7 @@ export const adminCopy = {
   system: "Trên hệ thống",
   statuses: { draft: "Nháp", published: "Đã xuất bản", archived: "Đã gỡ" },
   emptySystem: "Chưa có bài nào trên hệ thống.",
-  databaseError: "Không kết nối được cơ sở dữ liệu. Kiểm tra Supabase rồi tải lại trang.",
+  databaseError: "Không kết nối được cơ sở dữ liệu. Kiểm tra Postgres (npm run db:start) rồi tải lại trang.",
   reload: "Tải lại",
   production: "Đang sản xuất",
   emptyProduction: "Chưa có bài nào đang sản xuất. Bấm Tạo bài mới hoặc dùng lệnh ",

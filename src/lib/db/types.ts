@@ -1,0 +1,199 @@
+// Sinh tự động bởi `npm run db:types` (db/scripts/db-types.mjs) từ DB đã áp db/migrations — không sửa tay.
+// CI so file này với DB dựng từ migration; lệch thì chạy lại lệnh trên.
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+
+export type Database = {
+  public: {
+    admin_user: {
+      user_id: string;
+      note: string | null;
+      granted_at: string;
+    };
+    daily_activity: {
+      user_id: string;
+      date: string;
+      minutes: number;
+      sentences_shadowed: number;
+      lessons_done: number;
+    };
+    lesson: {
+      id: string;
+      slug: string;
+      title: string;
+      topic: string;
+      cefr: string;
+      accent: string;
+      duration_ms: number;
+      wpm: number;
+      media: Json;
+      source: string | null;
+      license: string | null;
+      status: string;
+      version: number;
+      created_at: string;
+      updated_at: string;
+      situation: string | null;
+    };
+    lesson_content: {
+      lesson_id: string;
+      version: number;
+      payload: Json;
+      created_at: string;
+    };
+    lesson_progress: {
+      user_id: string;
+      lesson_id: string;
+      step: string;
+      position_ms: number;
+      listen_passes: number;
+      completed_at: string | null;
+      updated_at: string;
+    };
+    lesson_review: {
+      lesson_id: string;
+      version: number;
+      listened: boolean;
+      timing: boolean;
+      translation: boolean;
+      tests: boolean;
+      source_license: boolean;
+      no_internal: boolean;
+      updated_by: string | null;
+      updated_at: string;
+    };
+    lesson_status_event: {
+      id: number;
+      lesson_id: string;
+      version: number;
+      from_status: string;
+      to_status: string;
+      actor_id: string | null;
+      actor_email: string | null;
+      created_at: string;
+    };
+    phoneme_stat: {
+      user_id: string;
+      phoneme: string;
+      attempts: number;
+      avg_score: number;
+      updated_at: string;
+    };
+    profile: {
+      user_id: string;
+      listen_level: string | null;
+      speak_level: string | null;
+      goal: string | null;
+      daily_minutes: number | null;
+      timezone: string;
+      reminder_time: string | null;
+      created_at: string;
+      updated_at: string;
+    };
+    score_report: {
+      id: string;
+      attempt_id: string;
+      user_id: string;
+      reason: string;
+      note: string | null;
+      created_at: string;
+    };
+    speech_attempt: {
+      id: string;
+      user_id: string;
+      lesson_id: string;
+      segment_id: string;
+      mode: string;
+      audio_path: string | null;
+      overall: number | null;
+      accuracy: number | null;
+      fluency: number | null;
+      completeness: number | null;
+      prosody: number | null;
+      words: Json | null;
+      raw: Json | null;
+      created_at: string;
+    };
+    summary_attempt: {
+      id: string;
+      user_id: string;
+      lesson_id: string;
+      text: string;
+      lang: string;
+      score: number | null;
+      rubric: Json | null;
+      feedback: Json | null;
+      model: string | null;
+      created_at: string;
+    };
+    test_attempt: {
+      id: string;
+      user_id: string;
+      lesson_id: string;
+      type: string;
+      answers: Json;
+      score: number;
+      created_at: string;
+    };
+    vn_error_rule: {
+      id: string;
+      match: Json;
+      title_vi: string;
+      explain_vi: string;
+      tip_vi: string;
+      drill_segment_ids: string[];
+    };
+    vocab_item: {
+      id: string;
+      user_id: string;
+      term: string;
+      lesson_id: string | null;
+      segment_id: string | null;
+      ease: number;
+      interval_days: number;
+      due_at: string;
+      created_at: string;
+    };
+  };
+  auth: {
+    email_tokens: {
+      id: string;
+      email: string;
+      code_hash: string;
+      link_hash: string;
+      attempts: number;
+      expires_at: string;
+      consumed_at: string | null;
+      created_at: string;
+    };
+    identities: {
+      id: string;
+      user_id: string;
+      provider: string;
+      provider_user_id: string;
+      email: string | null;
+      created_at: string;
+      last_sign_in_at: string | null;
+    };
+    sessions: {
+      id: string;
+      user_id: string;
+      token_hash: string;
+      created_at: string;
+      last_seen_at: string;
+      expires_at: string;
+      user_agent: string | null;
+    };
+    users: {
+      id: string;
+      email: string;
+      email_confirmed_at: string | null;
+      last_sign_in_at: string | null;
+      created_at: string;
+      updated_at: string;
+    };
+  };
+};
+
+/** Kiểu một dòng của bảng trong schema public. */
+export type Tables<T extends keyof Database["public"]> = Database["public"][T];

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth/session";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { pgError, withUser, type DbUser } from "@/lib/db";
 import { adminCopy } from "../../../../content/admin";
 import { isValidSlug } from "../../../../features/admin/content-dir";
 import { CHECKLIST_KEYS, LICENSES, SOURCES, reviewErrorMessage, type ReviewActionState, type ReviewItems } from "../../../../features/admin/review";
@@ -25,17 +25,20 @@ function version(form: FormData): number | null {
   return Number.isInteger(value) && value >= 1 ? value : null;
 }
 
-async function mutate(call: () => PromiseLike<{ error: { code?: string; message?: string } | null }>): Promise<ReviewActionState> {
+/** Gọi RPC thay mặt admin (RLS, role noidi_app); RPC tự kiểm is_admin() và ném mã lỗi ổn định. */
+async function mutate(user: DbUser, sql: string, values: unknown[]): Promise<ReviewActionState> {
   try {
-    const { error } = await call();
-    if (error) return { status: "error", error: reviewErrorMessage(error) };
-    revalidatePath("/admin", "layout");
-    return { status: "saved" };
-  } catch { return { status: "error", error: adminCopy.review.errors.unknown }; }
+    await withUser(user, (db) => db.query(sql, values));
+  } catch (error) {
+    const pg = pgError(error);
+    return { status: "error", error: pg.code ? reviewErrorMessage(pg) : adminCopy.review.errors.unknown };
+  }
+  revalidatePath("/admin", "layout");
+  return { status: "saved" };
 }
 
 export async function saveReview(_prev: ReviewActionState, form: FormData): Promise<ReviewActionState> {
-  await requireAdmin(adminPath(form));
+  const user = await requireAdmin(adminPath(form));
   const id = lessonId(form);
   const currentVersion = version(form);
   const source = form.get("source") ?? "";
@@ -44,29 +47,20 @@ export async function saveReview(_prev: ReviewActionState, form: FormData): Prom
     (source !== "" && !SOURCES.some((value) => value === source)) ||
     (license !== "" && !LICENSES.some((value) => value === license))) return invalid;
   const items = Object.fromEntries(CHECKLIST_KEYS.map((key) => [key, form.get(key) === "on"])) as ReviewItems;
-  return mutate(async () => {
-    const client = await createServerSupabaseClient();
-    return client.rpc("save_lesson_review", { p_lesson_id: id, p_version: currentVersion, p_items: items, p_source: source, p_license: license });
-  });
+  return mutate(user, "select public.save_lesson_review($1, $2, $3::jsonb, $4, $5)", [id, currentVersion, JSON.stringify(items), source, license]);
 }
 
 export async function publishLesson(_prev: ReviewActionState, form: FormData): Promise<ReviewActionState> {
-  await requireAdmin(adminPath(form));
+  const user = await requireAdmin(adminPath(form));
   const id = lessonId(form);
   const currentVersion = version(form);
   if (!id || !currentVersion) return invalid;
-  return mutate(async () => {
-    const client = await createServerSupabaseClient();
-    return client.rpc("publish_lesson", { p_lesson_id: id, p_version: currentVersion });
-  });
+  return mutate(user, "select public.publish_lesson($1, $2)", [id, currentVersion]);
 }
 
 export async function archiveLesson(_prev: ReviewActionState, form: FormData): Promise<ReviewActionState> {
-  await requireAdmin(adminPath(form));
+  const user = await requireAdmin(adminPath(form));
   const id = lessonId(form);
   if (!id) return invalid;
-  return mutate(async () => {
-    const client = await createServerSupabaseClient();
-    return client.rpc("archive_lesson", { p_lesson_id: id });
-  });
+  return mutate(user, "select public.archive_lesson($1)", [id]);
 }

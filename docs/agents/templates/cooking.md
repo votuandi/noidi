@@ -45,7 +45,7 @@ Bước cần Docker/mạng: người implement viết code, ghi "chưa xác min
 ## 4. Dữ liệu
 
 ```sql
--- supabase/migrations/<timestamp>_<tên>.sql
+-- db/migrations/<YYYYMMDDHHMMSS>_<tên>.sql (bật RLS + policy `to noidi_app` + GRANT cho noidi_app; test pgTAP trong db/tests/)
 ```
 
 Kiểu TypeScript tương ứng:
