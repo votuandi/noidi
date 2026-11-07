@@ -24,6 +24,10 @@ export interface Lesson {
    * Tiêu đề tiếng Việt
    */
   title: string;
+  /**
+   * Tình huống tiếng Việt hiện trên thẻ Thư viện
+   */
+  situation?: string;
   topic: Slug;
   cefr: Cefr;
   /**

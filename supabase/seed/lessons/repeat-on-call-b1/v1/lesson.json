@@ -1,6 +1,7 @@
 {
   "id": "repeat-on-call-b1",
   "title": "Xin nhắc lại khi nghe không rõ trong cuộc gọi",
+  "situation": "Nhờ nhắc lại khi nghe không rõ ngày phát hành trong cuộc gọi và xác nhận việc cần làm.",
   "topic": "calls",
   "cefr": "B1",
   "accent": "en-US",

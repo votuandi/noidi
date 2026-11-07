@@ -25,6 +25,7 @@ export const adminCopy = {
       "cc-by-nc-sa": "CC BY-NC-SA (phi thương mại)", "cc-by-nc-nd": "CC BY-NC-ND (phi thương mại)",
     },
     save: "Lưu checklist", saving: "Đang lưu…", saved: "Đã lưu checklist.",
+    viewInLibrary: "Xem trong Thư viện",
     publishedNote: "Bài đang xuất bản. Bỏ đánh dấu không gỡ bài.",
     publish: "Xuất bản", publishing: "Đang xuất bản…", archive: "Gỡ bài", archiving: "Đang gỡ…",
     archiveTitle: "Gỡ bài này khỏi Thư viện?",

@@ -5,7 +5,7 @@
 ## Hiện trạng repo (2026-11-05)
 
 - Một app **Next.js 16.4** (App Router, React 19.3, TypeScript, Tailwind CSS v4 qua `@tailwindcss/turbopack`) ở **thư mục gốc**, mã trong `src/`.
-- Landing page: `src/app/page.tsx`, các section trong `src/components/`, nội dung chữ trong `src/content/landing.ts`; trang đăng nhập và khung ứng dụng học đã có, thư viện đang là trang tạm.
+- Landing page: `src/app/page.tsx`, các section trong `src/components/`, nội dung chữ trong `src/content/landing.ts`; trang đăng nhập và khung ứng dụng học đã có, thư viện `/library` và giới thiệu bài `/lesson/[slug]` dùng DAL server-only `src/features/library/`; lọc ở client, nhớ qua URL + `localStorage`.
 - Admin CMS khung: `src/app/admin/` (layout + dashboard + lessons), menu khai báo ở `src/features/admin/nav.ts`, DAL `src/features/admin/data.ts` (server-only, `requireAdmin` mỗi hàm); admin đọc mọi `lesson`/`lesson_content` (cả draft, archived) qua policy `is_admin()`. Policy SELECT cộng dồn (OR), nên mọi truy vấn phía người học (thư viện, bài học) phải lọc `status = 'published'` tường minh — không dựa vào RLS, nếu không admin sẽ thấy bài nháp ở trang người học. Server action admin sau này gọi `requireAdmin` đầu hàm.
   Duyệt/xuất bản/gỡ bài DB qua RPC `save_lesson_review`/`publish_lesson`/`archive_lesson` (security definer, kiểm `is_admin()`); checklist theo phiên bản ở `lesson_review`, lịch sử ở `lesson_status_event`; route `/admin/lessons/system/[slug]`.
 - Admin tạo/sửa brief, sinh/sửa/duyệt kịch bản và tab **Audio** qua `src/features/admin/pipeline/` gọi CLI Python (`options`, `brief`, `save`, `check --json`, `approve --json`, `voices --json`, `audio`, `voice-preview --json`, `audio-approve --json`); SDK LLM/TTS chỉ import khi sinh. Cờ `NOIDI_ADMIN_PIPELINE=1` mới bật thao tác ghi/chạy. `script --effort --run-id` và `audio --run-id` dùng khóa heartbeat chung với `kind: script|audio`, lịch sử CLI/web trong `content/lessons/<slug>/.pipeline/` (`lock.json`, `runs.jsonl`, không commit); cả hai tab polling khi chạy. Audio chọn giọng từng người nói, nghe thử, chỉnh khoảng nghỉ/tốc độ, nghe kết quả, xem báo cáo và duyệt; file chỉ admin được phát qua route hỗ trợ Range. Chú thích/Bài test/Đưa lên còn nhãn Sắp có.
@@ -54,7 +54,7 @@ Cấu trúc này được chốt dần qua E00-US01 và E00-US03; story nào tha
 
 ## Dữ liệu (tóm tắt)
 
-- Nội dung bài học: `lesson` + `lesson_content.payload` (JSONB, chỉ đọc, có phiên bản) theo schema `packages/lesson-schema`.
+- Nội dung bài học: `lesson.situation` là tình huống tiếng Việt tùy chọn cho thẻ thư viện; `lesson` + `lesson_content.payload` (JSONB, chỉ đọc, có phiên bản) theo schema `packages/lesson-schema`.
 - Dữ liệu người dùng: bảng chuẩn hóa có RLS — `profile`, `lesson_progress`, `test_attempt`, `summary_attempt`, `speech_attempt`, `phoneme_stat`, `vocab_item`, `daily_activity`, `score_report`.
 - Bảng tham chiếu: `vn_error_rule`.
 - Storage: bucket `lessons` công khai, đường dẫn `<slug>/v<version>/<file>`, `lesson.media` lưu đường dẫn trong bucket; bucket `recordings` riêng tư, đường dẫn `<user_id>/<file>.wav`, người dùng chỉ được tải lên thư mục của mình (không có policy select/delete); đọc qua URL ký ≤ 1 giờ do server tạo bằng `createRecordingSignedUrl()` (`src/lib/supabase/recordings.ts`) với khóa secret; xóa bản ghi cũng làm ở server.

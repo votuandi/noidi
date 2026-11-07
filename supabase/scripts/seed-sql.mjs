@@ -12,10 +12,11 @@ try {
     const prefix = `${slug}/v${version}/`;
     const media = { audio: prefix + lesson.media.audio, video: lesson.media.video ? prefix + lesson.media.video : null };
     const values = [slug, lesson.title, lesson.topic, lesson.cefr, lesson.accent].map(quote);
+    values.splice(2, 0, lesson.situation == null ? "null" : quote(lesson.situation));
     values.push(lesson.durationMs, lesson.wpm, `${quote(JSON.stringify(media))}::jsonb`, quote(lesson.source), quote(lesson.license), "'published'", version);
     return `-- ${slug} v${version}
 with l as (
-  insert into public.lesson (slug, title, topic, cefr, accent, duration_ms, wpm, media, source, license, status, version)
+  insert into public.lesson (slug, title, situation, topic, cefr, accent, duration_ms, wpm, media, source, license, status, version)
   values (${values.join(", ")})
   returning id
 )

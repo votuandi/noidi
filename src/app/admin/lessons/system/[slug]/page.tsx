@@ -42,7 +42,7 @@ async function SystemLesson({ params }: Pick<PageProps<"/admin/lessons/system/[s
     </LessonSection>
     <LessonSection title={copy.heading(lesson.version)}>
       <div className="flex flex-col gap-6">
-        {lesson.status === "published" ? <p className="text-sm text-ink-soft">{copy.publishedNote}</p> : null}
+        {lesson.status === "published" ? <div className="flex flex-wrap items-center gap-3"><p className="text-sm text-ink-soft">{copy.publishedNote}</p><ButtonLink tone="mist" href={`/lesson/${lesson.slug}`}>{copy.viewInLibrary}</ButtonLink></div> : null}
         <ReviewForm key={`${lesson.id}-${lesson.version}`} lessonId={lesson.id} version={lesson.version} slug={lesson.slug} review={review} source={lesson.source} license={lesson.license} revision={`${lesson.version}-${lesson.updated_at}`} />
         <StatusActions lessonId={lesson.id} version={lesson.version} slug={lesson.slug} status={lesson.status} blockers={blockers} />
       </div>

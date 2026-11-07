@@ -55,14 +55,14 @@ export type Database = {
                   ]
                 },"lesson": {
                   Row: {
-                    "accent": string,"cefr": string,"created_at": string,"duration_ms": number,"id": string,"license": string | null,"media": NonNullable<Json>,"slug": string,"source": string | null,"status": string,"title": string,"topic": string,"updated_at": string,"version": number,"wpm": number
+                    "accent": string,"cefr": string,"created_at": string,"duration_ms": number,"id": string,"license": string | null,"media": NonNullable<Json>,"situation": string | null,"slug": string,"source": string | null,"status": string,"title": string,"topic": string,"updated_at": string,"version": number,"wpm": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "accent": string,"cefr": string,"created_at"?: string,"duration_ms": number,"id"?: string,"license"?: string | null,"media": NonNullable<Json>,"slug": string,"source"?: string | null,"status"?: string,"title": string,"topic": string,"updated_at"?: string,"version"?: number,"wpm": number
+                    "accent": string,"cefr": string,"created_at"?: string,"duration_ms": number,"id"?: string,"license"?: string | null,"media": NonNullable<Json>,"situation"?: string | null,"slug": string,"source"?: string | null,"status"?: string,"title": string,"topic": string,"updated_at"?: string,"version"?: number,"wpm": number
                   }
                   Update: {
-                    "accent"?: string,"cefr"?: string,"created_at"?: string,"duration_ms"?: number,"id"?: string,"license"?: string | null,"media"?: NonNullable<Json>,"slug"?: string,"source"?: string | null,"status"?: string,"title"?: string,"topic"?: string,"updated_at"?: string,"version"?: number,"wpm"?: number
+                    "accent"?: string,"cefr"?: string,"created_at"?: string,"duration_ms"?: number,"id"?: string,"license"?: string | null,"media"?: NonNullable<Json>,"situation"?: string | null,"slug"?: string,"source"?: string | null,"status"?: string,"title"?: string,"topic"?: string,"updated_at"?: string,"version"?: number,"wpm"?: number
                   }
                   Relationships: [
                     

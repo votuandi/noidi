@@ -30,6 +30,12 @@
       "maxLength": 120,
       "description": "Tiêu đề tiếng Việt"
     },
+    "situation": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160,
+      "description": "Tình huống tiếng Việt hiện trên thẻ Thư viện"
+    },
     "topic": {
       "$ref": "#/definitions/Slug"
     },
