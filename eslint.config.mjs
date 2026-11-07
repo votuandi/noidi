@@ -15,6 +15,7 @@ const eslintConfig = defineConfig([
     // Repo riêng
     "coverage/**",
     "pipeline/**",
+    "spikes/**",
     // Skill của agent (có file mẫu .ts/.sh của bên thứ ba), nguồn ở docs/agents/skills/
     "docs/agents/skills/**",
     ".claude/skills/**",

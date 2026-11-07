@@ -1,0 +1,39 @@
+[project]
+name = "noidi-spike-pronunciation"
+version = "0.1.0"
+description = "Spike E00-US05: so sánh máy chấm phát âm (Azure vs wav2vec2 local)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "typer==0.27.3",
+    "pyyaml==6.0.3",
+    "numpy==2.5.4",
+    "azure-cognitiveservices-speech==1.53.0",
+    "cmudict==1.1.3",
+    "torch==2.14.1",
+    "transformers==5.20.2",
+]
+
+[project.scripts]
+spike = "noidi_spike.cli:app"
+
+[dependency-groups]
+dev = ["pytest==9.2.0"]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/noidi_spike"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

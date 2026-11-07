@@ -1,0 +1,916 @@
+{
+ "Id": "9b0c7fa0efe744be921f68e02f9bed3b",
+ "RecognitionStatus": "Success",
+ "Offset": 800000,
+ "Duration": 44700000,
+ "Channel": 0,
+ "DisplayText": "Hi, Minh, do you have a minute to talk about the sign-up form?",
+ "SNR": 45.843853,
+ "NBest": [
+  {
+   "Confidence": 0.9741222,
+   "Lexical": "hi minh do you have a minute to talk about the sign-up form",
+   "ITN": "hi minh do you have a minute to talk about the sign-up form",
+   "MaskedITN": "hi minh do you have a minute to talk about the sign-up form",
+   "Display": "Hi, Minh, do you have a minute to talk about the sign-up form?",
+   "PronunciationAssessment": {
+    "AccuracyScore": 90.0,
+    "FluencyScore": 85.0,
+    "ProsodyScore": 89.9,
+    "CompletenessScore": 100.0,
+    "PronScore": 90.0
+   },
+   "Words": [
+    {
+     "Word": "hi",
+     "Offset": 800000,
+     "Duration": 2900000,
+     "PronunciationAssessment": {
+      "AccuracyScore": 80.0,
+      "ErrorType": "None",
+      "Feedback": {
+       "Prosody": {
+        "Break": {
+         "ErrorTypes": [
+          "None"
+         ],
+         "BreakLength": 0
+        },
+        "Intonation": {
+         "ErrorTypes": [],
+         "Monotone": {
+          "SyllablePitchDeltaConfidence": 0.86439854
+         }
+        }
+       }
+      }
+     },
+     "Syllables": [
+      {
+       "Syllable": "haɪ",
+       "Grapheme": "hi",
+       "PronunciationAssessment": {
+        "AccuracyScore": 91.0
+       },
+       "Offset": 800000,
+       "Duration": 2900000
+      }
+     ],
+     "Phonemes": [
+      {
+       "Phoneme": "h",
+       "PronunciationAssessment": {
+        "AccuracyScore": 100.0
+       },
+       "Offset": 800000,
+       "Duration": 2100000
+      },
+      {
+       "Phoneme": "aɪ",
+       "PronunciationAssessment": {
+        "AccuracyScore": 67.0
+       },
+       "Offset": 3000000,
+       "Duration": 700000
+      }
+     ]
+    },
+    {
+     "Word": "minh",
+     "Offset": 3800000,
+     "Duration": 5100000,
+     "PronunciationAssessment": {
+      "AccuracyScore": 94.0,
+      "ErrorType": "None",
+      "Feedback": {
+       "Prosody": {
+        "Break": {
+         "ErrorTypes": [
+          "None"
+         ],
+         "UnexpectedBreak": {
+          "Confidence": 4.2105263e-08
+         },
+         "MissingBreak": {
+          "Confidence": 1.0
+         },
+         "BreakLength": 0
+        },
+        "Intonation": {
+         "ErrorTypes": [],
+         "Monotone": {
+          "SyllablePitchDeltaConfidence": 0.86439854
+         }
+        }
+       }
+      }
+     },
+     "Syllables": [
+      {
+       "Syllable": "mɪŋ",
+       "Grapheme": "minh",
+       "PronunciationAssessment": {
+        "AccuracyScore": 88.0
+       },
+       "Offset": 3800000,
+       "Duration": 5100000
+      }
+     ],
+     "Phonemes": [
+      {
+       "Phoneme": "m",
+       "PronunciationAssessment": {
+        "AccuracyScore": 100.0
+       },
+       "Offset": 3800000,
+       "Duration": 1300000
+      },
+      {
+       "Phoneme": "ɪ",
+       "PronunciationAssessment": {
+        "AccuracyScore": 100.0
+       },
+       "Offset": 5200000,
+       "Duration": 900000
+      },
+      {
+       "Phoneme": "ŋ",
+       "PronunciationAssessment": {
+        "AccuracyScore": 78.0
+       },
+       "Offset": 6200000,
+       "Duration": 2700000
+      }
+     ]
+    },
+    {
+     "Word": "do",
+     "Offset": 15800000,
+     "Duration": 3900000,
+     "PronunciationAssessment": {
+      "AccuracyScore": 63.0,
+      "ErrorType": "None",
+      "Feedback": {
+       "Prosody": {
+        "Break": {
+         "ErrorTypes": [
+          "None"
+         ],
+         "UnexpectedBreak": {
+          "Confidence": 2.863158
+         },
+         "MissingBreak": {
+          "Confidence": 0.0
+         },
+         "BreakLength": 6800000
+        },
+        "Intonation": {
+         "ErrorTypes": [],
+         "Monotone": {
+          "SyllablePitchDeltaConfidence": 0.86439854
+         }
+        }
+       }
+      }
+     },
+     "Syllables": [
+      {
+       "Syllable": "du",
+       "Grapheme": "do",
+       "PronunciationAssessment": {
+        "AccuracyScore": 62.0
+       },
+       "Offset": 15800000,
+       "Duration": 3900000
+      }
+     ],
+     "Phonemes": [
+      {
+       "Phoneme": "d",
+       "PronunciationAssessment": {
+        "AccuracyScore": 53.0
+       },
+       "Offset": 15800000,
+       "Duration": 3100000
+      },
+      {
+       "Phoneme": "u",
+       "PronunciationAssessment": {
+        "AccuracyScore": 100.0
+       },
+       "Offset": 19000000,
+       "Duration": 700000
+      }
+     ]
+    },
+    {
+     "Word": "you",
+     "Offset": 19800000,
+     "Duration": 1100000,
+     "PronunciationAssessment": {
+      "AccuracyScore": 97.0,
+      "ErrorType": "None",
+      "Feedback": {
+       "Prosody": {
+        "Break": {
+         "ErrorTypes": [
+          "None"
+         ],
+         "UnexpectedBreak": {
+          "Confidence": 4.2105263e-08
+         },
+         "MissingBreak": {
+          "Confidence": 1.0
+         },
+         "BreakLength": 0
+        },
+        "Intonation": {
+         "ErrorTypes": [],
+         "Monotone": {
+          "SyllablePitchDeltaConfidence": 0.86439854
+         }
+        }
+       }
+      }
+     },
+     "Syllables": [
+      {
+       "Syllable": "jʊ",
+       "Grapheme": "you",
+       "PronunciationAssessment": {
+        "AccuracyScore": 97.0
+       },
+       "Offset": 19800000,
+       "Duration": 1100000
+      }
+     ],
+     "Phonemes": [
+      {
+       "Phoneme": "j",
+       "PronunciationAssessment": {
+        "AccuracyScore": 97.0
+       },
+       "Offset": 19800000,
+       "Duration": 500000
+      },
+      {
+       "Phoneme": "ʊ",
+       "PronunciationAssessment": {
+        "AccuracyScore": 97.0
+       },
+       "Offset": 20400000,
+       "Duration": 500000
+      }
+     ]
+    },
+    {
+     "Word": "have",
+     "Offset": 21000000,
+     "Duration": 2300000,
+     "PronunciationAssessment": {
+      "AccuracyScore": 91.0,
+      "ErrorType": "None",
+      "Feedback": {
+       "Prosody": {
+        "Break": {
+         "ErrorTypes": [
+          "None"
+         ],
+         "UnexpectedBreak": {
+          "Confidence": 4.2105263e-08
+         },
+         "MissingBreak": {
+          "Confidence": 1.0
+         },
+         "BreakLength": 0
+        },
+        "Intonation": {
+         "ErrorTypes": [],
+         "Monotone": {
+          "SyllablePitchDeltaConfidence": 0.86439854
+         }
+        }
+       }
+      }
+     },
+     "Syllables": [
+      {
+       "Syllable": "hæv",
+       "Grapheme": "have",
+       "PronunciationAssessment": {
+        "AccuracyScore": 94.0
+       },
+       "Offset": 21000000,
+       "Duration": 2300000
+      }
+     ],
+     "Phonemes": [
+      {
+       "Phoneme": "h",
+       "PronunciationAssessment": {
+        "AccuracyScore": 100.0
+       },
+       "Offset": 21000000,
+       "Duration": 1100000
+      },
+      {
+       "Phoneme": "æ",
+       "PronunciationAssessment": {
+        "AccuracyScore": 100.0
+       },
+       "Offset": 22200000,
+       "Duration": 500000
+      },
+      {
+       "Phoneme": "v",
+       "PronunciationAssessment": {
+        "AccuracyScore": 76.0
+       },
+       "Offset": 22800000,
+       "Duration": 500000
+      }
+     ]
+    },
+    {
+     "Word": "a",
+     "Offset": 23400000,
+     "Duration": 700000,
+     "PronunciationAssessment": {
+      "AccuracyScore": 97.0,
+      "ErrorType": "None",
+      "Feedback": {
+       "Prosody": {
+        "Break": {
+         "ErrorTypes": [
+          "None"
+         ],
+         "UnexpectedBreak": {
+          "Confidence": 4.2105263e-08
+         },
+         "MissingBreak": {
+          "Confidence": 1.0
+         },
+         "BreakLength": 0
+        },
+        "Intonation": {
+         "ErrorTypes": [],
+         "Monotone": {
+          "SyllablePitchDeltaConfidence": 0.86439854
+         }
+        }
+       }
+      }
+     },
+     "Syllables": [
+      {
+       "Syllable": "ə",
+       "Grapheme": "a",
+       "PronunciationAssessment": {
+        "AccuracyScore": 97.0
+       },
+       "Offset": 23400000,
+       "Duration": 700000
+      }
+     ],
+     "Phonemes": [
+      {
+       "Phoneme": "ə",
+       "PronunciationAssessment": {
+        "AccuracyScore": 97.0
+       },
+       "Offset": 23400000,
+       "Duration": 700000
+      }
+     ]
+    },
+    {
+     "Word": "minute",
+     "Offset": 24200000,
+     "Duration": 3200000,
+     "PronunciationAssessment": {
+      "AccuracyScore": 97.0,
+      "ErrorType": "None",
+      "Feedback": {
+       "Prosody": {
+        "Break": {
+         "ErrorTypes": [
+          "None"
+         ],
+         "UnexpectedBreak": {
+          "Confidence": 4.2105263e-08
+         },
+         "MissingBreak": {
+          "Confidence": 1.0
+         },
+         "BreakLength": 0
+        },
+        "Intonation": {
+         "ErrorTypes": [],
+         "Monotone": {
+          "SyllablePitchDeltaConfidence": 0.86439854
+         }
+        }
+       }
+      }
+     },
+     "Syllables": [
+      {
+       "Syllable": "mɪ",
+       "Grapheme": "mi",
+       "PronunciationAssessment": {
+        "AccuracyScore": 100.0
+       },
+       "Offset": 24200000,
+       "Duration": 1100000
+      },
+      {
+       "Syllable": "nɪt",
+       "Grapheme": "nute",
+       "PronunciationAssessment": {
+        "AccuracyScore": 92.0
+       },
+       "Offset": 25400000,
+       "Duration": 2000000
+      }
+     ],
+     "Phonemes": [
+      {
+       "Phoneme": "m",
+       "PronunciationAssessment": {
+        "AccuracyScore": 100.0
+       },
+       "Offset": 24200000,
+       "Duration": 500000
+      },
+      {
+       "Phoneme": "ɪ",
+       "PronunciationAssessment": {
+        "AccuracyScore": 100.0
+       },
+       "Offset": 24800000,
+       "Duration": 500000
+      },
+      {
+       "Phoneme": "n",
+       "PronunciationAssessment": {
+        "AccuracyScore": 100.0
+       },
+       "Offset": 25400000,
+       "Duration": 500000
+      },
+      {
+       "Phoneme": "ɪ",
+       "PronunciationAssessment": {
+        "AccuracyScore": 100.0
+       },
+       "Offset": 26000000,
+       "Duration": 500000
+      },
+      {
+       "Phoneme": "t",
+       "PronunciationAssessment": {
+        "AccuracyScore": 81.0
+       },
+       "Offset": 26600000,
+       "Duration": 800000
+      }
+     ]
+    },
+    {
+     "Word": "to",
+     "Offset": 27500000,
+     "Duration": 1200000,
+     "PronunciationAssessment": {
+      "AccuracyScore": 97.0,
+      "ErrorType": "None",
+      "Feedback": {
+       "Prosody": {
+        "Break": {
+         "ErrorTypes": [
+          "None"
+         ],
+         "UnexpectedBreak": {
+          "Confidence": 4.2105263e-08
+         },
+         "MissingBreak": {
+          "Confidence": 1.0
+         },
+         "BreakLength": 0
+        },
+        "Intonation": {
+         "ErrorTypes": [],
+         "Monotone": {
+          "SyllablePitchDeltaConfidence": 0.86439854
+         }
+        }
+       }
+      }
+     },
+     "Syllables": [
+      {
+       "Syllable": "tə",
+       "Grapheme": "to",
+       "PronunciationAssessment": {
+        "AccuracyScore": 97.0
+       },
+       "Offset": 27500000,
+       "Duration": 1200000
+      }
+     ],
+     "Phonemes": [
+      {
+       "Phoneme": "t",
+       "PronunciationAssessment": {
+        "AccuracyScore": 97.0
+       },
+       "Offset": 27500000,
+       "Duration": 400000
+      },
+      {
+       "Phoneme": "ə",
+       "PronunciationAssessment": {
+        "AccuracyScore": 97.0
+       },
+       "Offset": 28000000,
+       "Duration": 700000
+      }
+     ]
+    },
+    {
+     "Word": "talk",
+     "Offset": 28800000,
+     "Duration": 2700000,
+     "PronunciationAssessment": {
+      "AccuracyScore": 97.0,
+      "ErrorType": "None",
+      "Feedback": {
+       "Prosody": {
+        "Break": {
+         "ErrorTypes": [
+          "None"
+         ],
+         "UnexpectedBreak": {
+          "Confidence": 4.2105263e-08
+         },
+         "MissingBreak": {
+          "Confidence": 1.0
+         },
+         "BreakLength": 0
+        },
+        "Intonation": {
+         "ErrorTypes": [],
+         "Monotone": {
+          "SyllablePitchDeltaConfidence": 0.86439854
+         }
+        }
+       }
+      }
+     },
+     "Syllables": [
+      {
+       "Syllable": "tɔk",
+       "Grapheme": "talk",
+       "PronunciationAssessment": {
+        "AccuracyScore": 97.0
+       },
+       "Offset": 28800000,
+       "Duration": 2700000
+      }
+     ],
+     "Phonemes": [
+      {
+       "Phoneme": "t",
+       "PronunciationAssessment": {
+        "AccuracyScore": 97.0
+       },
+       "Offset": 28800000,
+       "Duration": 700000
+      },
+      {
+       "Phoneme": "ɔ",
+       "PronunciationAssessment": {
+        "AccuracyScore": 97.0
+       },
+       "Offset": 29600000,
+       "Duration": 1100000
+      },
+      {
+       "Phoneme": "k",
+       "PronunciationAssessment": {
+        "AccuracyScore": 97.0
+       },
+       "Offset": 30800000,
+       "Duration": 700000
+      }
+     ]
+    },
+    {
+     "Word": "about",
+     "Offset": 31600000,
+     "Duration": 3300000,
+     "PronunciationAssessment": {
+      "AccuracyScore": 67.0,
+      "ErrorType": "None",
+      "Feedback": {
+       "Prosody": {
+        "Break": {
+         "ErrorTypes": [
+          "None"
+         ],
+         "UnexpectedBreak": {
+          "Confidence": 4.2105263e-08
+         },
+         "MissingBreak": {
+          "Confidence": 1.0
+         },
+         "BreakLength": 0
+        },
+        "Intonation": {
+         "ErrorTypes": [],
+         "Monotone": {
+          "SyllablePitchDeltaConfidence": 0.86439854
+         }
+        }
+       }
+      }
+     },
+     "Syllables": [
+      {
+       "Syllable": "ə",
+       "Grapheme": "a",
+       "PronunciationAssessment": {
+        "AccuracyScore": 67.0
+       },
+       "Offset": 31600000,
+       "Duration": 500000
+      },
+      {
+       "Syllable": "baʊt",
+       "Grapheme": "bout",
+       "PronunciationAssessment": {
+        "AccuracyScore": 67.0
+       },
+       "Offset": 32200000,
+       "Duration": 2700000
+      }
+     ],
+     "Phonemes": [
+      {
+       "Phoneme": "ə",
+       "PronunciationAssessment": {
+        "AccuracyScore": 67.0
+       },
+       "Offset": 31600000,
+       "Duration": 500000
+      },
+      {
+       "Phoneme": "b",
+       "PronunciationAssessment": {
+        "AccuracyScore": 67.0
+       },
+       "Offset": 32200000,
+       "Duration": 500000
+      },
+      {
+       "Phoneme": "aʊ",
+       "PronunciationAssessment": {
+        "AccuracyScore": 67.0
+       },
+       "Offset": 32800000,
+       "Duration": 900000
+      },
+      {
+       "Phoneme": "t",
+       "PronunciationAssessment": {
+        "AccuracyScore": 67.0
+       },
+       "Offset": 33800000,
+       "Duration": 1100000
+      }
+     ]
+    },
+    {
+     "Word": "the",
+     "Offset": 35000000,
+     "Duration": 1300000,
+     "PronunciationAssessment": {
+      "AccuracyScore": 94.0,
+      "ErrorType": "None",
+      "Feedback": {
+       "Prosody": {
+        "Break": {
+         "ErrorTypes": [
+          "None"
+         ],
+         "UnexpectedBreak": {
+          "Confidence": 4.2105263e-08
+         },
+         "MissingBreak": {
+          "Confidence": 1.0
+         },
+         "BreakLength": 0
+        },
+        "Intonation": {
+         "ErrorTypes": [],
+         "Monotone": {
+          "SyllablePitchDeltaConfidence": 0.86439854
+         }
+        }
+       }
+      }
+     },
+     "Syllables": [
+      {
+       "Syllable": "ðə",
+       "Grapheme": "the",
+       "PronunciationAssessment": {
+        "AccuracyScore": 94.0
+       },
+       "Offset": 35000000,
+       "Duration": 1300000
+      }
+     ],
+     "Phonemes": [
+      {
+       "Phoneme": "ð",
+       "PronunciationAssessment": {
+        "AccuracyScore": 78.0
+       },
+       "Offset": 35000000,
+       "Duration": 300000
+      },
+      {
+       "Phoneme": "ə",
+       "PronunciationAssessment": {
+        "AccuracyScore": 100.0
+       },
+       "Offset": 35400000,
+       "Duration": 900000
+      }
+     ]
+    },
+    {
+     "Word": "sign-up",
+     "Offset": 36400000,
+     "Duration": 4500000,
+     "PronunciationAssessment": {
+      "AccuracyScore": 97.0,
+      "ErrorType": "None",
+      "Feedback": {
+       "Prosody": {
+        "Break": {
+         "ErrorTypes": [
+          "None"
+         ],
+         "UnexpectedBreak": {
+          "Confidence": 4.2105263e-08
+         },
+         "MissingBreak": {
+          "Confidence": 1.0
+         },
+         "BreakLength": 0
+        },
+        "Intonation": {
+         "ErrorTypes": [],
+         "Monotone": {
+          "SyllablePitchDeltaConfidence": 0.86439854
+         }
+        }
+       }
+      }
+     },
+     "Syllables": [
+      {
+       "Syllable": "saɪn",
+       "Grapheme": "sign",
+       "PronunciationAssessment": {
+        "AccuracyScore": 97.0
+       },
+       "Offset": 36400000,
+       "Duration": 2900000
+      },
+      {
+       "Syllable": "ʌp",
+       "Grapheme": "up",
+       "PronunciationAssessment": {
+        "AccuracyScore": 97.0
+       },
+       "Offset": 39400000,
+       "Duration": 1500000
+      }
+     ],
+     "Phonemes": [
+      {
+       "Phoneme": "s",
+       "PronunciationAssessment": {
+        "AccuracyScore": 97.0
+       },
+       "Offset": 36400000,
+       "Duration": 900000
+      },
+      {
+       "Phoneme": "aɪ",
+       "PronunciationAssessment": {
+        "AccuracyScore": 97.0
+       },
+       "Offset": 37400000,
+       "Duration": 900000
+      },
+      {
+       "Phoneme": "n",
+       "PronunciationAssessment": {
+        "AccuracyScore": 97.0
+       },
+       "Offset": 38400000,
+       "Duration": 900000
+      },
+      {
+       "Phoneme": "ʌ",
+       "PronunciationAssessment": {
+        "AccuracyScore": 97.0
+       },
+       "Offset": 39400000,
+       "Duration": 500000
+      },
+      {
+       "Phoneme": "p",
+       "PronunciationAssessment": {
+        "AccuracyScore": 97.0
+       },
+       "Offset": 40000000,
+       "Duration": 900000
+      }
+     ]
+    },
+    {
+     "Word": "form",
+     "Offset": 41000000,
+     "Duration": 4500000,
+     "PronunciationAssessment": {
+      "AccuracyScore": 94.0,
+      "ErrorType": "None",
+      "Feedback": {
+       "Prosody": {
+        "Break": {
+         "ErrorTypes": [
+          "None"
+         ],
+         "UnexpectedBreak": {
+          "Confidence": 4.2105263e-08
+         },
+         "MissingBreak": {
+          "Confidence": 1.0
+         },
+         "BreakLength": 0
+        },
+        "Intonation": {
+         "ErrorTypes": [],
+         "Monotone": {
+          "SyllablePitchDeltaConfidence": 0.86439854
+         }
+        }
+       }
+      }
+     },
+     "Syllables": [
+      {
+       "Syllable": "fɔɹm",
+       "Grapheme": "form",
+       "PronunciationAssessment": {
+        "AccuracyScore": 94.0
+       },
+       "Offset": 41000000,
+       "Duration": 4500000
+      }
+     ],
+     "Phonemes": [
+      {
+       "Phoneme": "f",
+       "PronunciationAssessment": {
+        "AccuracyScore": 94.0
+       },
+       "Offset": 41000000,
+       "Duration": 900000
+      },
+      {
+       "Phoneme": "ɔɹ",
+       "PronunciationAssessment": {
+        "AccuracyScore": 94.0
+       },
+       "Offset": 42000000,
+       "Duration": 1500000
+      },
+      {
+       "Phoneme": "m",
+       "PronunciationAssessment": {
+        "AccuracyScore": 94.0
+       },
+       "Offset": 43600000,
+       "Duration": 1900000
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
