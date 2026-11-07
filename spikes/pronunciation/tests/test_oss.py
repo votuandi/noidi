@@ -35,3 +35,21 @@ def test_variant_does_not_hide_dropped_final():
     tokens = 'f ɪ k s'.split()  # "fixed" mất /t/ cuối — không biến thể nào hợp lệ
     words, _ = score_from_tokens('fixed', [(t, i) for i, t in enumerate(tokens)], load_config()['oss'])
     assert words[0].flagged
+
+
+def test_oov_phones_do_not_penalise_previous_word():
+    tokens = 'aɪ f ɪ k s t k z v'.split()  # "qzxv" (oov) đọc thành vài âm
+    words, _ = score_from_tokens('I fixed qzxv', [(t, i) for i, t in enumerate(tokens)], load_config()['oss'])
+    assert words[1].score == 100 and not words[1].flagged
+
+
+def test_planned_errors_not_hidden_by_variants():
+    # Khóa điều kiện: không biến thể CMUdict nào của từ có lỗi âm cuối lại thiếu âm cuối đó.
+    import json
+    from noidi_spike.paths import DATA_DIR
+    from noidi_spike.phones import pronunciation_variants
+    for s in json.loads((DATA_DIR / 'sentences.json').read_text())['sentences']:
+        for e in s['planned_errors']:
+            if e['type'] == 'final_consonant':
+                finals = {v[-1].arpa for v in pronunciation_variants(e['word'], 0)}
+                assert len(finals) == 1, (e['word'], finals)

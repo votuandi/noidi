@@ -16,6 +16,9 @@ azure:
   word_score_threshold: 60
   # Ngắt bất thường trước một từ: Feedback.Prosody.Break.ErrorTypes chứa giá trị này.
   break_error_type: UnexpectedBreak
+  # recognize_once() dừng ở khoảng lặng đầu tiên (mặc định ngắn) → câu "đọc rời" bị cắt giữa chừng.
+  # Nâng ngưỡng phân đoạn để nhận cả câu. Bổ sung 2026-11-07 sau review, trước khi có dữ liệu thật.
+  segmentation_silence_ms: 3000
 
 oss:
   model_id: facebook/wav2vec2-lv-60-espeak-cv-ft

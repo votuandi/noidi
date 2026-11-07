@@ -51,3 +51,24 @@ def test_missing_word_alignment():
     assert len(words) == 13
     assert words[6].error_type == 'omission' and words[6].flagged
     assert words[8].word == 'talk' and words[8].score is not None
+
+
+def test_segmentation_silence_is_set(monkeypatch, tmp_path):
+    import azure.cognitiveservices.speech as speech
+    from noidi_spike.azure_provider import assess_azure
+    from noidi_spike.paths import load_config
+    monkeypatch.setenv('AZURE_SPEECH_KEY', 'k')
+    monkeypatch.setenv('AZURE_SPEECH_REGION', 'r')
+    seen = {}
+
+    class FakeConfig:
+        def __init__(self, **kwargs):
+            pass
+
+        def set_property(self, prop, value):
+            seen[prop] = value
+            raise RuntimeError('stop')
+
+    monkeypatch.setattr(speech, 'SpeechConfig', FakeConfig)
+    assess_azure(tmp_path / 'x.wav', 'hi', load_config()['azure'])
+    assert seen[speech.PropertyId.Speech_SegmentationSilenceTimeoutMs] == '3000'

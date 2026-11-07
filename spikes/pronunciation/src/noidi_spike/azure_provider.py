@@ -15,7 +15,7 @@ def parse_azure_json(j: dict, text: str, cfg: dict):
              else align(words, [w['Word'].lower() for w in source], lambda a, b: a == b))
     results = [WordResult(i, word, error_type='omission', flagged=True) for i, word in enumerate(words)]
     for op, i, k in pairs:
-        if op != 'match':
+        if op not in {'match', 'sub'}:
             continue
         item = source[k]
         pa = item.get('PronunciationAssessment', {})
@@ -45,6 +45,7 @@ def assess_azure(wav: Path, text: str, cfg: dict, recording_id: str | None = Non
         import azure.cognitiveservices.speech as speech
         speech_config = speech.SpeechConfig(subscription=key, region=region)
         speech_config.speech_recognition_language = cfg['locale']
+        speech_config.set_property(speech.PropertyId.Speech_SegmentationSilenceTimeoutMs, str(cfg['segmentation_silence_ms']))
         recognizer = speech.SpeechRecognizer(speech_config=speech_config, audio_config=speech.audio.AudioConfig(filename=str(wav)))
         assessment = speech.PronunciationAssessmentConfig(
             reference_text=text, grading_system=speech.PronunciationAssessmentGradingSystem.HundredMark,

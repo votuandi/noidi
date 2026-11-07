@@ -56,6 +56,10 @@ def score_from_tokens(text: str, tokens: list[tuple[str, int]], cfg: dict):
         if ref is None:
             results.append(WordResult(index, word, error_type='oov'))
             continue
+        if index + 1 < len(words) and refs[index + 1] is None:
+            # Âm chèn sau âm chuẩn cuối của từ này thuộc về từ oov kế tiếp, không phạt từ này.
+            last_ref = max((k for k, (op, i, _) in enumerate(ops) if i is not None), default=-1)
+            ops = ops[:last_ref + 1]
         matches = sum(op == 'match' for op, _, _ in ops)
         inserts = sum(op == 'ins' for op, _, _ in ops)
         score = 100 * matches / (len(ref) + inserts)
