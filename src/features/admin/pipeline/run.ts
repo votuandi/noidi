@@ -1,9 +1,10 @@
 import { execFile } from "node:child_process";
 import path from "node:path";
 import { isValidSlug, resolveContentRoot } from "../content-dir";
-import type { PipelineOptions, PipelineResult } from "./types";
+import type { PipelineOptions, PipelineResult, VoiceOptions } from "./types";
 
 export const MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/;
+export const VOICE_PATTERN = /^[a-z]{2}-[A-Z]{2}-[A-Za-z]+Neural$/;
 export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 export const UV_MISSING = "Không chạy được pipeline: kiểm tra uv đã cài và có trong PATH.";
 const UNREADABLE = "Pipeline trả kết quả không đọc được. Thử chạy lệnh trong terminal để xem lỗi.";
@@ -37,5 +38,13 @@ export async function getPipelineOptions(): Promise<PipelineResult<PipelineOptio
   if (cached && cached.until > Date.now()) return cached.value;
   const value = await runPipeline<PipelineOptions>(["options", "--json"]);
   if (value.ok) cached = { value, until: Date.now() + 60_000 };
+  return value;
+}
+
+let voiceCache: { value: PipelineResult<VoiceOptions>; until: number } | undefined;
+export async function getVoiceOptions(): Promise<PipelineResult<VoiceOptions>> {
+  if (voiceCache && voiceCache.until > Date.now()) return voiceCache.value;
+  const value = await runPipeline<VoiceOptions>(["voices", "--json"]);
+  if (value.ok) voiceCache = { value, until: Date.now() + 60_000 };
   return value;
 }

@@ -62,3 +62,4 @@ __pycache__/
 
 # Khóa và lịch sử lượt chạy pipeline local
 content/lessons/*/.pipeline/
+content/lessons/*/audio/*.wav

@@ -1,6 +1,7 @@
 import { CircleCheck, CircleX, FileText, PencilLine, TriangleAlert } from "lucide-react";
 import { adminCopy } from "@/content/admin";
 import type { ProductionLessonSummary } from "../content-dir";
+import type { AudioState } from "../audio-state";
 
 const appearance = {
   missing: { icon: FileText, color: "text-ink-soft" },
@@ -19,4 +20,7 @@ export function ScriptBadge({ state }: { state: State }) {
 }
 export function StepBadge({ state }: { state: State }) {
   return <Badge state={state} label={adminCopy.stepBadges[state]} />;
+}
+export function AudioBadge({ state }: { state: AudioState }) {
+  return <Badge state={state === "stale" ? "modified" : state} label={adminCopy.audioBadges[state]} />;
 }

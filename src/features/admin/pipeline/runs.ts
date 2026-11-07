@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { appendFile, mkdir, open, readFile, stat, unlink } from "node:fs/promises";
 import path from "node:path";
 import { pipelineEnv, pipelinePrefix, UV_MISSING } from "./run";
-import type { RunEntry, RunLock } from "./types";
+import type { AudioLock, RunEntry, RunLock, ScriptLock } from "./types";
 
 const LOCKED = "Bài đang chạy một lượt khác; chờ xong rồi thử lại.";
 const INTERRUPTED = "Lượt chạy bị gián đoạn (tiến trình dừng giữa chừng).";
@@ -19,29 +19,39 @@ async function readLock(file: string): Promise<Partial<RunLock> | null> {
   }
 }
 function entry(lock: Partial<RunLock>, now: Date, result: RunEntry["result"], message: string): RunEntry {
+  if (lock.kind === "audio") return { runId: lock.runId ?? "unknown", kind: "audio", source: lock.source ?? "web",
+    provider: lock.provider ?? "", voices: lock.voices ?? {}, ratePct: lock.ratePct ?? 0, turnPauseMs: lock.turnPauseMs ?? 400,
+    force: lock.force ?? false, startedAt: lock.startedAt ?? now.toISOString(), finishedAt: now.toISOString(), result,
+    durationMs: null, wpm: null, warnings: null, characters: null, message, retryable: result === "interrupted" };
+  const script = lock as Partial<ScriptLock>;
   return { runId: lock.runId ?? "unknown", kind: "script", source: lock.source ?? "web",
-    provider: lock.provider ?? "", model: lock.model ?? "", effort: lock.effort ?? "medium", force: lock.force ?? false,
+    provider: lock.provider ?? "", model: script.model ?? "", effort: script.effort ?? "medium", force: lock.force ?? false,
     startedAt: lock.startedAt ?? now.toISOString(), finishedAt: now.toISOString(), result,
     errors: null, warnings: null, inputTokens: null, outputTokens: null, message, retryable: result === "interrupted" };
 }
 function isEntry(value: unknown): value is RunEntry {
   if (!value || typeof value !== "object") return false;
-  const row = value as RunEntry;
+  const row = value as Record<string, unknown>;
   return typeof row.runId === "string" && typeof row.startedAt === "string" &&
-    ["ok", "failed", "interrupted"].includes(row.result) && typeof row.provider === "string" && typeof row.model === "string";
+    typeof row.result === "string" && ["ok", "failed", "interrupted"].includes(row.result) && typeof row.provider === "string" &&
+    (row.kind === "audio" ? !!row.voices && typeof row.voices === "object" && !Array.isArray(row.voices) && Object.values(row.voices).every((v) => typeof v === "string")
+      : (row.kind === "script" || row.kind === undefined) && typeof row.model === "string");
 }
-export async function readRunState(root: string, slug: string, now = new Date()): Promise<{ active: RunLock | null; history: RunEntry[] }> {
+export async function readRunState(root: string, slug: string, kind: RunLock["kind"] = "script", now = new Date()): Promise<{ active: RunLock | null; history: RunEntry[] }> {
   const folder = path.join(root, slug, ".pipeline");
   const [lock, text] = await Promise.all([readLock(path.join(folder, "lock.json")), readFile(path.join(folder, "runs.jsonl"), "utf8").catch(() => "")]);
   const history: RunEntry[] = [];
   for (const line of text.split(/\r?\n/).reverse()) {
-    try { const value: unknown = JSON.parse(line); if (isEntry(value)) history.push(value); } catch { /* bỏ dòng hỏng */ }
+    try { const value: unknown = JSON.parse(line); if (isEntry(value)) history.push(value.kind === "audio" ? value : { ...value, kind: "script" }); } catch { /* bỏ dòng hỏng */ }
   }
   if (lock && stale(lock, now)) history.unshift(entry(lock, now, "interrupted", INTERRUPTED));
-  return { active: lock && !stale(lock, now) ? lock as RunLock : null, history: history.slice(0, 10) };
+  return { active: lock && !stale(lock, now) ? { ...lock, kind: lock.kind ?? "script" } as RunLock : null,
+    history: history.filter((run) => run.kind === kind).slice(0, 10) };
 }
 
-export async function startScriptRun(root: string, slug: string, p: { provider: string; model: string; effort: string; force: boolean }): Promise<{ ok: true } | { ok: false; error: string }> {
+type NewScriptLock = Omit<ScriptLock, "runId" | "source" | "startedAt" | "heartbeatAt">;
+type NewAudioLock = Omit<AudioLock, "runId" | "source" | "startedAt" | "heartbeatAt">;
+export async function startPipelineRun(root: string, slug: string, p: NewScriptLock | NewAudioLock, args: string[]): Promise<{ ok: true } | { ok: false; error: string }> {
   const folder = path.join(root, slug, ".pipeline");
   await mkdir(folder, { recursive: true });
   const file = path.join(folder, "lock.json"), log = path.join(folder, "runs.jsonl");
@@ -51,7 +61,7 @@ export async function startScriptRun(root: string, slug: string, p: { provider: 
     await appendFile(log, JSON.stringify(entry(old, now, "interrupted", INTERRUPTED)) + "\n", "utf8");
     await unlink(file).catch((error: NodeJS.ErrnoException) => { if (error.code !== "ENOENT") throw error; });
   }
-  const lock: RunLock = { ...p, runId: randomUUID(), kind: "script", source: "web", startedAt: now.toISOString(), heartbeatAt: now.toISOString() };
+  const lock: RunLock = { ...p, runId: randomUUID(), source: "web", startedAt: now.toISOString(), heartbeatAt: now.toISOString() };
   let handle;
   try { handle = await open(file, "wx"); }
   catch (error) {
@@ -60,8 +70,7 @@ export async function startScriptRun(root: string, slug: string, p: { provider: 
   }
   try { await handle.writeFile(JSON.stringify(lock), "utf8"); } finally { await handle.close(); }
   try {
-    const child = spawn("uv", [...pipelinePrefix(), "script", slug, "--root", root, "--provider", p.provider,
-      "--model", p.model, "--effort", p.effort, ...(p.force ? ["--force"] : []), "--run-id", lock.runId],
+    const child = spawn("uv", [...pipelinePrefix(), ...args, "--run-id", lock.runId],
     { detached: true, stdio: "ignore", windowsHide: true, cwd: process.cwd(), env: pipelineEnv() });
     await new Promise<void>((resolve, reject) => { child.once("spawn", resolve); child.once("error", reject); });
     child.unref();
@@ -71,4 +80,14 @@ export async function startScriptRun(root: string, slug: string, p: { provider: 
     await appendFile(log, JSON.stringify(entry(lock, new Date(), "failed", UV_MISSING)) + "\n", "utf8");
     return { ok: false, error: UV_MISSING };
   }
+}
+
+export function startScriptRun(root: string, slug: string, p: { provider: string; model: string; effort: string; force: boolean }) {
+  return startPipelineRun(root, slug, { ...p, kind: "script" }, ["script", slug, "--root", root, "--provider", p.provider,
+    "--model", p.model, "--effort", p.effort, ...(p.force ? ["--force"] : [])]);
+}
+export function startAudioRun(root: string, slug: string, p: { provider: string; voices: Record<string, string>; ratePct: number; turnPauseMs: number; force: boolean }) {
+  return startPipelineRun(root, slug, { ...p, kind: "audio" }, ["audio", slug, "--root", root, "--provider", p.provider,
+    ...Object.entries(p.voices).flatMap(([s, v]) => ["--voice", `${s}=${v}`]), "--pause-ms", String(p.turnPauseMs),
+    "--rate", String(p.ratePct), ...(p.force ? ["--force"] : [])]);
 }

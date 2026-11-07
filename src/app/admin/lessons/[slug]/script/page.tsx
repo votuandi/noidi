@@ -8,6 +8,7 @@ import { CheckReport } from "@/features/admin/components/check-report";
 import { ScriptEditor, ScriptReadOnly } from "@/features/admin/components/script-editor";
 import { ApprovePanel, ApprovalReadOnly } from "@/features/admin/components/approve-panel";
 import { RunHistory } from "@/features/admin/components/run-history";
+import { RunPoller } from "@/features/admin/components/run-poller";
 
 export const metadata = { title: adminCopy.lessonMetadataTitle };
 async function ScriptTab({ params }: { params: Promise<{ slug: string }> }) {
@@ -19,7 +20,7 @@ async function ScriptTab({ params }: { params: Promise<{ slug: string }> }) {
   const script = lesson.scriptData;
   const state = lesson.script === "approved" || lesson.script === "modified" ? lesson.script : "draft";
   return <LessonHeader slug={slug} current="script">
-    {data.active ? <RunningScript run={data.active} label={options?.providers.find((p) => p.name === data.active?.provider)?.label ?? data.active.provider} />
+    {data.active?.kind === "audio" ? <><StateNotice>{adminCopy.audioTab.scriptBusy}</StateNotice><RunPoller /></> : data.active ? <RunningScript run={data.active} label={options?.providers.find((p) => p.name === data.active?.provider)?.label ?? data.active.provider} />
       : !context.enabled ? <StateNotice>{adminCopy.pipeline.localHint}</StateNotice>
         : options ? <ScriptRunPanel slug={slug} options={options} hasScript={lesson.script !== "missing"} latest={data.history[0] ?? null} />
           : <StateNotice tone="error">{context.options && !context.options.ok ? context.options.error : adminCopy.scriptError}</StateNotice>}

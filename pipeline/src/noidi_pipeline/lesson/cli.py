@@ -5,6 +5,7 @@ import re
 import sys
 from dataclasses import asdict
 import time
+import hashlib
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated
@@ -13,14 +14,18 @@ import typer
 
 from ..env import ensure_utf8_output, load_env_local
 from ..paths import REPO_ROOT, resolve_content_root
-from .approval import approval_state, approve as approve_script
+from .approval import approval_state, approve as approve_script, gate_or_exit, require_approved_script, ScriptNotApproved
+from .audio import AudioError, approve_audio, read_transcript
+from .audio_workflow import generate_audio
+from .ffmpeg import write_wav
+from .tts import TtsError, make_tts, pick_voices, resolve_tts_provider, voices_payload
 from .brief import DATA_DIR, BriefError, load_brief, load_json_schema, load_yaml_data
 from .checks import CheckReport, check_script
 from .generator import generator_from_env
 from .providers import GenerationError, ScriptGenerator, resolve_provider, options_payload, default_effort
 from .briefs import validate_brief_input, write_brief
 from .edits import apply_edits
-from .runs import RunLocked, ensure_unlocked, script_run
+from .runs import RunLocked, ensure_unlocked, script_run, pipeline_run
 from .workflow import generate_script, render_markdown, write_json_atomic, write_text_atomic
 
 app = typer.Typer(help="Sinh và duyệt kịch bản bài học.", no_args_is_help=True)
@@ -311,3 +316,122 @@ def approve(slug: str, by: Annotated[str, typer.Option(help="Tên người duy�
     if json_mode:
         _emit({"ok": True, "state": "approved", "report": _report_json(report)})
     typer.echo(f"Trạng thái: {_state_text(approved)}")
+
+
+@app.command()
+def voices(json_mode: Annotated[bool, typer.Option("--json")] = False, root: RootOption = None):
+    """Liệt kê giọng và nhà cung cấp TTS."""
+    payload = voices_payload()
+    if json_mode:
+        _emit(payload)
+    for item in payload["providers"]:
+        typer.echo(f"{item['name']}: {item['label']} · {'có khóa' if item['hasKey'] else 'thiếu khóa'}")
+
+
+@app.command()
+def audio(slug: str, root: RootOption = None, provider: Annotated[str | None, typer.Option()] = None,
+          voice: Annotated[list[str] | None, typer.Option("--voice")] = None,
+          pause_ms: Annotated[int | None, typer.Option()] = None, rate: int = 0, force: bool = False,
+          run_id: Annotated[str | None, typer.Option()] = None):
+    """Tạo audio và timestamp từ kịch bản đã duyệt."""
+    folder = _lesson_dir(slug, root)
+    script = gate_or_exit(folder)
+    requested = {}
+    for value in voice or []:
+        if re.fullmatch(r"[A-C]=[^=]+", value) is None:
+            _fail("--voice phải có dạng A=<giọng>.")
+        speaker_id, selected = value.split("=", 1)
+        requested[speaker_id] = selected
+    name = provider or voices_payload()["defaultProvider"]
+    chosen, resolve_error = requested, None
+    try:
+        name = resolve_tts_provider(provider)
+        try:
+            previous = read_transcript(folder)
+        except AudioError:
+            previous = None
+        chosen = pick_voices(script["speakers"], requested, previous.get("voices") if previous else None)
+    except TtsError as error:
+        resolve_error = error
+    pause = pause_ms if pause_ms is not None else load_yaml_data("thresholds.yaml")["turn_pause_ms"]
+    try:
+        with pipeline_run(folder, kind="audio", fields=dict(provider=name, voices=chosen, ratePct=rate,
+                          turnPauseMs=pause, force=force), run_id=run_id, source="web" if run_id else "cli") as run:
+            try:
+                if resolve_error:
+                    raise resolve_error
+                if (folder / "audio/transcript.json").exists() and not force:
+                    raise AudioError("Đã có audio; dùng --force để tạo lại.")
+                transcript = generate_audio(folder, script, make_tts(name), provider=name, voices=chosen,
+                    rate_pct=rate, turn_pause_ms=pause, run_id=run.lock["runId"], now=lambda: datetime.now(timezone.utc))
+            except (TtsError, AudioError) as error:
+                run.fail(str(error), error.retryable if isinstance(error, TtsError) else False)
+                _fail(str(error))
+            except OSError:
+                message = "Không ghi được audio; kiểm tra quyền ghi và dung lượng ổ đĩa."
+                run.fail(message, False)
+                _fail(message)
+            run.succeed_audio(transcript)
+            typer.echo(f"Thời lượng: {transcript['durationMs'] / 1000:.1f} giây")
+            typer.echo(f"Tốc độ: {transcript['wpm']} từ/phút · LUFS: {transcript['lufs']:.1f}")
+            for warning in transcript["warnings"]:
+                typer.echo(f"Cảnh báo [{warning['code']}]: {warning['message']}")
+    except RunLocked as error:
+        _fail(str(error))
+
+
+@app.command(name="voice-preview")
+def voice_preview(slug: str, speaker: Annotated[str, typer.Option()], voice: Annotated[str, typer.Option()],
+                  root: RootOption = None, rate: int = 0, provider: Annotated[str | None, typer.Option()] = None,
+                  json_mode: Annotated[bool, typer.Option("--json")] = False):
+    """Tạo hoặc dùng lại một câu nghe thử."""
+    folder = _json_folder(slug, root) if json_mode else _lesson_dir(slug, root)
+    try:
+        script = require_approved_script(folder)
+        name = resolve_tts_provider(provider)
+        pick_voices(script["speakers"], {speaker: voice})
+        if rate not in load_yaml_data("thresholds.yaml")["tts_rates"]:
+            raise AudioError("Tốc độ đọc phải là một trong -20…20, bước 5.")
+        line = next((line for line in script["lines"] if line["speaker"] == speaker), None)
+        if line is None:
+            raise AudioError(f"Không có người nói {speaker} trong kịch bản.")
+        digest = hashlib.sha256(f"{name}|{voice}|{rate}|{line['text']}".encode("utf-8")).hexdigest()[:16]
+        path = folder / ".pipeline/previews" / f"{digest}.wav"
+        if not path.is_file():
+            clip = make_tts(name).synthesize(line["text"], voice, rate)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            write_wav(path, clip.pcm, clip.sample_rate)
+    except (ScriptNotApproved, TtsError, AudioError) as error:
+        if json_mode:
+            _emit({"ok": False, "error": str(error)}, 2)
+        _fail(str(error), 3 if isinstance(error, ScriptNotApproved) else 2)
+    except OSError:
+        message = "Không ghi được audio nghe thử; kiểm tra quyền ghi."
+        if json_mode:
+            _emit({"ok": False, "error": message}, 2)
+        _fail(message)
+    if json_mode:
+        _emit({"ok": True, "file": f"preview-{digest}.wav"})
+    typer.echo(str(path))
+
+
+@app.command(name="audio-approve")
+def audio_approve(slug: str, by: Annotated[str, typer.Option()], root: RootOption = None,
+                  accept_warnings: Annotated[str | None, typer.Option()] = None,
+                  json_mode: Annotated[bool, typer.Option("--json")] = False):
+    """Duyệt audio và các cảnh báo sau khi nghe."""
+    folder = _json_folder(slug, root) if json_mode else _lesson_dir(slug, root)
+    _unlocked(folder, json_mode)
+    try:
+        script = json.loads((folder / "script.json").read_text(encoding="utf-8"))
+        if not isinstance(script, dict):
+            raise AudioError("Không đọc được script.json.")
+        approve_audio(folder, script, by, accept_warnings, datetime.now(timezone.utc))
+    except (AudioError, OSError, ValueError) as error:
+        message = str(error) if isinstance(error, AudioError) else "Không đọc hoặc ghi được file audio/kịch bản."
+        if json_mode:
+            _emit({"ok": False, "error": message}, 2)
+        _fail(message)
+    if json_mode:
+        _emit({"ok": True, "state": "approved"})
+    typer.echo("Audio đã duyệt.")

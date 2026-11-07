@@ -1,0 +1,18 @@
+azure:
+  en-US:
+    - {id: en-US-AvaNeural, label: "Ava (nữ)", gender: female}
+    - {id: en-US-AndrewNeural, label: "Andrew (nam)", gender: male}
+    - {id: en-US-JennyNeural, label: "Jenny (nữ)", gender: female}
+    - {id: en-US-GuyNeural, label: "Guy (nam)", gender: male}
+  en-GB:
+    - {id: en-GB-SoniaNeural, label: "Sonia (nữ)", gender: female}
+    - {id: en-GB-RyanNeural, label: "Ryan (nam)", gender: male}
+  en-AU:
+    - {id: en-AU-NatashaNeural, label: "Natasha (nữ)", gender: female}
+    - {id: en-AU-WilliamNeural, label: "William (nam)", gender: male}
+  en-IN:
+    - {id: en-IN-NeerjaNeural, label: "Neerja (nữ)", gender: female}
+    - {id: en-IN-PrabhatNeural, label: "Prabhat (nam)", gender: male}
+  en-SG:
+    - {id: en-SG-LunaNeural, label: "Luna (nữ)", gender: female}
+    - {id: en-SG-WayneNeural, label: "Wayne (nam)", gender: male}

@@ -1,11 +1,29 @@
-export type RunLock = {
+export type ScriptLock = {
   runId: string; kind: "script"; source: "web" | "cli"; provider: string; model: string;
   effort: string; force: boolean; startedAt: string; heartbeatAt: string;
 };
-export type RunEntry = Omit<RunLock, "heartbeatAt"> & {
+export type ScriptRunEntry = Omit<ScriptLock, "heartbeatAt"> & {
   finishedAt: string; result: "ok" | "failed" | "interrupted";
   errors: number | null; warnings: number | null; inputTokens: number | null;
   outputTokens: number | null; message: string | null; retryable: boolean;
+};
+export type AudioLock = {
+  runId: string; kind: "audio"; source: "web" | "cli"; provider: string;
+  voices: Record<string, string>; ratePct: number; turnPauseMs: number; force: boolean;
+  startedAt: string; heartbeatAt: string;
+};
+export type AudioRunEntry = Omit<AudioLock, "heartbeatAt"> & {
+  finishedAt: string; result: "ok" | "failed" | "interrupted";
+  durationMs: number | null; wpm: number | null; warnings: number | null;
+  characters: number | null; message: string | null; retryable: boolean;
+};
+export type RunLock = ScriptLock | AudioLock;
+export type RunEntry = ScriptRunEntry | AudioRunEntry;
+export type VoiceOptions = {
+  defaultProvider: string;
+  providers: { name: string; label: string; hasKey: boolean }[];
+  voices: Record<string, { id: string; label: string; gender: "female" | "male" }[]>;
+  defaults: { turnPauseMs: number; ratePct: number; pauseRange: [number, number]; rates: number[] };
 };
 export type Report = {
   errors: number; warnings: number; metrics: Record<string, number | string[]>;

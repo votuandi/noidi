@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const mock = vi.hoisted(() => ({ spawn: vi.fn() }));
 vi.mock("node:child_process", () => ({ ...mock, execFile: vi.fn() }));
-import { readRunState, startScriptRun } from "./runs";
+import { readRunState, startScriptRun, startAudioRun } from "./runs";
 let root: string;
 beforeEach(async () => { root = await mkdtemp(path.join(tmpdir(), "noidi-run-")); mock.spawn.mockReset(); });
 afterEach(async () => { await rm(root, { recursive: true, force: true }); });
@@ -15,7 +15,7 @@ it("khóa treo và 10 dòng mới nhất, bỏ dòng hỏng", async () => {
   const now = new Date();
   await writeFile(path.join(folder, "lock.json"), JSON.stringify({ ...params, runId: "old", heartbeatAt: new Date(+now - 61_000).toISOString() }));
   await writeFile(path.join(folder, "runs.jsonl"), Array.from({ length: 12 }, (_, i) => JSON.stringify({ ...params, runId: `${i}`, result: "ok", startedAt: now.toISOString() })).join("\n") + "\nbad\n");
-  const state = await readRunState(root, "test", now);
+  const state = await readRunState(root, "test", "script", now);
   expect(state.active).toBeNull(); expect(state.history).toHaveLength(10);
   expect(state.history[0].result).toBe("interrupted"); expect(state.history[1].runId).toBe("11");
 });
@@ -35,4 +35,26 @@ it("khóa rỗng vừa tạo vẫn được coi là đang chạy", async () => {
   await writeFile(path.join(folder, "lock.json"), "");
   expect(await startScriptRun(root, "test", params)).toMatchObject({ ok: false });
   expect(mock.spawn).not.toHaveBeenCalled();
+});
+
+const audio = { provider: "fake", voices: { A: "en-IN-NeerjaNeural" }, ratePct: -5, turnPauseMs: 600, force: true };
+it("lọc lịch sử theo kind, giữ khóa audio và chuyển khóa cũ thành interrupted", async () => {
+  const folder = path.join(root, "test", ".pipeline"); await mkdir(folder, { recursive: true });
+  const now = new Date();
+  await writeFile(path.join(folder, "lock.json"), JSON.stringify({ ...audio, kind: "audio", runId: "old", heartbeatAt: new Date(+now - 61_000).toISOString() }));
+  await writeFile(path.join(folder, "runs.jsonl"), [
+    { ...params, runId: "legacy", result: "ok", startedAt: now.toISOString() },
+    { ...audio, kind: "audio", runId: "audio", result: "ok", startedAt: now.toISOString() },
+  ].map((v) => JSON.stringify(v)).join("\n"));
+  expect((await readRunState(root, "test", "script", now)).history.map((r) => r.runId)).toEqual(["legacy"]);
+  expect((await readRunState(root, "test", "audio", now)).history[0]).toMatchObject({ kind: "audio", result: "interrupted", durationMs: null });
+  await writeFile(path.join(folder, "lock.json"), JSON.stringify({ ...audio, kind: "audio", heartbeatAt: now.toISOString() }));
+  expect((await readRunState(root, "test", "script", now)).active?.kind).toBe("audio");
+});
+it("truyền đủ tham số audio và run-id vào spawn", async () => {
+  mock.spawn.mockImplementation(() => { const child = Object.assign(new EventEmitter(), { unref: vi.fn() }); queueMicrotask(() => child.emit("spawn")); return child; });
+  expect(await startAudioRun(root, "test", audio)).toEqual({ ok: true });
+  const args = mock.spawn.mock.calls[0][1] as string[];
+  expect(args.slice(4, -2)).toEqual(["audio", "test", "--root", root, "--provider", "fake", "--voice", "A=en-IN-NeerjaNeural", "--pause-ms", "600", "--rate", "-5", "--force"]);
+  expect(args.at(-2)).toBe("--run-id");
 });
