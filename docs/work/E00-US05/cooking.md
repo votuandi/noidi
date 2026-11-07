@@ -3,6 +3,7 @@ id: E00-US05
 status: implemented
 implementer: codex
 updated: 2026-11-07
+pr: https://github.com/votuandi/noidi/pull/16
 ---
 
 # Cooking · E00-US05 · Spike: kiểm chứng máy chấm phát âm với giọng của bạn
