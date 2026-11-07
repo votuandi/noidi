@@ -3,6 +3,7 @@ id: E02-US02
 status: implemented
 implementer: codex
 updated: 2026-11-07
+pr: https://github.com/votuandi/noidi/pull/17
 ---
 
 # Cooking · E02-US02 · Thư viện bài và bộ lọc
