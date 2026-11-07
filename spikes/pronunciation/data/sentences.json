@@ -1,0 +1,382 @@
+{
+  "version": 1,
+  "tokenizer": "lowercase; tách khoảng trắng; bỏ ký tự không phải [a-z0-9] ở đầu/cuối mỗi từ",
+  "sentences": [
+    {
+      "id": "s01",
+      "lesson": "standup-update-a2",
+      "segment": "s3",
+      "text": "Yesterday I fixed the login bug on the staging server.",
+      "planned_errors": [
+        {
+          "index": 2,
+          "word": "fixed",
+          "type": "final_consonant",
+          "note": "đọc 'fix', bỏ /t/ cuối"
+        },
+        {
+          "index": 3,
+          "word": "the",
+          "type": "other",
+          "note": "đọc 'đơ', /ð/ → /d/"
+        }
+      ]
+    },
+    {
+      "id": "s02",
+      "lesson": "standup-update-a2",
+      "segment": "s4",
+      "text": "I also updated two API endpoints for our mobile app.",
+      "planned_errors": [
+        {
+          "index": 2,
+          "word": "updated",
+          "type": "final_consonant",
+          "note": "đọc 'update', bỏ /ɪd/ cuối"
+        },
+        {
+          "index": 5,
+          "word": "endpoints",
+          "type": "final_consonant",
+          "note": "đọc 'endpoin', bỏ /ts/ cuối"
+        }
+      ]
+    },
+    {
+      "id": "s03",
+      "lesson": "standup-update-a2",
+      "segment": "s5",
+      "text": "All unit tests pass cleanly without any errors now.",
+      "planned_errors": [
+        {
+          "index": 2,
+          "word": "tests",
+          "type": "final_consonant",
+          "note": "đọc 'tét', bỏ /sts/ cuối"
+        },
+        {
+          "index": 5,
+          "word": "without",
+          "type": "other",
+          "note": "đọc 'wit-out', /ð/ → /t/"
+        }
+      ]
+    },
+    {
+      "id": "s04",
+      "lesson": "standup-update-a2",
+      "segment": "s6",
+      "text": "Today I will start working on the user profile settings page.",
+      "planned_errors": [
+        {
+          "index": null,
+          "word": null,
+          "type": "choppy",
+          "note": "đọc rời từng từ, ngắt sau mỗi từ"
+        }
+      ]
+    },
+    {
+      "id": "s05",
+      "lesson": "standup-update-a2",
+      "segment": "s7",
+      "text": "I plan to finish the form validation by this afternoon.",
+      "planned_errors": [
+        {
+          "index": 6,
+          "word": "validation",
+          "type": "stress",
+          "note": "nhấn âm đầu VA-li-da-tion thay vì va-li-DA-tion"
+        },
+        {
+          "index": 9,
+          "word": "afternoon",
+          "type": "stress",
+          "note": "nhấn AF-ter-noon thay vì af-ter-NOON"
+        }
+      ]
+    },
+    {
+      "id": "s06",
+      "lesson": "standup-update-a2",
+      "segment": "s9",
+      "text": "The pull request needs two approvals before I can merge it.",
+      "planned_errors": [
+        {
+          "index": 3,
+          "word": "needs",
+          "type": "final_consonant",
+          "note": "đọc 'nee', bỏ /dz/ cuối"
+        },
+        {
+          "index": 5,
+          "word": "approvals",
+          "type": "final_consonant",
+          "note": "đọc 'approva', bỏ /lz/ cuối"
+        }
+      ]
+    },
+    {
+      "id": "s07",
+      "lesson": "standup-update-a2",
+      "segment": "s10",
+      "text": "Once it gets approved, I will deploy the changes right away.",
+      "planned_errors": [
+        {
+          "index": 3,
+          "word": "approved",
+          "type": "final_consonant",
+          "note": "đọc 'approve', bỏ /d/ cuối"
+        },
+        {
+          "index": 6,
+          "word": "deploy",
+          "type": "stress",
+          "note": "nhấn DE-ploy thay vì de-PLOY"
+        }
+      ]
+    },
+    {
+      "id": "s08",
+      "lesson": "standup-update-a2",
+      "segment": "s11",
+      "text": "I do not have any other blockers for my tasks today.",
+      "planned_errors": [
+        {
+          "index": 5,
+          "word": "other",
+          "type": "other",
+          "note": "đọc 'ơ-đơ', /ð/ → /d/"
+        },
+        {
+          "index": 9,
+          "word": "tasks",
+          "type": "final_consonant",
+          "note": "đọc 'tát', bỏ /sks/ cuối"
+        }
+      ]
+    },
+    {
+      "id": "s09",
+      "lesson": "standup-update-a2",
+      "segment": "s12",
+      "text": "Please let me know if you have any questions.",
+      "planned_errors": [
+        {
+          "index": null,
+          "word": null,
+          "type": "choppy",
+          "note": "đọc rời từng từ, ngắt sau mỗi từ"
+        }
+      ]
+    },
+    {
+      "id": "s10",
+      "lesson": "clarify-requirement-b1",
+      "segment": "s3",
+      "text": "It must be mandatory for all new users.",
+      "planned_errors": [
+        {
+          "index": 1,
+          "word": "must",
+          "type": "final_consonant",
+          "note": "đọc 'mớt', bỏ /st/ cuối"
+        },
+        {
+          "index": 3,
+          "word": "mandatory",
+          "type": "stress",
+          "note": "nhấn man-DA-to-ry thay vì MAN-da-to-ry"
+        }
+      ]
+    },
+    {
+      "id": "s11",
+      "lesson": "clarify-requirement-b1",
+      "segment": "s4",
+      "text": "Sorry, I mean, did you say phone number or work email?",
+      "planned_errors": [
+        {
+          "index": 9,
+          "word": "work",
+          "type": "final_consonant",
+          "note": "đọc 'wơ', bỏ /k/ cuối"
+        },
+        {
+          "index": 10,
+          "word": "email",
+          "type": "final_consonant",
+          "note": "đọc 'i-mây', bỏ /l/ cuối"
+        }
+      ]
+    },
+    {
+      "id": "s12",
+      "lesson": "clarify-requirement-b1",
+      "segment": "s6",
+      "text": "Wait, do you mean this coming Friday or next Friday?",
+      "planned_errors": [
+        {
+          "index": null,
+          "word": null,
+          "type": "choppy",
+          "note": "đọc rời từng từ, ngắt sau mỗi từ"
+        }
+      ]
+    },
+    {
+      "id": "s13",
+      "lesson": "clarify-requirement-b1",
+      "segment": "s10",
+      "text": "So, you're saying I need to make phone number a required field by Friday morning?",
+      "planned_errors": [
+        {
+          "index": 10,
+          "word": "required",
+          "type": "final_consonant",
+          "note": "đọc 'require', bỏ /d/ cuối"
+        },
+        {
+          "index": 11,
+          "word": "field",
+          "type": "final_consonant",
+          "note": "đọc 'phiu', bỏ /ld/ cuối"
+        }
+      ]
+    },
+    {
+      "id": "s14",
+      "lesson": "clarify-requirement-b1",
+      "segment": "s11",
+      "text": "Exactly. That will help us stop fake user accounts.",
+      "planned_errors": [
+        {
+          "index": 0,
+          "word": "exactly",
+          "type": "stress",
+          "note": "nhấn EX-act-ly thay vì ex-ACT-ly"
+        },
+        {
+          "index": 8,
+          "word": "accounts",
+          "type": "final_consonant",
+          "note": "đọc 'accoun', bỏ /ts/ cuối"
+        }
+      ]
+    },
+    {
+      "id": "s15",
+      "lesson": "push-back-deadline-b2",
+      "segment": "s3",
+      "text": "Wait, do you mean their API sandbox is down again, or is it a problem on our side?",
+      "planned_errors": [
+        {
+          "index": null,
+          "word": null,
+          "type": "choppy",
+          "note": "đọc rời từng từ, ngắt sau mỗi từ"
+        }
+      ]
+    },
+    {
+      "id": "s16",
+      "lesson": "push-back-deadline-b2",
+      "segment": "s5",
+      "text": "So, are you saying we can't launch any part of the payment module this week?",
+      "planned_errors": [
+        {
+          "index": 6,
+          "word": "launch",
+          "type": "final_consonant",
+          "note": "đọc 'lau', bỏ /tʃ/ cuối"
+        },
+        {
+          "index": 12,
+          "word": "module",
+          "type": "stress",
+          "note": "nhấn mo-DULE thay vì MOD-ule"
+        }
+      ]
+    },
+    {
+      "id": "s17",
+      "lesson": "push-back-deadline-b2",
+      "segment": "s8",
+      "text": "So, could we move the deadline to Wednesday morning?",
+      "planned_errors": [
+        {
+          "index": 3,
+          "word": "move",
+          "type": "final_consonant",
+          "note": "đọc 'mu', bỏ /v/ cuối"
+        },
+        {
+          "index": 7,
+          "word": "wednesday",
+          "type": "other",
+          "note": "đọc 'wed-nes-day', phát âm cả /d/ câm"
+        }
+      ]
+    },
+    {
+      "id": "s18",
+      "lesson": "push-back-deadline-b2",
+      "segment": "s9",
+      "text": "That gives us a comfortable buffer for regression testing.",
+      "planned_errors": [
+        {
+          "index": 4,
+          "word": "comfortable",
+          "type": "stress",
+          "note": "nhấn com-FOR-ta-ble thay vì COM-for-ta-ble"
+        },
+        {
+          "index": 7,
+          "word": "regression",
+          "type": "stress",
+          "note": "nhấn RE-gres-sion thay vì re-GRES-sion"
+        }
+      ]
+    },
+    {
+      "id": "s19",
+      "lesson": "push-back-deadline-b2",
+      "segment": "s10",
+      "text": "I'll drop the detailed incident log into our Slack channel.",
+      "planned_errors": [
+        {
+          "index": 3,
+          "word": "detailed",
+          "type": "final_consonant",
+          "note": "đọc 'detail', bỏ /d/ cuối"
+        },
+        {
+          "index": 8,
+          "word": "slack",
+          "type": "other",
+          "note": "đọc 'sơ-lack', chèn nguyên âm vào cụm /sl/"
+        }
+      ]
+    },
+    {
+      "id": "s20",
+      "lesson": "push-back-deadline-b2",
+      "segment": "s2",
+      "text": "We ran into a blocker with the partner's test environment.",
+      "planned_errors": [
+        {
+          "index": 7,
+          "word": "partner's",
+          "type": "final_consonant",
+          "note": "đọc 'partner', bỏ /z/ cuối"
+        },
+        {
+          "index": 9,
+          "word": "environment",
+          "type": "stress",
+          "note": "nhấn EN-vi-ron-ment thay vì en-VI-ron-ment"
+        }
+      ]
+    }
+  ]
+}
