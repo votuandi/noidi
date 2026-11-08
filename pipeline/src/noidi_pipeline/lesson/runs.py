@@ -67,6 +67,12 @@ def append_run(lesson_dir, entry):
 
 
 def entry_from_lock(lock, now, result, message, retryable):
+    if lock.get("kind") == "annotate":
+        return {"runId": lock.get("runId", "unknown"), "kind": "annotate", "source": lock.get("source", "cli"),
+                "provider": lock.get("provider", ""), "model": lock.get("model", ""),
+                "effort": lock.get("effort", "medium"), "overwriteManual": lock.get("overwriteManual", False),
+                "startedAt": lock.get("startedAt", iso(now)), "finishedAt": iso(now), "result": result,
+                "review": None, "inputTokens": None, "outputTokens": None, "message": message, "retryable": retryable}
     if lock.get("kind", "script") == "audio":
         return {"runId": lock.get("runId", "unknown"), "kind": "audio", "source": lock.get("source", "cli"),
                 "provider": lock.get("provider", ""), "voices": lock.get("voices", {}),
@@ -94,6 +100,10 @@ class RunRecorder:
     def fail(self, message, retryable):
         self.entry = entry_from_lock(self.lock, self.now(), "failed", message, retryable)
 
+    def succeed_annotate(self, review: int, usage: dict):
+        self.entry = entry_from_lock(self.lock, self.now(), "ok", None, False)
+        self.entry.update(review=review, inputTokens=usage.get("input_tokens"), outputTokens=usage.get("output_tokens"))
+
     def succeed_audio(self, transcript: dict):
         self.entry = entry_from_lock(self.lock, self.now(), "ok", None, False)
         self.entry.update(durationMs=transcript["durationMs"], wpm=transcript["wpm"],
@@ -101,7 +111,7 @@ class RunRecorder:
 
 
 @contextmanager
-def pipeline_run(lesson_dir, *, kind: Literal["script", "audio"], fields: dict, run_id=None, source="cli",
+def pipeline_run(lesson_dir, *, kind: Literal["script", "audio", "annotate"], fields: dict, run_id=None, source="cli",
                  now=utcnow, heartbeat_s=10.0):
     folder = lesson_dir / ".pipeline"
     folder.mkdir(parents=True, exist_ok=True)

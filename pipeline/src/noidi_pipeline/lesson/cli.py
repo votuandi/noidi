@@ -456,3 +456,100 @@ def transcript_save(slug: str, input_path: Annotated[str, typer.Option("--input"
     except OSError:
         _emit({"ok": False, "error": "Không ghi được audio; kiểm tra quyền ghi."}, 2)
     _emit({"ok": True})
+
+
+@app.command()
+def annotate(slug: str, root: RootOption = None,
+             provider: Annotated[str | None, typer.Option()] = None,
+             model: Annotated[str | None, typer.Option()] = None,
+             effort: Annotated[str | None, typer.Option()] = None,
+             overwrite_manual: bool = False,
+             run_id: Annotated[str | None, typer.Option()] = None):
+    """Tạo chú thích từ audio đã duyệt, giữ các chỗ sửa tay."""
+    from .audio import audio_gate_or_exit
+    from .annotations import annotation_state, annotation_issues
+    from .annotate_workflow import generate_annotations
+    folder = _lesson_dir(slug, root)
+    transcript = audio_gate_or_exit(folder)
+    resolve_error = None
+    try:
+        name, selected_model, selected_effort = resolve_provider(provider, model, effort)
+    except GenerationError as error:
+        resolve_error = str(error)
+        name, selected_model, selected_effort = provider or "anthropic", model or "", effort or default_effort()
+    try:
+        with pipeline_run(folder, kind="annotate", fields=dict(provider=name, model=selected_model,
+                          effort=selected_effort, overwriteManual=overwrite_manual),
+                          run_id=run_id, source="web" if run_id else "cli") as run:
+            if resolve_error:
+                run.fail(resolve_error, False)
+                _fail(resolve_error)
+            previous = None
+            if annotation_state(folder, transcript) not in {"missing", "invalid"}:
+                previous = json.loads((folder / "annotations.json").read_text(encoding="utf-8"))
+            try:
+                ann, usage = generate_annotations(transcript, _read_script(folder),
+                    make_generator(provider, model, effort), previous=previous, overwrite_manual=overwrite_manual,
+                    meta=dict(provider=name, model=selected_model, effort=selected_effort),
+                    now=datetime.now(timezone.utc))
+                write_json_atomic(folder / "annotations.json", ann)
+            except GenerationError as error:
+                run.fail(str(error), True)
+                _fail(str(error))
+            except OSError:
+                message = "Không ghi được chú thích; kiểm tra quyền ghi."
+                run.fail(message, False)
+                _fail(message)
+            review = sum(i["code"] in {"ipa-guess", "ipa-missing"} for i in annotation_issues(ann))
+            run.succeed_annotate(review, usage)
+            typer.echo(f"Câu: {len(ann['segments'])} · Cần sửa tay: {review}")
+            typer.echo(f"Token: vào {usage['input_tokens']} · ra {usage['output_tokens']}")
+    except RunLocked as error:
+        _fail(str(error))
+
+
+def _annotation_data(folder):
+    from .annotations import AnnotationError, annotation_state
+    transcript = read_transcript(folder)
+    if transcript is None or annotation_state(folder, transcript) in {"missing", "invalid"}:
+        raise AnnotationError("Không đọc được chú thích hoặc transcript.")
+    return transcript, json.loads((folder / "annotations.json").read_text(encoding="utf-8"))
+
+
+@app.command(name="annotate-save")
+def annotate_save(slug: str, input_path: Annotated[str, typer.Option("--input")] = "-",
+                  root: RootOption = None, json_mode: Annotated[bool, typer.Option("--json")] = False):
+    from .annotations import AnnotationError, annotation_state, apply_annotation_edits
+    folder = _json_folder(slug, root)
+    _unlocked(folder, True)
+    try:
+        transcript, ann = _annotation_data(folder)
+        if annotation_state(folder, transcript) == "stale":
+            raise AnnotationError("Audio đã đổi; tạo lại chú thích trước khi sửa.")
+        data = _json_input() if input_path == "-" else json.loads(Path(input_path).read_text(encoding="utf-8"))
+        updated = apply_annotation_edits(ann, transcript, data)
+        write_json_atomic(folder / "annotations.json", updated)
+    except (AnnotationError, AudioError, OSError, ValueError) as error:
+        _emit({"ok": False, "error": str(error)}, 2)
+    _emit({"ok": True, "state": "draft"})
+
+
+@app.command(name="annotate-approve")
+def annotate_approve(slug: str, by: Annotated[str, typer.Option()], root: RootOption = None,
+                     json_mode: Annotated[bool, typer.Option("--json")] = False):
+    from .audio import audio_state
+    from .annotations import AnnotationError, annotation_issues, approve_annotations
+    folder = _json_folder(slug, root)
+    _unlocked(folder, True)
+    try:
+        script = require_approved_script(folder)
+        if audio_state(folder, script) != "approved":
+            raise AnnotationError("Audio chưa được duyệt — chạy lesson audio-approve")
+        transcript, ann = _annotation_data(folder)
+        issues = annotation_issues(ann)
+        if issues:
+            _emit({"ok": False, "error": f"Còn {len(issues)} vấn đề; sửa trước khi duyệt.", "issues": issues}, 1)
+        approve_annotations(folder, transcript, by, datetime.now(timezone.utc))
+    except (AnnotationError, AudioError, ScriptNotApproved, OSError, ValueError) as error:
+        _emit({"ok": False, "error": str(error)}, 2)
+    _emit({"ok": True, "state": "approved"})
