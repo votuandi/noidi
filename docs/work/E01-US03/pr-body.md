@@ -50,11 +50,11 @@ Chưa kiểm bằng mắt các trạng thái khóa/cũ/lỗi.
 
 ### Trước khi merge
 
-- [ ] Review đạt (PR đã bỏ nháp) — không merge PR nháp
+- [x] Review đạt (PR đã bỏ nháp) — không merge PR nháp
 - [ ] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
 
 ### Review
 
-Chưa review.
+**Approved** sau 2 vòng (story-reviewer). Vòng 1: 1 major (mất sửa tay khi transcript đổi số câu/từ) + 5 minor — đã sửa ở `f7c12cf`. Vòng 2: 0 blocker/major. Nit còn lại: `ForceBilingual` dùng microtask, nút Thử lại với ghi đè không qua hộp xác nhận. Chi tiết: [review.md](https://github.com/votuandi/noidi/blob/story/e01-us03-chu-thich-ngon-ngu-va-tu-vung-tab-chu/docs/work/E01-US03/review.md)
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
