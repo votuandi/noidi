@@ -1,6 +1,6 @@
 ---
 id: E05-US01
-status: approved
+status: implemented
 implementer: codex
 updated: 2026-11-08
 ---
@@ -114,7 +114,7 @@ Chữ trên giao diện — đặt trong `src/content/shadowing.ts` đúng nguy�
 
 ### Bước 1 — Hàm thuần và unit test
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/shadowing/mic-check.ts`, `mic-check.test.ts` (tạo). Không `"use client"`, không đụng DOM.
 - **Tạo ra:**
 
@@ -158,13 +158,13 @@ export function micErrorKind(error: unknown): "denied" | "no-device" | "error";
 
 ### Bước 2 — Chuỗi giao diện
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/content/shadowing.ts` (tạo): `export const shadowingCopy = { … }` theo mục 6, khóa đặt đúng tên trong danh sách (labels/issues/modes là object theo `MicLabel`/`MicIssue`/`ShadowMode`; metrics là hàm; guides là mảng `{ browser, steps }`). Kiểu `satisfies` để TS bắt thiếu khóa: dùng type từ bước 1.
 - **Kiểm tra:** `node scripts/agents/verify.mjs types`.
 
 ### Bước 3 — Hook `useMicCheck`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/shadowing/use-mic-check.ts` (tạo, `"use client"`).
 - **Dùng:** mọi thứ từ bước 1.
 - **Tạo ra:**
@@ -189,7 +189,7 @@ export function useMicCheck(): { phase: MicPhase; result: MicCheckResult | null;
 
 ### Bước 4 — Component
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/shadowing/components/mic-check-panel.tsx` (`"use client"` không cần — nhận props từ cha client; vẫn để `"use client"` vì dùng `motion`): `export function MicCheckPanel({ phase, result, level, onStart }: { phase: MicPhase; result: MicCheckResult | null; level: number; onStart: () => void })` — hiển thị theo mục 6: `idle` → giới thiệu + tip + nút start; `requesting` → `<p role="status">`; `noise`/`voice`/`beep` → `<ol>` 3 bước + hướng dẫn + câu mẫu (chỉ ở `voice`) + đồng hồ mức âm (ẩn ở `beep`); `done` → kết quả (nhãn, metrics, mỗi issue một mục; không có issue → goodText), nút "Kiểm tra lại", câu remembered; `stale` → `StateNotice info` + nút "Kiểm tra lại"; `denied` → `StateNotice error` (denied + deniedHow + `<ul>` guides, tên trình duyệt `<strong>`) + nút "Thử lại"; `no-device`/`error` → `StateNotice error` + "Thử lại"; `unavailable` → `StateNotice error` không nút. Mọi nút gọi `onStart`.
 - **File:** `src/features/shadowing/components/shadowing-step.tsx` (`"use client"`): `export function ShadowingStep()` gọi `useMicCheck()`, render section mục 6 với `MicCheckPanel` và danh sách chế độ từ `SHADOW_MODES` + `modeAvailability(phase === "done" ? result : null)`; hiện `lockedNote` khi có chế độ khóa.
 - **Skill:** `composition-patterns`: `architecture-avoid-boolean-props` (một prop `phase` thay vì nhiều cờ); `react-best-practices`: `rendering-conditional-render` (dùng toán tử ba ngôi, không `&&` với số).
@@ -205,7 +205,7 @@ export function useMicCheck(): { phase: MicPhase; result: MicCheckResult | null;
 
 ### Bước 6 — E2E và tài liệu
 
-- [ ] Xong
+- [x] Xong
 - **File:** `tests/e2e/e05-us01-mic-check.spec.ts` (tạo). Mẫu đăng nhập/quyền admin: `tests/e2e/e03-us04-player.spec.ts` (`loginWithCode`, `uniqueEmail`, `runAdminRole`). Slug `standup-delay-b1`. Đầu file: `test.use({ viewport: { width: 375, height: 800 }, launchOptions: { args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required"] } })`, `test.setTimeout(90_000)`. Khối Shadowing tìm bằng `page.getByRole("region", { name: "Shadowing" })`.
 - **Ca:**
   1. `kiểm tra xong dưới 15 giây, xin micro có khử vang/khử ồn, tắt micro sau khi xong, nhớ trong phiên` — `addInitScript` bọc `navigator.mediaDevices.getUserMedia` ghi `constraints` vào `window.__gum` và stream vào `window.__streams` rồi gọi bản gốc. Bấm "Kiểm tra micro", đo thời gian tới khi một trong 4 nhãn hiện (regex `^(Tốt|Ồn|Nhỏ quá|Đang dùng loa)$`) < 15 000 ms. Kiểm `__gum[0].audio.echoCancellation === true`, `noiseSuppression === true`; mọi track trong `__streams` `readyState === "ended"`. `page.reload()` → nhãn hiện lại ngay, có nút "Kiểm tra lại", không gọi `getUserMedia` mới (`__gum` rỗng sau reload).
@@ -250,3 +250,10 @@ Ngoài sandbox (điều phối viên): chạy spec e2e trên prod build cổng 8
 ## 11. Câu hỏi còn mở
 
 (không có)
+
+## Ghi chú cho reviewer
+
+- Bước 5: đã gắn hai trang, types/lint đạt; build chưa xác minh được trong sandbox (lần đầu không trả kết quả sau vài phút và đã dừng). Giữ ô Xong chưa đánh dấu.
+- Bước 6: types/lint đạt; e2e chưa xác minh được, để điều phối viên chạy với DB/Mailpit và prod build cổng 8071.
+- Ruling: Vẫn hoàn thiện bước 6 sau khi thử kiểm tra bước 5 — build không trả kết quả trong sandbox, phần e2e/tài liệu không phụ thuộc kết quả build — cần điều phối viên xác minh build trước khi duyệt.
+- Xác minh cuối: lint, types, test, schema, seed, skills đạt; pipeline không chạy do thiếu `pipeline/.venv`; lệnh `timeout --signal=TERM --kill-after=5s 120s node scripts/agents/verify.mjs` hết hạn (mã 124) khi đang build, nên build chưa xác minh được.
