@@ -3,6 +3,7 @@ id: E05-US01
 status: implemented
 implementer: codex
 updated: 2026-11-08
+pr: https://github.com/votuandi/noidi/pull/20
 ---
 
 # Cooking · E05-US01 · Kiểm tra micro và tai nghe
