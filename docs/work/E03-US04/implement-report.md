@@ -57,3 +57,21 @@ Chỗ lệch (không ai chặn merge):
 - Sửa sau kiểm tra UI: chip nguồn dùng `adminCopy.statuses` (tiếng Việt); tiêu đề thân trang xem trước đổi `h1` → `h2` (AdminPage đã có `h1`). Build + E2E chạy lại đạt.
 - Chấp nhận Ruling của Codex (slug làm tiêu đề khi thiếu audio).
 - Chưa tái tạo bằng tay: trạng thái loading, lỗi tải kèm "Thử lại", bài local thiếu audio (có unit test cho chọn nguồn).
+
+### Kiểm tra UI — bài local (sau review vòng 1)
+
+Môi trường: production build :8051, Chromium của repo (script tạm trong scratchpad, đã không đưa vào repo), admin `ui-e03-local@example.com` (đã thu hồi quyền sau khi chạy). Ảnh: `docs/work/E03-US04/screens/local-*.png`.
+
+| Màn hình | 375 | 1280 |
+| --- | --- | --- |
+| `/admin/lessons/clarify-requirement-b1/audio` | Đạt. Audio hợp lệ; không còn `<audio controls>` (0), có vùng "Trình phát bài nghe" "Câu 1/12 · Priya"; nút "Xem như người học" -> `/admin/lessons/clarify-requirement-b1/preview`. | Đạt, thêm dòng phím tắt. |
+| `/admin/lessons/clarify-requirement-b1/preview` | Đạt. Banner "Xem như người học · không lưu tiến độ", chip "Bản đang sản xuất", "Câu 1/12 · Priya" (tên thật). Phát: `src=/admin/lessons/clarify-requirement-b1/audio/file/audio.m4a?v=...`, chạy được (paused=false, không lỗi media). Câu sau -> "Câu 2/12 · Minh". Nút Phát 64 px. Không cuộn ngang. | Đạt tương tự. |
+| `/admin/lessons/push-back-deadline-b2/preview`, `standup-update-a2/preview` | Đạt: "Bài chưa có audio. Tạo audio ở tab Audio." + nút "Mở tab Audio" -> `/admin/lessons/<slug>/audio`. | Đạt. |
+
+Request `/api/progress` khi phát/đổi câu/dừng/rời trang: 0. Console error/warning: 0. Response >= 400: 0. Bài local chưa có trong DB: không có link chuyển nguồn (đúng).
+
+Lệch nhỏ (không chặn):
+- Thấp: ở 375 hàng chip tốc độ bị cắt ngang ở "1.1×" (1.25× nằm ngoài khung, cuộn ngang trong hàng). Cần xác nhận spec cho phép cuộn hay phải xuống dòng.
+- Thấp: trang preview hiện tiêu đề bài hai lần (h1 và h2 trong trình phát) ở cả hai khổ.
+- Thấp: dòng "Phím tắt" ẩn ở 375 (hợp lý cho cảm ứng).
+- Lưu ý: tab Audio báo bài ngoài khung B1 (54,9 giây; 165 từ/phút) — dữ liệu, không phải lỗi UI.

@@ -36,7 +36,7 @@ test("điều khiển, phím tắt, vùng chạm và tiếp tục đúng câu", 
   const audio = player.locator("audio");
   await player.getByRole("button", { name: "Phát", exact: true }).click();
   await expect.poll(() => audio.evaluate((node: HTMLAudioElement) => node.paused)).toBe(false);
-  await player.getByRole("radio", { name: "0.75×", exact: true }).click();
+  await player.getByRole("button", { name: "0.75×", exact: true }).click();
   await expect.poll(() => audio.evaluate((node: HTMLAudioElement) => [node.playbackRate, node.preservesPitch])).toEqual([0.75, true]);
   await page.keyboard.press("s");
   await expect.poll(() => audio.evaluate((node: HTMLAudioElement) => node.playbackRate)).toBe(0.9);
@@ -79,14 +79,36 @@ test("điều khiển, phím tắt, vùng chạm và tiếp tục đúng câu", 
   }
   await player.getByRole("button", { name: "Câu sau", exact: true }).click();
   await expect(player.getByText(/^Câu 3\//)).toBeVisible();
-  await expect.poll(() => withDb(async db => {
+  const position = () => withDb(async db => {
     const rows = await db.query<{ position_ms: number }>("select p.position_ms from public.lesson_progress p join auth.users u on u.id = p.user_id join public.lesson l on l.id = p.lesson_id where u.email = $1 and l.slug = $2", [email, slug]);
     return rows.rows[0]?.position_ms ?? 0;
-  })).toBe(segments[2].startMs);
+  });
+  await expect.poll(position).toBe(segments[2].startMs);
   expect(segments[2].startMs).toBeGreaterThan(0);
   await page.reload();
   await expect(page.getByText("Tiếp tục từ câu 3", { exact: true })).toBeVisible();
   await expect(player.getByText(/^Câu 3\//)).toBeVisible();
+
+  // Space khi focus ở link ngoài trình phát không phát/dừng audio.
+  const back = page.getByRole("link", { name: "Giới thiệu bài", exact: true });
+  await back.focus();
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(300);
+  expect(await audio.evaluate((node: HTMLAudioElement) => node.paused)).toBe(true);
+
+  // Rời trang bằng link trong app ngay sau khi đổi câu (chưa tới 5 s): unmount phải lưu.
+  expect(segments.length).toBeGreaterThanOrEqual(4);
+  await player.getByRole("button", { name: "Câu sau", exact: true }).click();
+  await expect(player.getByText(/^Câu 4\//)).toBeVisible();
+  await back.click();
+  await expect(page).toHaveURL(new RegExp(`/lesson/${slug}$`));
+  await expect.poll(position).toBe(segments[3].startMs);
+
+  // Đang phát, không thao tác gì: lần lưu định kỳ 5 s ghi vị trí mới.
+  await page.goto(`/lesson/${slug}/learn`);
+  await player.getByRole("button", { name: "Phát", exact: true }).click();
+  await expect.poll(() => audio.evaluate((node: HTMLAudioElement) => node.paused)).toBe(false);
+  await expect.poll(position, { timeout: 9_000, intervals: [500] }).toBeGreaterThan(segments[3].startMs);
 });
 
 test("admin xem bài DB published và draft mà không gửi tiến độ", async ({ page }) => {

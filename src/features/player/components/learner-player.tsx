@@ -1,28 +1,31 @@
 "use client";
 import { useCallback, useEffect, useRef } from "react";
-import { segmentIndexAt, type PlayerLesson } from "../controls";
+import type { PlayerLesson } from "../controls";
 import { LessonPlayer } from "./lesson-player";
 
+// Kéo thanh tua phát ra hàng chục vị trí: chỉ gửi vị trí cuối sau khi dừng tay.
+const SETTLE_MS = 500;
+
 export function LearnerPlayer({ lesson, initialMs }: { lesson: PlayerLesson; initialMs: number }) {
-  const position = useRef(lesson.segments[segmentIndexAt(lesson.segments, initialMs)]?.startMs ?? 0);
   const lastSent = useRef<number | null>(null);
-  const onPosition = useCallback((ms: number) => {
-    position.current = Math.min(lesson.durationMs, Math.max(0, ms));
-    if (lastSent.current === position.current) return;
-    const value = position.current;
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const send = useCallback((value: number, flush: boolean) => {
+    if (lastSent.current === value) return;
     lastSent.current = value;
-    void fetch("/api/progress", { method: "POST", body: JSON.stringify({ slug: lesson.slug, positionMs: value }), keepalive: true }).then(response => {
+    const body = JSON.stringify({ slug: lesson.slug, positionMs: value });
+    // Lúc rời trang: sendBeacon gửi chuỗi (text/plain — Chrome chặn Blob JSON); hàng đợi đầy thì dùng fetch keepalive.
+    if (flush && navigator.sendBeacon("/api/progress", body)) return;
+    void fetch("/api/progress", { method: "POST", body, keepalive: true }).then(response => {
       if (!response.ok && lastSent.current === value) lastSent.current = null;
     }).catch(() => { if (lastSent.current === value) lastSent.current = null; });
-  }, [lesson.slug, lesson.durationMs]);
-  useEffect(() => {
-    const flush = () => {
-      navigator.sendBeacon("/api/progress", JSON.stringify({ slug: lesson.slug, positionMs: position.current }));
-    };
-    const hidden = () => { if (document.visibilityState === "hidden") flush(); };
-    window.addEventListener("pagehide", flush);
-    document.addEventListener("visibilitychange", hidden);
-    return () => { window.removeEventListener("pagehide", flush); document.removeEventListener("visibilitychange", hidden); };
   }, [lesson.slug]);
+  const onPosition = useCallback((ms: number, flush: boolean) => {
+    const value = Math.min(lesson.durationMs, Math.max(0, ms));
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    if (flush) send(value, true);
+    else timer.current = setTimeout(() => { timer.current = null; send(value, false); }, SETTLE_MS);
+  }, [lesson.durationMs, send]);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   return <LessonPlayer lesson={lesson} initialMs={initialMs} onPosition={onPosition} />;
 }
