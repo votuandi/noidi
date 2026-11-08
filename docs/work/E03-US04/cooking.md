@@ -1,6 +1,6 @@
 ---
 id: E03-US04
-status: approved
+status: implemented
 implementer: codex
 updated: 2026-11-08
 ---
@@ -122,7 +122,7 @@ Chữ (`src/content/player.ts`, export `playerCopy`): `region: "Trình phát bà
 
 ### Bước 1 — Logic thuần + chữ
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/player/controls.ts`, `controls.test.ts`, `src/content/player.ts`
 - **Tạo ra:**
   - `export const SPEEDS = [0.5, 0.75, 0.9, 1, 1.1, 1.25] as const; export type Speed = typeof SPEEDS[number];`
@@ -139,7 +139,7 @@ Chữ (`src/content/player.ts`, export `playerCopy`): `region: "Trình phát bà
 
 ### Bước 2 — `LessonPlayer`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/player/components/lesson-player.tsx` (`"use client"`)
 - **Dùng:** mọi thứ ở bước 1. **Tạo ra:** `export function LessonPlayer(props: { lesson: Pick<PlayerLesson, "audioUrl" | "durationMs" | "segments">; initialMs?: number; onPosition?: (ms: number, playing: boolean) => void }): JSX.Element`
 - **Làm gì:**
@@ -156,7 +156,7 @@ Chữ (`src/content/player.ts`, export `playerCopy`): `region: "Trình phát bà
 
 ### Bước 3 — Route lưu tiến độ
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/player/progress.ts` (+ test), `src/app/api/progress/route.ts` (+ `route.test.ts`)
 - **Tạo ra:** `parseProgressBody(text: string): { slug: string; positionMs: number } | null` — JSON object đúng 2 khóa, `slug` khớp `/^[a-z0-9]+(-[a-z0-9]+)*$/` dài ≤ 80, `positionMs` `Number.isSafeInteger` ≥ 0. `export async function POST(request: Request): Promise<Response>` theo bảng mục 5. Origin: `const expected = resolveAppOrigin(new URL(request.url).origin)`; 403 nếu `expected === null` hoặc header `origin` ≠ `expected`. Lỗi DB → 500, không lộ chi tiết. Không cache (`Cache-Control: no-store`).
 - **Test (`route.test.ts`, mock `@/lib/auth/session` `getCurrentUser`, `@/lib/db` `withUser` như `src/app/admin/lessons/system/actions.test.ts`):** 403 thiếu Origin/Origin lạ; 401 không phiên; 413 body 1025 byte; 400 JSON hỏng, khóa thừa, `positionMs` -1 / 1.5 / "10"; 404 không có bài published (query trả null); 400 `positionMs` > `duration_ms`; 204 và câu SQL upsert nhận `[user.id, lesson.id, positionMs]`; Origin kiểm **trước** phiên (không gọi `getCurrentUser` khi Origin sai).
@@ -165,7 +165,7 @@ Chữ (`src/content/player.ts`, export `playerCopy`): `region: "Trình phát bà
 
 ### Bước 4 — Trang học + nút Bắt đầu
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/player/data.ts`, `components/learner-player.tsx`, `src/app/(app)/lesson/[slug]/learn/page.tsx` + `not-found.tsx` (chép mẫu `src/app/(app)/lesson/[slug]/not-found.tsx`), sửa `src/app/(app)/lesson/[slug]/page.tsx`
 - **Tạo ra:** `getLearnLesson(userId: string, slug: string): Promise<{ kind: "ok"; lesson: PlayerLesson; positionMs: number } | { kind: "not-found" } | { kind: "error" }>` (`import "server-only"`): trong một `withUser({ id: userId }, …)` đọc `lesson` (`status = 'published'` tường minh), `lesson_content` của `lesson.version`, `lesson_progress.position_ms` của chính user. Payload không có segments hợp lệ hoặc `media.audio` không phải chuỗi → `not-found`. `segmentsFromPayload(payload: unknown): PlayerSegment[] | null` đặt trong `controls.ts` (thuần, có test).
   `LearnerPlayer({ lesson, initialMs })` (client): render `LessonPlayer` với `onPosition` → `fetch("/api/progress", { method: "POST", body: JSON.stringify({ slug, positionMs }), keepalive: true })`; bỏ qua nếu bằng giá trị gửi lần trước; thêm listener `pagehide` và `visibilitychange` (khi `hidden`) gửi vị trí hiện tại bằng `navigator.sendBeacon("/api/progress", JSON.stringify(...))` (chuỗi). Vị trí hiện tại lấy từ ref cập nhật qua `onPosition` và qua lần gọi mới nhất.
@@ -177,7 +177,7 @@ Chữ (`src/content/player.ts`, export `playerCopy`): `region: "Trình phát bà
 
 ### Bước 5 — Admin: xem trước, nút, tab Audio
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/admin/preview.ts` (+ test), sửa `src/features/admin/data.ts`, tạo `src/app/admin/lessons/[slug]/preview/page.tsx`, sửa trang Audio, trang hệ thống, `src/content/admin.ts` (nếu cần chữ admin; chữ preview nằm ở `playerCopy.preview`)
 - **Tạo ra:**
   - `choosePreviewSource(input: { requested: "db" | null; hasLocal: boolean; hasDb: boolean }): "local" | "db" | null` — `requested === "db" && hasDb` → db; `hasLocal` → local; `hasDb` → db; còn lại null.
@@ -191,7 +191,7 @@ Chữ (`src/content/player.ts`, export `playerCopy`): `region: "Trình phát bà
 
 ### Bước 6 — E2E + tài liệu
 
-- [ ] Xong
+- [x] Xong
 - **File:** `tests/e2e/e03-us04-player.spec.ts`, `tests/e2e/e03-us04-player-perf.spec.ts`, `docs/context/architecture.md`
 - **`e03-us04-player.spec.ts`** (seed `standup-delay-b1` published; người học mới qua `loginWithCode`; viewport 375×800 cho phần đo nút):
   1. `/lesson/standup-delay-b1` → bấm **Bắt đầu** → URL `/learn`; bấm Phát → chờ `audio.paused === false`; chọn `0.75×` → `playbackRate === 0.75` và `preservesPitch === true`; nhấn `s` → `0.9`.
