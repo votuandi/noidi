@@ -1,0 +1,146 @@
+"use client";
+
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
+import { CircleAlert, Pause, Play, Repeat, Repeat1, SkipBack, SkipForward } from "lucide-react";
+import { playerCopy as copy } from "@/content/player";
+import { formatDuration } from "@/features/library/filters";
+import { keyAction, loopRange, nextSpeed, parseSpeed, pressAB, segmentIndexAt, SPEEDS, type Loop, type PlayerLesson, type Speed } from "../controls";
+
+export function LessonPlayer({ lesson, initialMs = 0, onPosition }: {
+  lesson: Pick<PlayerLesson, "audioUrl" | "durationMs" | "segments">;
+  initialMs?: number;
+  onPosition?: (ms: number, playing: boolean) => void;
+}) {
+  const audio = useRef<HTMLAudioElement>(null);
+  const current = useRef(0);
+  const frame = useRef(0);
+  const initialIndex = segmentIndexAt(lesson.segments, initialMs);
+  const startMs = lesson.segments[initialIndex]?.startMs ?? 0;
+  const [currentMs, setCurrentMs] = useState(startMs);
+  const [playing, setPlaying] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState(false);
+  const [speed, setSpeed] = useState<Speed>(1);
+  const [loop, setLoop] = useState<Loop>({ kind: "none" });
+  const index = segmentIndexAt(lesson.segments, currentMs);
+  const notify = () => {
+    const node = audio.current;
+    if (node) onPosition?.(Math.round(node.currentTime * 1000), !node.paused);
+  };
+  const initialize = () => {
+    if (!audio.current) return;
+    audio.current.currentTime = startMs / 1000;
+    current.current = startMs;
+    audio.current.playbackRate = speed;
+    audio.current.preservesPitch = true;
+  };
+  useEffect(() => {
+    try {
+      const stored = parseSpeed(localStorage.getItem("noidi.player.speed"));
+      queueMicrotask(() => setSpeed(stored));
+      if (audio.current) audio.current.playbackRate = stored;
+    } catch { /* Storage có thể bị chặn. */ }
+  }, []);
+  useEffect(() => {
+    const node = audio.current;
+    if (node) { node.currentTime = startMs / 1000; node.preservesPitch = true; }
+  }, [startMs, lesson.audioUrl]);
+  const changeSpeed = (value: Speed) => {
+    setSpeed(value);
+    if (audio.current) audio.current.playbackRate = value;
+    try { localStorage.setItem("noidi.player.speed", String(value)); } catch { /* Storage có thể bị chặn. */ }
+  };
+  const seek = (ms: number) => {
+    const node = audio.current;
+    if (!node) return;
+    const value = Math.max(0, Math.min(lesson.durationMs, ms));
+    node.currentTime = value / 1000;
+    current.current = value;
+    setCurrentMs(value);
+    const next = segmentIndexAt(lesson.segments, value);
+    setLoop(previous => previous.kind === "ab" && (next < previous.a || next > previous.b) ? { kind: "none" } : previous);
+    onPosition?.(Math.round(value), !node.paused);
+  };
+  const jump = (direction: number) => {
+    const ms = (audio.current?.currentTime ?? 0) * 1000;
+    const i = segmentIndexAt(lesson.segments, ms);
+    const target = direction < 0 && ms - (lesson.segments[i]?.startMs ?? 0) > 1500 ? i : i + direction;
+    const segment = lesson.segments[Math.max(0, Math.min(lesson.segments.length - 1, target))];
+    if (segment) seek(segment.startMs);
+  };
+  const play = () => {
+    void audio.current?.play().catch((reason: unknown) => {
+      if (!(reason instanceof Error && reason.name === "AbortError")) setError(true);
+    });
+  };
+  const ended = () => {
+    const range = loopRange(loop, lesson.segments, segmentIndexAt(lesson.segments, current.current));
+    if (range && audio.current) {
+      audio.current.currentTime = range.startMs / 1000;
+      current.current = range.startMs;
+      setCurrentMs(range.startMs);
+      play();
+    } else { setPlaying(false); notify(); }
+  };
+  const toggle = () => {
+    const node = audio.current;
+    if (!node) return;
+    if (!node.paused) node.pause();
+    else play();
+  };
+  const repeat = () => setLoop(previous => previous.kind === "sentence" ? { kind: "none" } : { kind: "sentence" });
+  const onKey = useEffectEvent((event: KeyboardEvent) => {
+    const action = keyAction({ ...event, key: event.key, ctrlKey: event.ctrlKey, metaKey: event.metaKey, altKey: event.altKey, target: event.target instanceof HTMLElement ? event.target : null });
+    if (!action) return;
+    event.preventDefault();
+    if (action === "toggle") toggle();
+    else if (action === "prev") jump(-1);
+    else if (action === "next") jump(1);
+    else if (action === "repeat") repeat();
+    else changeSpeed(nextSpeed(speed));
+  });
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => onKey(event);
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
+  const tick = useEffectEvent(() => {
+    const node = audio.current;
+    if (!node) return;
+    const ms = node.currentTime * 1000;
+    const range = loopRange(loop, lesson.segments, segmentIndexAt(lesson.segments, current.current));
+    if (range && ms >= range.endMs) node.currentTime = range.startMs / 1000;
+    current.current = node.currentTime * 1000;
+    setCurrentMs(current.current);
+  });
+  const reportPosition = useEffectEvent(notify);
+  useEffect(() => {
+    if (!playing) return;
+    const update = () => { tick(); frame.current = requestAnimationFrame(update); };
+    frame.current = requestAnimationFrame(update);
+    const interval = setInterval(() => reportPosition(), 5000);
+    return () => { cancelAnimationFrame(frame.current); clearInterval(interval); };
+  }, [playing]);
+  const blockSpace = useCallback((event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === " ") event.preventDefault();
+  }, []);
+  const pill = "inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold";
+  const minor = "flex size-12 items-center justify-center rounded-full bg-white text-ink transition-transform duration-100 hover:bg-white/70 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transform-none";
+  return <section aria-label={copy.region} className="flex flex-col gap-4 rounded-3xl bg-mist p-5 sm:p-6">
+    <audio ref={audio} preload="auto" src={lesson.audioUrl} onLoadedMetadata={initialize} onCanPlay={() => setReady(true)} onPlay={() => { setPlaying(true); setError(false); }} onPause={() => { setPlaying(false); notify(); }} onEnded={ended} onError={() => setError(true)} />
+    <div className="flex items-center justify-between gap-4 text-sm"><span className="font-semibold text-ink">{copy.sentence(index + 1, lesson.segments.length)} · {lesson.segments[index]?.speakerLabel}</span><span className="text-ink-soft tabular-nums">{formatDuration(currentMs)}/{formatDuration(lesson.durationMs)}</span></div>
+    <input type="range" min={0} max={lesson.durationMs} step={100} value={currentMs} aria-label={copy.seek} aria-valuetext={copy.seekText(formatDuration(currentMs), formatDuration(lesson.durationMs))} onInput={event => seek(Number(event.currentTarget.value))} onChange={() => {}} className="min-h-11 w-full accent-azure" />
+    <div className="flex items-center justify-center gap-6">
+      <button type="button" aria-label={copy.prev} disabled={index <= 0} className={minor} onKeyDown={blockSpace} onClick={() => jump(-1)}><SkipBack className="size-5" /></button>
+      <button type="button" aria-label={playing ? copy.pause : copy.play} className="flex size-16 items-center justify-center rounded-full bg-azure text-white transition-transform duration-100 hover:bg-azure-deep active:scale-95 motion-reduce:transform-none" onKeyDown={blockSpace} onClick={toggle}>{playing ? <Pause className="size-7" /> : <Play className="size-7" />}</button>
+      <button type="button" aria-label={copy.next} disabled={index >= lesson.segments.length - 1} className={minor} onKeyDown={blockSpace} onClick={() => jump(1)}><SkipForward className="size-5" /></button>
+    </div>
+    {!ready && !error ? <p role="status" className="text-sm text-ink-soft">{copy.loading}</p> : null}
+    {error ? <div role="alert" className="flex items-center gap-2 text-sm text-bad"><CircleAlert className="size-4 shrink-0" /><p>{copy.error}</p><button type="button" onKeyDown={blockSpace} className="min-h-11 rounded-full bg-white px-4 font-semibold text-ink" onClick={() => { setError(false); setReady(false); audio.current?.load(); }}>{copy.retry}</button></div> : null}
+    <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+      <div className="flex gap-2"><button type="button" aria-pressed={loop.kind === "sentence"} className={`${pill} ${loop.kind === "sentence" ? "bg-ink text-white" : "bg-white text-ink"}`} onKeyDown={blockSpace} onClick={repeat}><Repeat1 className="size-4" />{copy.repeat}</button><button type="button" aria-label={copy.abLabel} aria-pressed={loop.kind === "pendingB" || loop.kind === "ab"} disabled={index < 0} className={`${pill} ${loop.kind === "pendingB" || loop.kind === "ab" ? "bg-ink text-white" : "bg-white text-ink"}`} onKeyDown={blockSpace} onClick={() => setLoop(previous => pressAB(previous, index))}><Repeat className="size-4" />{loop.kind === "pendingB" ? copy.abPickB : loop.kind === "ab" ? copy.abActive(loop.a + 1, loop.b + 1) : copy.ab}</button></div>
+      <div className="flex min-w-0 flex-col gap-2"><span className="text-sm font-semibold text-ink">{copy.speed}</span><div role="radiogroup" aria-label={copy.speed} className="flex gap-2 overflow-x-auto">{SPEEDS.map(value => <button type="button" role="radio" aria-checked={value === speed} key={value} className={`min-h-11 min-w-11 shrink-0 rounded-full px-3 text-sm font-semibold tabular-nums ${value === speed ? "bg-azure text-white" : "bg-white text-ink"}`} onKeyDown={blockSpace} onClick={() => changeSpeed(value)}>{value}×</button>)}</div></div>
+    </div>
+    <p className="hidden text-sm text-ink-soft lg:block">{copy.shortcuts}</p>
+  </section>;
+}
