@@ -19,6 +19,8 @@ async function openLesson(page: Page) {
 async function complete(page: Page) {
   await region(page).getByRole("button", { name: copy.start, exact: true }).click();
   await expect(region(page).getByText(labels)).toBeVisible({ timeout: 14_999 });
+  // Nút bấm biến mất khi đổi pha: focus phải ở tiêu đề panel, không rơi về body.
+  await expect(region(page).getByRole("heading", { name: copy.panelTitle, exact: true })).toBeFocused();
 }
 async function runAdminRole(action: "grant" | "revoke", email: string) {
   const pool = new Pool({ connectionString: process.env.DATABASE_URL });

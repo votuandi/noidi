@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { MIC_CHECK, VOICE_CONSTRAINTS, LOOPBACK_CONSTRAINTS, STORAGE_KEY, rmsDb, detectLoopback, summarize, deviceSnapshot, sameDevices, serializeCheck, parseCheck, micErrorKind, type MicCheckResult, type StoredCheck } from "./mic-check";
+import { MIC_CHECK, VOICE_CONSTRAINTS, LOOPBACK_CONSTRAINTS, STORAGE_KEY, rmsDb, detectLoopback, summarize, deviceSnapshot, sameDevices, deviceChanged, serializeCheck, parseCheck, micErrorKind, type MicCheckResult, type StoredCheck } from "./mic-check";
 
 export type MicPhase = "idle" | "requesting" | "noise" | "voice" | "beep" | "done" | "stale" | "denied" | "no-device" | "unavailable" | "error";
 export function useMicCheck(): { phase: MicPhase; result: MicCheckResult | null; level: number; start: () => void } {
@@ -53,7 +53,7 @@ export function useMicCheck(): { phase: MicPhase; result: MicCheckResult | null;
       if (running.current || !saved) return;
       try {
         const current = deviceSnapshot(await media.enumerateDevices());
-        if (active && !running.current && id === runId.current && stored.current === saved && !sameDevices(saved.devices, current)) invalidate();
+        if (active && !running.current && id === runId.current && stored.current === saved && deviceChanged(saved.devices, current)) invalidate();
       } catch { /* Transient enumeration errors do not invalidate a result. */ }
     }
     void restore();
@@ -99,6 +99,8 @@ export function useMicCheck(): { phase: MicPhase; result: MicCheckResult | null;
       resources.current.frames = [];
       const end = performance.now() + ms;
       while (alive() && performance.now() < end) {
+        // Audio bài phát lại giữa lúc đo sẽ lọt vào micro: dừng lại mỗi khung.
+        document.querySelectorAll("audio").forEach(audio => { if (!audio.paused) audio.pause(); });
         const db = read();
         resources.current.frames.push(db);
         if (meter) setLevel(Math.max(0, Math.min(100, Math.round((db + 70) / 70 * 100))));
@@ -116,6 +118,9 @@ export function useMicCheck(): { phase: MicPhase; result: MicCheckResult | null;
         const analyser = await acquire(VOICE_CONSTRAINTS);
         if (!analyser || !alive()) return;
         requesting = false;
+        // Thiết bị lúc bắt đầu đo (đã có quyền nên có tên); cuối lượt khác đi thì kết quả không còn đúng.
+        const before = deviceSnapshot(await navigator.mediaDevices.enumerateDevices());
+        if (!alive()) return;
         const samples = new Float32Array(analyser.fftSize);
         const read = () => { analyser.getFloatTimeDomainData(samples); return rmsDb(samples); };
         setPhase("noise");
@@ -137,6 +142,10 @@ export function useMicCheck(): { phase: MicPhase; result: MicCheckResult | null;
         };
         const baseline = await measure(MIC_CHECK.beep.baselineMs, readBin, false);
         if (!alive()) return;
+        // iOS có thể tạm dừng AudioContext khi mở micro; bíp không phát mà vẫn kết luận "không nghe thấy" là sai.
+        if (ctx.state !== "running") await ctx.resume().catch(() => {});
+        if (!alive()) return;
+        if (ctx.state !== "running") throw new Error("AudioContext not running");
         const beep = MIC_CHECK.beep;
         for (let i = 0; i < beep.pulses; i++) {
           const oscillator = ctx.createOscillator(), gain = ctx.createGain();
@@ -159,6 +168,7 @@ export function useMicCheck(): { phase: MicPhase; result: MicCheckResult | null;
         const next = summarize({ noiseFrames, voiceFrames, loopback: detectLoopback(baseline, window) });
         const devices = deviceSnapshot(await navigator.mediaDevices.enumerateDevices());
         if (!alive()) return;
+        if (deviceChanged(before, devices)) { setPhase("stale"); return; }
         const checkedAt = Date.now();
         stored.current = { v: 1, result: next, devices, checkedAt };
         try { sessionStorage.setItem(STORAGE_KEY, serializeCheck(next, devices, checkedAt)); } catch {}

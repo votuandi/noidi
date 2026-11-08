@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rmsDb, noiseLevelDb, voiceLevelDb, detectLoopback, summarize, modeAvailability, deviceSnapshot, sameDevices, serializeCheck, parseCheck, micErrorKind, VOICE_CONSTRAINTS } from "./mic-check";
+import { rmsDb, noiseLevelDb, voiceLevelDb, detectLoopback, summarize, modeAvailability, deviceSnapshot, sameDevices, deviceChanged, serializeCheck, parseCheck, micErrorKind, VOICE_CONSTRAINTS } from "./mic-check";
 const result = summarize({ noiseFrames: [-60], voiceFrames: [-20], loopback: false });
 const devices = { labels: "audioinput:Built-in Microphone" };
 describe("mic check", () => {
@@ -39,6 +39,9 @@ describe("mic check", () => {
     expect(deviceSnapshot([{ kind: "videoinput", label: "Camera" }, { kind: "audioinput", label: "" }, { kind: "audiooutput", label: "Speakers" }])).toEqual({ labels: "audiooutput:Speakers" });
     expect(sameDevices(devices, devices)).toBe(true);
     expect(sameDevices(devices, { labels: "" })).toBe(true);
+    expect(deviceChanged(devices, devices)).toBe(false);
+    expect(deviceChanged(devices, { labels: "" })).toBe(true);
+    expect(deviceChanged(devices, { labels: "audioinput:AirPods" })).toBe(true);
     expect(sameDevices(devices, { labels: "audioinput:AirPods" })).toBe(false);
   });
   it("validates stored results without throwing", () => {

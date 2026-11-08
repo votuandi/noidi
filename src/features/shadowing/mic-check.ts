@@ -46,6 +46,8 @@ export function deviceSnapshot(devices: readonly Pick<MediaDeviceInfo, "kind" | 
 // Chưa có quyền micro (quyền không được lưu, Safari sau khi tải lại), trình duyệt ẩn tên thiết bị:
 // không so được nên giữ kết quả; đổi thiết bị trong lúc trang mở vẫn bắt được qua sự kiện devicechange.
 export function sameDevices(stored: DeviceSnapshot, current: DeviceSnapshot): boolean { return current.labels === "" || stored.labels === current.labels; }
+// Có sự kiện devicechange: không xác minh được (tên bị ẩn) thì coi như đã đổi — bắt kiểm lại an toàn hơn giữ kết quả cũ.
+export function deviceChanged(stored: DeviceSnapshot, current: DeviceSnapshot): boolean { return current.labels === "" || stored.labels !== current.labels; }
 export function serializeCheck(result: MicCheckResult, devices: DeviceSnapshot, now: number): string { return JSON.stringify({ v: 1, result, devices, checkedAt: now }); }
 export function parseCheck(raw: string | null): StoredCheck | null {
   try {

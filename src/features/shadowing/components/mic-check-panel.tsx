@@ -1,6 +1,7 @@
 "use client";
 import { AudioLines, Check, CircleCheck, Mic, Speaker, Volume1 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
+import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { StateNotice } from "@/features/admin/components/state-notice";
 import { shadowingCopy as copy } from "@/content/shadowing";
@@ -8,18 +9,29 @@ import type { MicCheckResult } from "../mic-check";
 import type { MicPhase } from "../use-mic-check";
 const labelIcons = { good: CircleCheck, noisy: AudioLines, quiet: Volume1, speaker: Speaker };
 const labelColors = { good: "text-good", noisy: "text-warn", quiet: "text-warn", speaker: "text-bad" };
+const userDriven: MicPhase[] = ["requesting", "noise", "voice", "beep"];
 export function MicCheckPanel({ phase, result, level, onStart }: { phase: MicPhase; result: MicCheckResult | null; level: number; onStart: () => void }) {
   const reduced = useReducedMotion();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const previous = useRef(phase);
+  // Nút bấm biến mất khi đổi pha: đưa focus về tiêu đề panel thay vì để rơi về body (phím tắt của player sẽ nhận phím).
+  // Chỉ khi pha đổi do người dùng bấm, không cướp focus lúc khôi phục kết quả khi tải trang.
+  useEffect(() => {
+    if (previous.current !== phase && (userDriven.includes(phase) || userDriven.includes(previous.current))) heading.current?.focus();
+    previous.current = phase;
+  }, [phase]);
+  const announcement = phase === "requesting" ? copy.requesting : phase === "noise" ? copy.noise : phase === "voice" ? `${copy.voice} ${copy.sentence}` : phase === "beep" ? copy.beep : phase === "done" && result ? `${copy.labels[result.label]}. ${result.issues.length ? result.issues.map(issue => copy.issues[issue].title).join(" ") : copy.goodText}` : "";
   const button = (label: string, outline = false) => <Button tone={outline ? "outlineInk" : "blue"} onClick={onStart} className="w-full sm:w-auto">{label}</Button>;
   const activeStep = ["noise", "voice", "beep"].indexOf(phase);
   const Icon = result ? labelIcons[result.label] : CircleCheck;
   return <div className="flex flex-col gap-4 rounded-2xl border border-ink/10 bg-white p-5">
-    <h3 className="flex items-center gap-2 text-lg font-semibold text-ink"><Mic aria-hidden className="size-5 text-azure" />{copy.panelTitle}</h3>
+    <p role="status" aria-live="polite" className="sr-only">{announcement}</p>
+    <h3 ref={heading} tabIndex={-1} className="flex items-center gap-2 text-lg font-semibold text-ink"><Mic aria-hidden className="size-5 text-azure" />{copy.panelTitle}</h3>
     {phase === "idle" ? <><p className="text-base text-ink-soft">{copy.intro}</p><p className="text-sm text-ink-soft">{copy.tip}</p><div>{button(copy.start)}</div></> : null}
-    {phase === "requesting" ? <p role="status" aria-live="polite" className="text-base text-ink">{copy.requesting}</p> : null}
+    {phase === "requesting" ? <p className="text-base text-ink">{copy.requesting}</p> : null}
     {activeStep >= 0 ? <>
       <ol className="flex flex-col gap-2 text-sm">{copy.steps.map((step, i) => <li key={step} aria-current={i === activeStep ? "step" : undefined} className={`flex items-center gap-2 ${i === activeStep ? "font-semibold text-ink" : "text-ink-soft"}`}>{i < activeStep ? <Check aria-hidden className="size-4 text-good" /> : null}{step}</li>)}</ol>
-      <p role="status" aria-live="polite" className="text-base text-ink">{phase === "noise" ? copy.noise : phase === "voice" ? copy.voice : copy.beep}</p>
+      <p className="text-base text-ink">{phase === "noise" ? copy.noise : phase === "voice" ? copy.voice : copy.beep}</p>
       {phase === "voice" ? <p lang="en" className="text-lg font-semibold text-ink">{copy.sentence}</p> : null}
       {phase !== "beep" ? <div role="meter" aria-label={copy.meter} aria-valuemin={0} aria-valuemax={100} aria-valuenow={level} className="h-2 overflow-hidden rounded-full bg-mist"><div className="h-full rounded-full bg-azure transition-[width] duration-75 motion-reduce:transition-none" style={{ width: `${level}%` }} /></div> : null}
     </> : null}
