@@ -22,7 +22,7 @@ npm run dev
 # Admin: /admin/lessons/<slug>/preview → bước Từ vựng, có nhãn "Xem trước — đánh dấu không được lưu"
 ```
 
-Đã chạy: `node scripts/agents/verify.mjs` đạt (lint, types, test, schema, seed, skills, pipeline, build). `verify.mjs db` đạt. E2E `e03-us01`, `e03-us03`, `e03-us04`, `e05-us01` đạt 19/19 trên bản build production.
+Đã chạy: `node scripts/agents/verify.mjs` đạt (lint, types, test, schema, seed, skills, pipeline, build). `verify.mjs db` đạt. E2E `e03-us01`, `e03-us03`, `e03-us04`, `e05-us01` đạt 25/25 trên bản build production.
 
 ### Giao diện
 
@@ -40,11 +40,11 @@ npm run dev
 
 ### Trước khi merge
 
-- [ ] Review đạt (PR đã bỏ nháp) — không merge PR nháp
+- [x] Review đạt (PR đã bỏ nháp) — không merge PR nháp
 - [ ] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
 
 ### Review
 
-Chưa review.
+Codex review (phiên mới, độc lập với phiên viết code): vòng 1 changes-requested (2 major, 1 minor) → đã sửa; vòng 2 **approved**. Còn 1 minor: thiếu test loader cho trường hợp tiến độ ghim v1 trong khi bài đã lên v2 (logic chọn phiên bản có từ E03-US04, story này không đổi).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
