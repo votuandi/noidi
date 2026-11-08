@@ -65,3 +65,35 @@ Tổng: 0 Cao, 0 Trung bình, 2 Thấp, 1 Thông tin.
 - L1 đã sửa: hai lưới nút trong `vocab-card.tsx` thành `grid-cols-1 sm:grid-cols-2` (375 px mỗi nút một dòng); cooking mục 6 cập nhật theo.
 - L2 giữ nguyên: vùng `role="alert"` rỗng có sẵn để trình đọc màn hình đọc được lỗi khi nó xuất hiện.
 - L3: bài seed không có reduction/nối âm trong term; phần đó do unit test `cards.test.ts` bao phủ.
+
+## Codex · --review · 2026-11-08 17:30
+
+### Các bước đã xong (số bước + file đã đổi)
+
+- **Bước 5:** sửa `lesson-steps.tsx`, `vocab-step.tsx`, `use-clip-player.ts`.
+- **Bước 7:** thêm ca hồi quy vào `tests/e2e/e03-us01-vocab.spec.ts`.
+
+### Đã sửa theo review (số phát hiện → thay đổi)
+
+- **#1 →** Đưa saved/pending/error và request lên `LessonSteps`; giữ khóa mỗi term qua chuyển bước, rollback cập nhật đúng instance đang hiển thị.
+- **#2 →** Dừng audio khi tab ẩn, kiểm biên bằng `timeupdate`, gỡ listener khi unmount. Thêm test chuyển bước lúc request chờ và vòng đời audio.
+
+### Lệnh xác minh
+
+- `verify.mjs lint types test schema seed skills pipeline`: **đạt**.
+- `timeout 60s node scripts/agents/verify.mjs build`: **chưa xác minh được**, hết thời gian, mã `124`.
+- E2E mới: **chưa xác minh được**, cần Postgres/Mailpit ngoài sandbox.
+
+### Chặn
+
+### Ghi chú cho reviewer
+
+- Chỉ sửa hai phát hiện major **#1, #2**; giữ nguyên minor **#3**.
+- Test trì hoãn response bao phủ cả lưu/bỏ lưu, thành công/thất bại và thao tác ngược khi request đang chờ.
+- Không commit, push hoặc tạo `implement-report.md`.
+
+### Điều phối viên sau vòng sửa review 1
+
+- #3 do điều phối viên sửa: thêm vào `src/app/api/vocab/route.test.ts` ca "checks the term against the pinned version" (gửi v1 + term chỉ có ở v2 → 404, không ghi; gửi v1 + term có ở v1 → 204).
+- `node scripts/agents/verify.mjs` đạt toàn bộ, kể cả build.
+- E2E `e03-us01`, `e03-us03`, `e03-us04`, `e05-us01` chạy trên bản build :8051: 25/25 đạt.

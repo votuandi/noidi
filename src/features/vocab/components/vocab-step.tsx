@@ -18,16 +18,17 @@ const setTerm = (terms: ReadonlySet<string>, term: string, enabled: boolean) => 
   if (enabled) next.add(term); else next.delete(term);
   return next;
 };
-export function VocabStep({ data, mode, onDone, onSavedChange }: { data: VocabStepData; mode: "learner" | "preview"; onDone(reason: "skip" | "start"): void; onSavedChange?(term: string, enabled: boolean): void }) {
+export type VocabSaveState = {
+  saved: ReadonlySet<string>; saving: ReadonlySet<string>; errors: ReadonlySet<string>;
+  toggle(term: string): void;
+};
+export function VocabStep({ data, mode, onDone, saveState }: { data: VocabStepData; mode: "learner" | "preview"; onDone(reason: "skip" | "start"): void; saveState: VocabSaveState }) {
   const headingId = useId();
   const audio = useRef<HTMLAudioElement>(null);
   const { playing, error, play, stop } = useClipPlayer(audio);
   const [index, setIndex] = useState(0), [direction, setDirection] = useState(1);
   const [known, setKnown] = useState<Set<string>>(() => new Set());
-  const [saved, setSaved] = useState(() => new Set(data.savedTerms));
-  const [saving, setSaving] = useState<Set<string>>(() => new Set());
-  const pending = useRef(new Set<string>());
-  const [saveErrors, setSaveErrors] = useState<Set<string>>(() => new Set());
+  const { saved, saving, errors: saveErrors } = saveState;
   const timer = useRef<ReturnType<typeof createActiveTimer> | null>(null);
   const reduced = useReducedMotion();
   useEffect(() => {
@@ -56,29 +57,6 @@ export function VocabStep({ data, mode, onDone, onSavedChange }: { data: VocabSt
     setKnown(next);
     if (mode === "learner") writeKnown(data.slug, next);
   }
-  async function toggleSaved() {
-    const term = card.term;
-    if (pending.current.has(term)) return;
-    const enabled = !saved.has(term);
-    setSaved(current => setTerm(current, term, enabled));
-    onSavedChange?.(term, enabled);
-    setSaveErrors(current => setTerm(current, term, false));
-    if (mode === "preview") return;
-    pending.current.add(term);
-    setSaving(current => setTerm(current, term, true));
-    try {
-      const response = await fetch("/api/vocab", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: data.slug, version: data.version, term, saved: enabled }) });
-      if (!response.ok) throw new Error("save failed");
-      if (enabled && data.version !== null) track("vocab_saved", { lesson_slug: data.slug, lesson_version: data.version, source: "pre_listen" });
-    } catch {
-      setSaved(current => setTerm(current, term, !enabled));
-      onSavedChange?.(term, !enabled);
-      setSaveErrors(current => setTerm(current, term, true));
-    } finally {
-      pending.current.delete(term);
-      setSaving(current => setTerm(current, term, false));
-    }
-  }
   if (!card) return null;
   return <section aria-labelledby={headingId} className="flex flex-col gap-6 rounded-3xl bg-mist p-5 sm:p-8" onKeyDown={event => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -95,7 +73,7 @@ export function VocabStep({ data, mode, onDone, onSavedChange }: { data: VocabSt
         <VocabCard card={card} segment={segment} index={index} total={data.cards.length} known={known.has(card.term)} saved={saved.has(card.term)} saving={saving.has(card.term)} saveError={saveErrors.has(card.term)} playing={playing} audioError={error}
           onPlayWord={() => { if (card.startMs !== null && card.endMs !== null) play(`word:${card.term}`, clipRange({ startMs: card.startMs, endMs: card.endMs }, data.durationMs)); }}
           onPlaySentence={() => { if (segment) play(`sentence:${card.segmentId}`, { startMs: segment.startMs, endMs: segment.endMs }); }}
-          onToggleKnown={toggleKnown} onToggleSaved={() => { void toggleSaved(); }} />
+          onToggleKnown={toggleKnown} onToggleSaved={() => saveState.toggle(card.term)} />
       </motion.div>
     </AnimatePresence>
     <nav aria-label={copy.nav} className="flex items-center justify-between gap-3">

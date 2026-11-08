@@ -44,3 +44,15 @@ it("deletes only the current user's saved term", async () => {
   expect(mock.query).toHaveBeenCalledWith("delete from public.vocab_item where user_id = $1 and lesson_id = $2 and term = $3", [user.id, "lesson-id", "finished"]);
 });
 it("hides DB errors", async () => { mock.withUser.mockRejectedValue(new Error("secret")); const response = await POST(request()); expect(response.status).toBe(500); expect(await response.text()).toBe(""); });
+it("checks the term against the pinned version, not the latest one", async () => {
+  // Người học ghim v1; bài đã lên v2 với từ mới "deadline" chỉ có ở v2.
+  const v1 = { payload: { vocab: [{ term: "finished", ipa: "f", vi: "xong", segmentId: "s1", startMs: 865, endMs: 1300 }] } };
+  mock.one.mockReset();
+  mock.one.mockResolvedValueOnce({ id: "lesson-id" }).mockResolvedValueOnce(v1);
+  expect((await POST(request(JSON.stringify({ ...body, version: 1, term: "deadline" })))).status).toBe(404);
+  expect(mock.one).toHaveBeenNthCalledWith(2, "select payload from public.lesson_content where lesson_id = $1 and version = $2", ["lesson-id", 1]);
+  expect(mock.query).not.toHaveBeenCalled();
+  mock.one.mockResolvedValueOnce({ id: "lesson-id" }).mockResolvedValueOnce(v1);
+  expect((await POST(request(JSON.stringify({ ...body, version: 1 })))).status).toBe(204);
+  expect(mock.query).toHaveBeenCalledWith(expect.stringContaining("insert into public.vocab_item"), [user.id, "finished", "lesson-id", "s1"]);
+});

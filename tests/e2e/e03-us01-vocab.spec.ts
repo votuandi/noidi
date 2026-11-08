@@ -109,3 +109,107 @@ test("API từ chối từ không có trong payload", async ({ page }) => {
   const response = await page.request.post("/api/vocab", { data: { slug, version: 1, term: "not-in-lesson", saved: true }, headers: { Origin: new URL(page.url()).origin } });
   expect(response.status()).toBe(404);
 });
+
+
+for (const initiallySaved of [false, true]) {
+  for (const succeeds of [false, true]) {
+    test(`request lưu tồn tại qua chuyển bước: ban đầu ${initiallySaved}, thành công ${succeeds}`, async ({ page }) => {
+      await openLesson(page, `vocab-pending-${initiallySaved}-${succeeds}`);
+      const mutations: boolean[] = [];
+      let release!: () => void;
+      const held = new Promise<void>(resolve => { release = resolve; });
+      await page.route("**/api/vocab", async route => {
+        mutations.push(route.request().postDataJSON().saved);
+        const holdThisRequest = mutations.length === (initiallySaved ? 2 : 1);
+        if (holdThisRequest) await held;
+        await route.fulfill({ status: holdThisRequest && !succeeds ? 500 : 204 });
+      });
+      const saveButton = () => page.getByRole("button", { name: /^(Lưu vào sổ từ|Đã lưu vào sổ)$/ });
+      try {
+        if (initiallySaved) {
+          await saveButton().click();
+          await expect(saveButton()).toBeEnabled();
+          await expect(saveButton()).toHaveAttribute("aria-pressed", "true");
+        }
+        await saveButton().click();
+        await expect.poll(() => mutations.length).toBe(initiallySaved ? 2 : 1);
+        await page.getByRole("button", { name: "Bỏ qua", exact: true }).click();
+        await page.getByRole("button", { name: "Xem lại từ vựng", exact: true }).click();
+        await expect(saveButton()).toHaveAttribute("aria-pressed", String(!initiallySaved));
+        await expect(saveButton()).toBeDisabled();
+        await expect(saveButton()).toHaveAttribute("aria-busy", "true");
+        // Một thao tác ngược trong lúc chờ không được tạo request mới.
+        await saveButton().evaluate((button: HTMLButtonElement) => button.click());
+        expect(mutations).toEqual(initiallySaved ? [true, false] : [true]);
+        release();
+        await expect(saveButton()).toBeEnabled();
+        const finalSaved = succeeds ? !initiallySaved : initiallySaved;
+        await expect(saveButton()).toHaveAttribute("aria-pressed", String(finalSaved));
+        if (!succeeds) await expect(page.getByRole("alert").filter({ hasText: "Chưa lưu được. Thử lại." })).toBeVisible();
+        // Sau response, thao tác ngược mới được gửi và cập nhật trạng thái.
+        await saveButton().click();
+        await expect(saveButton()).toBeEnabled();
+        await expect(saveButton()).toHaveAttribute("aria-pressed", String(!finalSaved));
+        expect(mutations.at(-1)).toBe(!finalSaved);
+      } finally { release(); }
+    });
+  }
+}
+
+test("clip dừng khi ẩn tab, khi bấm cùng nút và khi đổi thẻ", async ({ page }) => {
+  await openLesson(page, "vocab-audio-lifecycle");
+  const audio = page.locator("audio");
+  const word = () => page.getByRole("button", { name: "Nghe từ", exact: true });
+  const sentence = () => page.getByRole("button", { name: "Nghe cả câu", exact: true });
+  const paused = () => audio.evaluate((a: HTMLAudioElement) => a.paused);
+  await sentence().click();
+  await expect.poll(paused).toBe(false);
+  await page.getByRole("button", { name: "Dừng", exact: true }).click();
+  await expect.poll(paused).toBe(true);
+  await word().click();
+  await expect.poll(paused).toBe(false);
+  await sentence().click();
+  await expect(sentence()).toHaveCount(0);
+  await expect(word()).toBeVisible();
+  await expect.poll(paused).toBe(false);
+  await page.getByRole("button", { name: "Tiếp", exact: true }).click();
+  await expect.poll(paused).toBe(true);
+  await expect(page.getByText("Thẻ 2/6", { exact: true })).toBeVisible();
+  for (const button of [word, sentence]) {
+    await button().click();
+    await expect.poll(paused).toBe(false);
+    await page.evaluate(() => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await expect.poll(paused).toBe(true);
+    await expect(page.getByRole("button", { name: "Dừng", exact: true })).toHaveCount(0);
+    await page.evaluate(() => {
+      Reflect.deleteProperty(document, "visibilityState");
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await expect.poll(paused).toBe(true);
+  }
+});
+
+test("timeupdate vẫn chặn biên clip khi rAF bị treo", async ({ page }) => {
+  const endMs = await withDb(async db => (await db.query<{ end_ms: number }>("select (c.payload #>> '{segments,0,endMs}')::int as end_ms from public.lesson_content c join public.lesson l on l.id = c.lesson_id and l.version = c.version where l.slug = $1", [slug])).rows[0].end_ms);
+  await openLesson(page, "vocab-audio-timeupdate");
+  await page.evaluate(() => {
+    // Giả lập rAF không chạy như khi tab bị treo; giữ API gốc để phục hồi.
+    const original = window.requestAnimationFrame;
+    window.requestAnimationFrame = () => 0;
+    document.addEventListener("restore-raf", () => { window.requestAnimationFrame = original; }, { once: true });
+  });
+  try {
+    await page.getByRole("button", { name: "Nghe cả câu", exact: true }).click();
+    const audio = page.locator("audio");
+    await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => a.paused)).toBe(false);
+    await audio.evaluate((a: HTMLAudioElement, end) => {
+      a.currentTime = (end + 100) / 1000;
+      a.dispatchEvent(new Event("timeupdate"));
+    }, endMs);
+    await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => a.paused)).toBe(true);
+    await expect(page.getByRole("button", { name: "Dừng", exact: true })).toHaveCount(0);
+  } finally { await page.evaluate(() => document.dispatchEvent(new Event("restore-raf"))); }
+});
