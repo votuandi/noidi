@@ -8,5 +8,5 @@ export function choosePreviewSource({ requested, hasLocal, hasDb }: { requested:
   return hasDb ? "db" : null;
 }
 export function localSegments(lines: AudioView["lines"], speakers: { id: string; name: string }[]): PlayerSegment[] {
-  return lines.filter(line => line.endMs > line.startMs).map(line => ({ id: line.id, speakerLabel: speakers.find(speaker => speaker.id === line.speaker)?.name ?? `Người nói ${line.speaker}`, startMs: line.startMs, endMs: line.endMs })).sort((a, b) => a.startMs - b.startMs);
+  return lines.filter(line => line.endMs > line.startMs).map(line => ({ id: line.id, speaker: line.speaker, text: line.text, vi: null, words: line.words.map(word => ({ t: word.t, s: word.s, e: word.e, stress: false, weak: false, linkNext: false })), speakerLabel: speakers.find(speaker => speaker.id === line.speaker)?.name ?? `Người nói ${line.speaker}`, startMs: line.startMs, endMs: line.endMs })).sort((a, b) => a.startMs - b.startMs);
 }

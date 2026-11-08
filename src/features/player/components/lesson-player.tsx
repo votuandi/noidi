@@ -1,17 +1,27 @@
 "use client";
 
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
-import { CircleAlert, Pause, Play, Repeat, Repeat1, SkipBack, SkipForward } from "lucide-react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { Captions as CaptionsIcon, CaptionsOff, Link2, CircleAlert, Pause, Play, Repeat, Repeat1, SkipBack, SkipForward } from "lucide-react";
 import { playerCopy as copy } from "@/content/player";
 import { formatDuration } from "@/features/library/filters";
 import { keyAction, loopRange, nextSpeed, parseSpeed, pressAB, segmentIndexAt, SPEEDS, type Loop, type PlayerLesson, type Speed } from "../controls";
 
-export function LessonPlayer({ lesson, initialMs = 0, onPosition }: {
-  lesson: Pick<PlayerLesson, "audioUrl" | "durationMs" | "segments">;
+import { captionStorageKey, MARKS_STORAGE_KEY, nextCaptionMode, parseCaptionMode, type CaptionMode } from "../captions";
+import { PlayerContext } from "./player-context";
+import { Captions } from "./captions";
+export function LessonPlayer({ lesson, initialMs = 0, onPosition, captionScope = "listen", defaultCaptionMode = "en", children }: {
+  lesson: Pick<PlayerLesson, "audioUrl" | "durationMs" | "segments" | "annotated">;
   initialMs?: number;
+  captionScope?: string; defaultCaptionMode?: CaptionMode; children?: ReactNode;
   /** flush = true khi rời trang/ẩn tab/unmount: người nhận phải gửi ngay. */
   onPosition?: (ms: number, flush: boolean) => void;
 }) {
+  const [captionMode, updateCaptionMode] = useState<CaptionMode>(defaultCaptionMode);
+  const [marks, updateMarks] = useState(false);
+  const stopAt = useRef<number | null>(null);
+  const setCaptionMode = (mode: CaptionMode) => { updateCaptionMode(mode); try { localStorage.setItem(captionStorageKey(captionScope), mode); } catch {} };
+  const setMarks = (value: boolean) => { updateMarks(value); try { localStorage.setItem(MARKS_STORAGE_KEY, value ? "1" : "0"); } catch {} };
+  useEffect(() => { try { const mode = parseCaptionMode(localStorage.getItem(captionStorageKey(captionScope)), defaultCaptionMode); const value = localStorage.getItem(MARKS_STORAGE_KEY) === "1"; queueMicrotask(() => { updateCaptionMode(mode); updateMarks(value); }); } catch {} }, [captionScope, defaultCaptionMode]);
   const initialIndex = segmentIndexAt(lesson.segments, initialMs);
   const startMs = lesson.segments[initialIndex]?.startMs ?? 0;
   const audio = useRef<HTMLAudioElement>(null);
@@ -57,7 +67,8 @@ export function LessonPlayer({ lesson, initialMs = 0, onPosition }: {
     if (audio.current) audio.current.playbackRate = value;
     try { localStorage.setItem("noidi.player.speed", String(value)); } catch { /* Storage có thể bị chặn. */ }
   };
-  const seek = (ms: number) => {
+  const seek = useCallback((ms: number) => {
+    stopAt.current = null;
     const node = audio.current;
     if (!node) return;
     const value = Math.max(0, Math.min(lesson.durationMs, ms));
@@ -68,8 +79,9 @@ export function LessonPlayer({ lesson, initialMs = 0, onPosition }: {
     const next = segmentIndexAt(lesson.segments, value);
     setLoop(previous => previous.kind === "ab" && (next < previous.a || next > previous.b) ? { kind: "none" } : previous);
     onPosition?.(Math.round(value), false);
-  };
+  }, [lesson.durationMs, lesson.segments, onPosition]);
   const jump = (direction: number) => {
+    stopAt.current = null;
     const ms = (audio.current?.currentTime ?? 0) * 1000;
     const i = segmentIndexAt(lesson.segments, ms);
     const target = direction < 0 && ms - (lesson.segments[i]?.startMs ?? 0) > 1500 ? i : i + direction;
@@ -77,12 +89,15 @@ export function LessonPlayer({ lesson, initialMs = 0, onPosition }: {
     const segment = lesson.segments[Math.max(0, target)];
     if (segment) seek(segment.startMs);
   };
-  const play = () => {
+  const play = useCallback(() => {
     void audio.current?.play().catch((reason: unknown) => {
       if (!(reason instanceof Error && reason.name === "AbortError")) setError(true);
     });
-  };
+  }, []);
+  const playSegment = useCallback((i: number) => { const segment = lesson.segments[i]; if (segment) { seek(segment.startMs); play(); } }, [lesson.segments, seek, play]);
+  const playRange = (start: number, end: number) => { seek(start); stopAt.current = end; play(); };
   const ended = () => {
+    if (stopAt.current !== null) { stopAt.current = null; setPlaying(false); notify(); return; }
     const range = loopRange(loop, lesson.segments, segmentIndexAt(lesson.segments, current.current));
     if (range && audio.current) {
       audio.current.currentTime = range.startMs / 1000;
@@ -92,6 +107,7 @@ export function LessonPlayer({ lesson, initialMs = 0, onPosition }: {
     } else { setPlaying(false); notify(); }
   };
   const toggle = () => {
+    stopAt.current = null;
     const node = audio.current;
     if (!node) return;
     if (!node.paused) node.pause();
@@ -110,6 +126,7 @@ export function LessonPlayer({ lesson, initialMs = 0, onPosition }: {
     else if (action === "prev") jump(-1);
     else if (action === "next") jump(1);
     else if (action === "repeat") repeat();
+    else if (action === "captions") setCaptionMode(nextCaptionMode(captionMode));
     else changeSpeed(nextSpeed(speed));
   });
   useEffect(() => {
@@ -121,6 +138,7 @@ export function LessonPlayer({ lesson, initialMs = 0, onPosition }: {
     const node = audio.current;
     if (!node) return;
     const ms = node.currentTime * 1000;
+    if (stopAt.current !== null && ms >= stopAt.current) { stopAt.current = null; node.pause(); current.current = ms; setCurrentMs(ms); return; }
     const range = loopRange(loop, lesson.segments, segmentIndexAt(lesson.segments, current.current));
     if (range && ms >= range.endMs) node.currentTime = range.startMs / 1000;
     current.current = node.currentTime * 1000;
@@ -156,7 +174,10 @@ export function LessonPlayer({ lesson, initialMs = 0, onPosition }: {
   }, []);
   const pill = "inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold";
   const minor = "flex size-12 items-center justify-center rounded-full bg-white text-ink transition-transform duration-100 hover:bg-white/70 active:scale-95 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:active:scale-100 motion-reduce:transform-none";
-  return <section ref={section} aria-label={copy.region} className="flex flex-col gap-4 rounded-3xl bg-mist p-5 sm:p-6">
+  return <PlayerContext value={{ segments: lesson.segments, annotated: lesson.annotated, currentMs, index, captionMode, setCaptionMode, marks, setMarks, seek, playSegment, playRange }}><section ref={section} aria-label={copy.region} className="flex flex-col gap-4 rounded-3xl bg-mist p-5 sm:p-6">
+    <div className="flex flex-wrap items-center gap-2"><button type="button" className={`${pill} bg-white text-ink`} onKeyDown={blockSpace} onClick={() => setCaptionMode(nextCaptionMode(captionMode))}>{captionMode === "off" ? <CaptionsOff className="size-4" /> : <CaptionsIcon className="size-4" />}{copy.captions[captionMode]}</button>{captionMode !== "off" ? lesson.annotated ? <button type="button" aria-pressed={marks} className={`${pill} ${marks ? "bg-ink text-white" : "bg-white text-ink"}`} onKeyDown={blockSpace} onClick={() => setMarks(!marks)}><Link2 className="size-4" />{copy.marks}</button> : <span className="text-sm text-ink-soft">{copy.noMarks}</span> : null}</div>
+    {captionMode !== "off" && marks ? <p className="text-sm text-ink-soft">{copy.legend}</p> : null}
+    {children ?? <Captions />}
     <audio ref={audio} preload="auto" src={lesson.audioUrl} onLoadedMetadata={initialize} onCanPlay={() => setReady(true)} onPlay={() => { touched.current = true; setPlaying(true); setError(false); }} onPause={() => { setPlaying(false); notify(); }} onEnded={ended} onError={() => setError(true)} />
     <div className="flex items-center justify-between gap-4 text-sm"><span className="font-semibold text-ink">{copy.sentence(index + 1, lesson.segments.length)} · {lesson.segments[index]?.speakerLabel}</span><span className="text-ink-soft tabular-nums">{formatDuration(currentMs)}/{formatDuration(lesson.durationMs)}</span></div>
     <input type="range" min={0} max={lesson.durationMs} step={100} value={currentMs} aria-label={copy.seek} aria-valuetext={copy.seekText(formatDuration(currentMs), formatDuration(lesson.durationMs))} onInput={event => seek(Number(event.currentTarget.value))} onChange={() => {}} className="min-h-11 w-full accent-azure" />
@@ -172,5 +193,5 @@ export function LessonPlayer({ lesson, initialMs = 0, onPosition }: {
       <div className="flex min-w-0 flex-col gap-2"><span className="text-sm font-semibold text-ink">{copy.speed}</span><div role="group" aria-label={copy.speed} className="flex gap-2 overflow-x-auto">{SPEEDS.map(value => <button type="button" aria-pressed={value === speed} key={value} className={`min-h-11 min-w-11 shrink-0 rounded-full px-3 text-sm font-semibold tabular-nums ${value === speed ? "bg-azure text-white" : "bg-white text-ink"}`} onKeyDown={blockSpace} onClick={() => changeSpeed(value)}>{value}×</button>)}</div></div>
     </div>
     <p className="hidden text-sm text-ink-soft lg:block">{copy.shortcuts}</p>
-  </section>;
+  </section></PlayerContext>;
 }

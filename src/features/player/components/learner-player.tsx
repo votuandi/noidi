@@ -6,19 +6,19 @@ import { LessonPlayer } from "./lesson-player";
 // Kéo thanh tua phát ra hàng chục vị trí: chỉ gửi vị trí cuối sau khi dừng tay.
 const SETTLE_MS = 500;
 
-export function LearnerPlayer({ lesson, initialMs }: { lesson: PlayerLesson; initialMs: number }) {
+export function LearnerPlayer({ lesson, initialMs, version }: { lesson: PlayerLesson; initialMs: number; version: number }) {
   const lastSent = useRef<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const send = useCallback((value: number, flush: boolean) => {
     if (lastSent.current === value) return;
     lastSent.current = value;
-    const body = JSON.stringify({ slug: lesson.slug, positionMs: value });
+    const body = JSON.stringify({ slug: lesson.slug, positionMs: value, version });
     // Lúc rời trang: sendBeacon gửi chuỗi (text/plain — Chrome chặn Blob JSON); hàng đợi đầy thì dùng fetch keepalive.
     if (flush && navigator.sendBeacon("/api/progress", body)) return;
     void fetch("/api/progress", { method: "POST", body, keepalive: true }).then(response => {
       if (!response.ok && lastSent.current === value) lastSent.current = null;
     }).catch(() => { if (lastSent.current === value) lastSent.current = null; });
-  }, [lesson.slug]);
+  }, [lesson.slug, version]);
   const onPosition = useCallback((ms: number, flush: boolean) => {
     const value = Math.min(lesson.durationMs, Math.max(0, ms));
     if (timer.current) clearTimeout(timer.current);

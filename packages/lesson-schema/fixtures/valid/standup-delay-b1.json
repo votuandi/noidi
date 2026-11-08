@@ -17,6 +17,16 @@
     "final-s",
     "linking-cv"
   ],
+  "speakers": [
+    {
+      "id": "A",
+      "name": "Linh"
+    },
+    {
+      "id": "B",
+      "name": "Daniel"
+    }
+  ],
   "segments": [
     {
       "id": "s1",

@@ -49,6 +49,7 @@ export type Database = {
       listen_passes: number;
       completed_at: string | null;
       updated_at: string;
+      content_version: number | null;
     };
     lesson_review: {
       lesson_id: string;

@@ -65,6 +65,19 @@ export interface Lesson {
     | [VocabItem, VocabItem, VocabItem, VocabItem, VocabItem, VocabItem, VocabItem, VocabItem, VocabItem]
     | [VocabItem, VocabItem, VocabItem, VocabItem, VocabItem, VocabItem, VocabItem, VocabItem, VocabItem, VocabItem];
   tests: Tests;
+  /**
+   * Tên người nói theo id của segment; thiếu thì hiện 'Người nói A'
+   *
+   * @minItems 1
+   * @maxItems 6
+   */
+  speakers?:
+    | [Speaker]
+    | [Speaker, Speaker]
+    | [Speaker, Speaker, Speaker]
+    | [Speaker, Speaker, Speaker, Speaker]
+    | [Speaker, Speaker, Speaker, Speaker, Speaker]
+    | [Speaker, Speaker, Speaker, Speaker, Speaker, Speaker];
 }
 export interface Media {
   /**
@@ -211,4 +224,8 @@ export interface Summary {
 export interface KeyPoint {
   text: NonEmptyText;
   weight: number;
+}
+export interface Speaker {
+  id: string;
+  name: string;
 }

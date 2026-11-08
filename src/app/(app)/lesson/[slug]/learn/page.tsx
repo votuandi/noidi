@@ -23,7 +23,7 @@ async function LearnLesson({ params }: { params: Promise<{ slug: string }> }) {
     <Link href={`/lesson/${slug}`} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-azure"><ArrowLeft className="size-4" aria-hidden />{playerCopy.backToIntro}</Link>
     <h1 className="font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">{result.lesson.title}</h1>
     {result.positionMs > 0 ? <p role="status" className="text-sm text-ink-soft">{playerCopy.resumed(segmentIndexAt(result.lesson.segments, result.positionMs) + 1)}</p> : null}
-    <LearnerPlayer lesson={result.lesson} initialMs={result.positionMs} />
+    <LearnerPlayer lesson={result.lesson} initialMs={result.positionMs} version={result.version} />
     <ShadowingStep />
   </div>;
 }
