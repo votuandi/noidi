@@ -46,7 +46,9 @@ export async function POST(request: Request): Promise<Response> {
       const lesson = await db.one<{ id: string; duration_ms: number }>("select id, duration_ms from public.lesson where slug = $1 and status = 'published'", [body.slug]);
       if (!lesson) return reply(404);
       if (body.positionMs > lesson.duration_ms) return reply(400);
-      await db.query("insert into public.lesson_progress (user_id, lesson_id, step, position_ms) values ($1, $2, 'listen', $3) on conflict (user_id, lesson_id) do update set position_ms = excluded.position_ms", [user.id, lesson.id, body.positionMs]);
+      const content = await db.one("select 1 from public.lesson_content where lesson_id = $1 and version = $2", [lesson.id, body.version]);
+      if (!content) return reply(400);
+      await db.query("insert into public.lesson_progress (user_id, lesson_id, step, position_ms, content_version) values ($1, $2, 'listen', $3, $4) on conflict (user_id, lesson_id) do update set position_ms = excluded.position_ms, content_version = coalesce(public.lesson_progress.content_version, excluded.content_version)", [user.id, lesson.id, body.positionMs, body.version]);
       return reply(204);
     });
   } catch { return reply(500); }
