@@ -1,0 +1,30 @@
+a: {weak: ə}
+an: {weak: ən}
+the: {weak: ðə, beforeVowel: ði}
+and: {weak: ən}
+but: {weak: bət}
+or: {weak: ər}
+as: {weak: əz}
+at: {weak: ət}
+for: {weak: fər}
+from: {weak: frəm}
+of: {weak: əv}
+to: {weak: tə, beforeVowel: tu}
+than: {weak: ðən}
+some: {weak: səm}
+can: {weak: kən}
+could: {weak: kəd}
+would: {weak: wəd}
+should: {weak: ʃəd}
+must: {weak: məst}
+do: {weak: də}
+does: {weak: dəz}
+was: {weak: wəz}
+were: {weak: wər}
+are: {weak: ər}
+am: {weak: əm}
+been: {weak: bɪn}
+them: {weak: ðəm}
+her: {weak: hər}
+your: {weak: jər}
+us: {weak: əs}
