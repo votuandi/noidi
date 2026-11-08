@@ -17,6 +17,16 @@
     "linking-cv",
     "weak-forms"
   ],
+  "speakers": [
+    {
+      "id": "A",
+      "name": "Minh"
+    },
+    {
+      "id": "B",
+      "name": "Sarah"
+    }
+  ],
   "segments": [
     {
       "id": "s1",

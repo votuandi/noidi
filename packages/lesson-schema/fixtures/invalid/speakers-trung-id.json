@@ -1,0 +1,7 @@
+{
+  "description": "Tên người nói không được rỗng",
+  "base": "standup-delay-b1.json",
+  "set": {"/speakers/0/name": ""},
+  "remove": [],
+  "expectedErrorPath": "/speakers/0/name"
+}
