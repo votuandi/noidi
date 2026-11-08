@@ -1,6 +1,6 @@
 ---
 id: E03-US01
-status: approved
+status: implemented
 implementer: codex
 updated: 2026-11-08
 ---
@@ -108,8 +108,8 @@ Không bảng mới, RLS/GRANT giữ nguyên. Kiểu: `VocabCard` ở bước 2.
 | Chip đọc gần đúng | chỉ khi `cardHint` khác null: `p` `w-fit rounded-full bg-sun/60 px-3 py-1 text-sm font-semibold text-ink`, chữ `Nghe như: <hint>` (hint `lang="en"`) |
 | Nghĩa | `p` `text-lg text-ink` |
 | Câu ví dụ | khối `rounded-2xl bg-mist p-4 flex flex-col gap-2`; câu `p lang="en" text-base leading-relaxed text-ink`: các từ trong khoảng term bọc `mark` `rounded-md bg-sun/60 px-0.5 text-ink`; từ `weak` `text-ink-soft`; từ `linkNext` có `‿` nối liền sau; dòng `Trong câu: <cụm> → <hint>` (mỗi reduction của câu một dòng) `text-sm text-ink-soft`; bản dịch câu (nếu `vi` khác null) `p text-sm text-ink-soft` |
-| Nút nghe | lưới `grid grid-cols-2 gap-3`; **Nghe từ** `Button` tone `blue` icon `Volume2`; **Nghe cả câu** tone `mist` icon `AudioLines`; icon `size-5 aria-hidden`; khi đang phát đúng nút đó: chữ **Dừng** icon `Square`, bấm lại thì dừng. Thiếu `startMs/endMs` (chỉ preview local): **Nghe từ** disabled + `p text-sm text-ink-soft` "Chưa có thời gian của từ — chạy lại Chú thích." |
-| Nút đánh dấu | lưới `grid grid-cols-2 gap-3`; toggle `aria-pressed`; chưa bật tone `outlineInk`, đã bật tone `ink`. **Đã biết** icon `Check`. **Lưu vào sổ từ** icon `Bookmark`; đã lưu chữ **Đã lưu vào sổ** icon `BookmarkCheck`; đang gửi `disabled` + `aria-busy="true"` |
+| Nút nghe | lưới `grid grid-cols-1 gap-3 sm:grid-cols-2`; **Nghe từ** `Button` tone `blue` icon `Volume2`; **Nghe cả câu** tone `mist` icon `AudioLines`; icon `size-5 aria-hidden`; khi đang phát đúng nút đó: chữ **Dừng** icon `Square`, bấm lại thì dừng. Thiếu `startMs/endMs` (chỉ preview local): **Nghe từ** disabled + `p text-sm text-ink-soft` "Chưa có thời gian của từ — chạy lại Chú thích." |
+| Nút đánh dấu | lưới `grid grid-cols-1 gap-3 sm:grid-cols-2`; toggle `aria-pressed`; chưa bật tone `outlineInk`, đã bật tone `ink`. **Đã biết** icon `Check`. **Lưu vào sổ từ** icon `Bookmark`; đã lưu chữ **Đã lưu vào sổ** icon `BookmarkCheck`; đang gửi `disabled` + `aria-busy="true"` |
 | Lỗi | `p role="alert" text-sm font-semibold text-bad` kèm icon `CircleAlert`: lưu lỗi "Chưa lưu được. Thử lại." (trạng thái nút hoàn lại); audio lỗi "Không phát được audio. Thử lại." |
 | Điều hướng | `nav aria-label="Chuyển thẻ"` `flex items-center justify-between gap-3`; **Trước** tone `mist` icon `ChevronLeft`, disabled ở thẻ 1; **Tiếp** tone `blue` icon `ChevronRight` (bên phải chữ); ở thẻ cuối thay **Tiếp** bằng **Bắt đầu nghe** tone `orange` |
 | Phím | `section onKeyDown`: `ArrowLeft`/`ArrowRight` (không kèm Ctrl/Meta/Alt) chuyển thẻ; không bắt phím khác |
@@ -146,7 +146,7 @@ export const vocabCopy = {
 
 ### Bước 2 — Logic thuần
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/vocab/cards.ts`, `src/features/vocab/known-storage.ts` + test cạnh file.
 - **Tạo ra:**
   - `export type VocabCard = { term: string; ipa: string; vi: string; segmentId: string; startMs: number | null; endMs: number | null }`
@@ -165,7 +165,7 @@ export const vocabCopy = {
 
 ### Bước 3 — Route `/api/vocab`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/lib/http/read-limited.ts` — `export async function readLimited(request: Request, maxBytes: number): Promise<string | null>`; chuyển nguyên thân hàm từ `src/app/api/progress/route.ts` (hàm `readLimited`), route progress import lại với `MAX_BYTES`; test progress phải pass nguyên. `src/features/vocab/save.ts` — `export function parseVocabBody(text: string): { slug: string; version: number; term: string; saved: boolean } | null` theo mục 5 (mẫu: `parseProgressBody` ở `src/features/player/progress.ts`; slug regex `^[a-z0-9]+(-[a-z0-9]+)*$`, ≤ 80; term trả về đã `trim`; ký tự điều khiển `/[\u0000-\u001f\u007f]/` → null). `src/app/api/vocab/route.ts` — `POST` theo mục 5, khung giống `src/app/api/progress/route.ts` (`resolveAppOrigin`, `getCurrentUser`, `reply(status)`); slug sai định dạng → 404 như route progress. Dùng `vocabFromPayload` (bước 2).
 - **Test:** `save.test.ts` (thừa/thiếu khóa, term rỗng/61 ký tự/có `\n`, version 0/1.5, saved "true"). `route.test.ts` mock như `src/app/api/progress/route.test.ts`: Origin trước phiên; 401; 413 (1025 byte, 513 × "đ"); 400; 404 cho slug sai, bài không có, content không có, term không thuộc vocab (không gọi `query`); `saved:true` gọi đúng câu insert với `[user.id, term, lesson.id, segmentId]`; `saved:false` gọi đúng câu delete; lỗi DB → 500 body rỗng; mọi 204 có `no-store`.
 - **Kiểm tra xong bước:** `node scripts/agents/verify.mjs test` và `node scripts/agents/verify.mjs types` → pass.
@@ -173,7 +173,7 @@ export const vocabCopy = {
 
 ### Bước 4 — Dữ liệu cho trang
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/player/data.ts` `getLearnLesson`: kết quả `ok` thêm `vocab: VocabCard[]` (`sortCards(vocabFromPayload(content.payload), segments.map(s => s.id))` — cùng payload phiên bản đã chọn), `savedTerms: string[]` (`select term from public.vocab_item where user_id = $1 and lesson_id = $2`, chạy song song với truy vấn `lesson_content` bằng `Promise.all`), `hasProgress: progress !== null`.
 - `src/features/admin/annotation-state.ts`: `export function annotatedVocab(view: AnnotationView): VocabCard[]` (map `view.vocab`, giữ null thời gian; mục có `startMs/endMs` không hợp lệ → null cả hai). Test trong `annotation-state.test.ts`.
 - `src/features/admin/data.ts` `getPreviewLesson`: `PreviewResult` ok thêm `vocab: VocabCard[]`; local + `annotated` → `sortCards(annotatedVocab(tab.annotations!), segmentIds)`; local không annotated → `[]`; DB → `sortCards(vocabFromPayload(stored.content?.payload), …)`; không có `lesson` → `[]`.
@@ -183,7 +183,7 @@ export const vocabCopy = {
 
 ### Bước 5 — UI bước Từ vựng
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/content/vocab.ts` (mục 6, chép nguyên). `src/features/vocab/use-clip-player.ts` (`"use client"` hook): `useClipPlayer(audio: RefObject<HTMLAudioElement | null>): { playing: string | null; error: boolean; play(key: string, range: { startMs: number; endMs: number }): void; stop(): void }` — play: dừng lần trước, `currentTime = startMs / 1000`, `play()` (promise reject → `error = true`), vòng `requestAnimationFrame` dừng khi `currentTime * 1000 >= endMs`; gọi `play` với cùng `key` đang phát → `stop()`; sự kiện `error`/`ended` → dừng; unmount hủy rAF và pause.
 - `src/features/vocab/components/vocab-card.tsx` (props: `card: VocabCard`, `segment: PlayerSegment | undefined`, `index`, `total`, `known: boolean`, `saved: boolean`, `saving: boolean`, `saveError: boolean`, `playing: string | null`, `audioError: boolean`, `onPlayWord()`, `onPlaySentence()`, `onToggleKnown()`, `onToggleSaved()`); tính span/hint bằng `termSpan`, `soundHints`, `cardHint` (bước 2). Key phát: `word:<term>` và `sentence:<segmentId>`.
 - `src/features/vocab/components/vocab-step.tsx` (`"use client"`): `export type VocabStepData = { slug: string; version: number | null; audioUrl: string; durationMs: number; cards: VocabCard[]; segments: PlayerSegment[]; savedTerms: string[] }`; `export function VocabStep({ data, mode, onDone }: { data: VocabStepData; mode: "learner" | "preview"; onDone(reason: "skip" | "start"): void })`. Một `<audio src={data.audioUrl} preload="metadata" className="hidden" />`. Đổi thẻ → `stop()`. Nghe từ → `play(key, clipRange(card, durationMs))`; Nghe cả câu → `play(key, {segment.startMs, segment.endMs})`. Known: state khởi tạo rỗng, đọc `readKnown` trong `useEffect` (tránh lệch hydrate); learner ghi `writeKnown` mỗi lần đổi; preview không đọc/ghi. Saved: state từ `savedTerms`; learner bấm → cập nhật lạc quan, `fetch("/api/vocab", { method: "POST", body: JSON.stringify({ slug, version, term, saved }) })`, không ok/throw → hoàn lại + lỗi; ok và `saved` → `track("vocab_saved", { lesson_slug, lesson_version: version, source: "pre_listen" })`. Preview: chỉ đổi state, không fetch, không track. `createActiveTimer()` khi mount; **Bắt đầu nghe** (learner) → `track("step_completed", { …, step: "vocab", active_ms: timer.stop() })` rồi `onDone("start")`; **Bỏ qua** → `onDone("skip")` không track.
