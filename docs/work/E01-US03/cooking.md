@@ -1,6 +1,6 @@
 ---
 id: E01-US03
-status: approved
+status: implemented
 implementer: codex
 updated: 2026-11-08
 ---
@@ -38,6 +38,8 @@ updated: 2026-11-08
 | `pipeline/src/noidi_pipeline/lesson/annotations.py` | tạo | Dựng/trộn/kiểm/lưu/duyệt chú thích, gate | 2 |
 | `pipeline/src/noidi_pipeline/lesson/generator.py`, `providers.py` | sửa | Schema đầu ra tham số hóa; nhà cung cấp `fake` | 3 |
 | `pipeline/src/noidi_pipeline/lesson/prompts/annotate.md`, `annotate_workflow.py` | tạo | Prompt + gọi LLM, kiểm kết quả | 3 |
+| `src/features/admin/components/run-history.tsx` (+ component/test admin khác chỉ để hợp kiểu `RunEntry`/`RunLock` mới) | sửa | Hiện lượt `annotate`: nhà cung cấp · model · effort, "Ghi đè sửa tay" khi `overwriteManual`, số từ cần sửa (`review`), token — như dòng `script`. Được sửa mà không cần hỏi; ghi Ruling | 5 |
+| `pipeline/tests/test_lesson_generator.py` | sửa | Test cũ chấp nhận `fake` (điều phối viên đã sửa; thông báo provider không hợp lệ chỉ liệt kê `fake` khi bật) | 3 |
 | `pipeline/src/noidi_pipeline/lesson/runs.py`, `cli.py` | sửa | `kind="annotate"`; 3 lệnh mới | 4 |
 | `pipeline/tests/test_lesson_phonetics.py`, `test_lesson_annotations.py`, `test_lesson_annotate_cli.py`, `lesson_fakes.py` | tạo/sửa | pytest | 1–4 |
 | `src/features/admin/annotation-state.ts` (+ `.test.ts`) | tạo | Parse, trạng thái, segment cho player | 5 |
@@ -158,7 +160,7 @@ Chữ (thêm vào `adminCopy.captionsTab`, `adminCopy.captionsBadges`, `adminCop
 
 ### Bước 1 — Ngữ âm thuần (`phonetics.py`)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `data/arpabet_ipa.yaml`, `data/weak_forms.yaml`, `phonetics.py`, `tests/test_lesson_phonetics.py` (tạo).
 - **Tạo ra:** `normalize(token: str) -> str` (chữ thường, `’`→`'`, bỏ ký tự không phải chữ/số ở hai đầu); `arpabet_to_ipa(phones: list[str]) -> str`; `lookup(token: str) -> tuple[str, Literal["cmudict","compound","missing"]]` (IPA dạng mạnh, có dấu trọng âm, `""` khi missing); `word_spans(text: str, words: list[str]) -> list[tuple[int,int]]`; `annotate_words(text: str, tokens: list[str]) -> list[dict]` trả `{t, ipa, ipaSource, weak, linkNext, manual: []}`; `starts_with_vowel(ipa) -> bool`, `ends_with_consonant(ipa) -> bool`; `links(text, spans, i, ipa_i, ipa_next) -> bool`.
 - **Làm gì:**
@@ -173,7 +175,7 @@ Chữ (thêm vào `adminCopy.captionsTab`, `adminCopy.captionsBadges`, `adminCop
 
 ### Bước 2 — Dữ liệu chú thích (`annotations.py`)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `annotations.py`, `tests/test_lesson_annotations.py` (tạo).
 - **Dùng:** `annotate_words`, `lookup`, `normalize` (Bước 1); `approval.content_hash/approval_state/approve`; `audio.read_transcript/audio_state/AudioError`; `workflow.write_json_atomic`.
 - **Tạo ra:**
@@ -193,7 +195,7 @@ Chữ (thêm vào `adminCopy.captionsTab`, `adminCopy.captionsBadges`, `adminCop
 
 ### Bước 3 — LLM: schema tham số, prompt, `fake`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `generator.py`, `providers.py`, `annotate_workflow.py`, `prompts/annotate.md`, `data/annotate.schema.json` (tạo/sửa), `tests/lesson_fakes.py` (sửa), test trong `test_lesson_annotations.py`.
 - **Tạo ra:** `ScriptGenerator.complete(self, system: str, user: str, schema: dict | None = None) -> tuple[dict, dict]` (Protocol + 3 adapter + `FakeGenerator` test). `schema=None` → hành vi cũ y nguyên. Có schema: Anthropic/Gemini dùng `anthropic.transform_schema(schema)`, OpenAI `name="lesson_annotation"`; `_parse_output(text, keys)` kiểm `set(data) == set(keys)` với `keys = schema["required"]`, thông báo "Model phải trả đúng các trường " + ", ".join(keys) + ".". `generate_annotations(transcript: dict, script: dict, generator, *, previous: dict | None, overwrite_manual: bool, meta: dict, now) -> tuple[dict, dict]` (ann, usage).
 - **Làm gì:**
@@ -207,7 +209,7 @@ Chữ (thêm vào `adminCopy.captionsTab`, `adminCopy.captionsBadges`, `adminCop
 
 ### Bước 4 — CLI và khóa
 
-- [ ] Xong
+- [x] Xong
 - **File:** `runs.py`, `cli.py` (sửa), `tests/test_lesson_annotate_cli.py` (tạo; mẫu `test_lesson_audio_cli.py`).
 - **Làm gì:**
   - `runs.py`: `pipeline_run(kind: Literal["script","audio","annotate"], …)`; `entry_from_lock` nhánh `annotate` → `{runId, kind:"annotate", source, provider, model, effort, overwriteManual, startedAt, finishedAt, result, review: None, inputTokens: None, outputTokens: None, message, retryable}`; `RunRecorder.succeed_annotate(review: int, usage: dict)`.
@@ -219,7 +221,7 @@ Chữ (thêm vào `adminCopy.captionsTab`, `adminCopy.captionsBadges`, `adminCop
 
 ### Bước 5 — Web: kiểu, trạng thái, DAL
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/admin/annotation-state.ts` (+ `.test.ts`), `pipeline/types.ts`, `pipeline/runs.ts` (+ `runs.test.ts`), `content-dir.ts`, `data.ts`.
 - **Tạo ra:**
   - `annotation-state.ts`: kiểu `AnnotationView` (Mục 4, `approval` không có `sha256`), `AnnotationState`; `parseAnnotations(value: unknown): AnnotationView | null` (kiểm chặt như `parseAudioTranscript`); `transcriptHash(lines: AudioView["lines"]): string` (dùng `canonicalJson` của `script-state.ts`, cùng cấu trúc Bước 2 — test với một hash Python cố định chép từ pytest); `annotationState(raw, view, lines | null): AnnotationState` (approved/modified dùng `scriptContentHash(raw)`); `annotatedSegments(lines, speakers, view): PlayerSegment[]` (như `localSegments` nhưng `vi`, `stress: ipa.includes("ˈ")`, `weak`, `linkNext` từ view); `reviewWords(view)`; `manualCount(view): number`.
@@ -233,7 +235,7 @@ Chữ (thêm vào `adminCopy.captionsTab`, `adminCopy.captionsBadges`, `adminCop
 
 ### Bước 6 — Server actions
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/admin/lessons/actions.ts` (+ `actions.test.ts`).
 - **Làm gì:** `startAnnotate` như `startScript` (kiểm MODEL_PATTERN, EFFORTS, provider có `hasKey` trong `getPipelineOptions`), thêm: `readLesson(...)` phải `data.audio === "approved"` → ngược lại `errorState(adminCopy.captionsTab.locked)`; `overwriteManual = text(form,"overwrite") === "1"`. `saveAnnotations` dựng `AnnotationEdits` từ form: `segmentIds` (getAll), `vi:${id}`, `wordCount:${id}`, với i < wordCount: `ipa:${id}:${i}`, `weak:${id}:${i}`/`link:${id}:${i}`/`confirm:${id}:${i}` (= "1" ⇔ true); vocab mảng song song `vocabTerm`, `vocabIpa`, `vocabVi`, `vocabSegment`; `wordCount` không phải số nguyên 1–200 → lỗi "Dữ liệu chú thích không hợp lệ."; gọi `runPipeline(["annotate-save", slug, "--input", "-", "--json", "--root", contentRoot()], edits)`; ok → `refresh()`, `{status:"saved"}`. `approveAnnotations`: đủ 3 checkbox `check0..2` = "1" (thiếu → "Đánh dấu đủ 3 mục kiểm tra trước khi duyệt."), `runPipeline(["annotate-approve", slug, "--json", "--by", user.email, "--root", contentRoot()])`.
 - **Kiểm tra xong bước:** `node scripts/agents/verify.mjs test` → test mới: cờ tắt → "Chỉ chạy được ở máy local." và không gọi pipeline; không admin → `requireAdmin` chặn (mock như test hiện có); audio chưa duyệt → `locked`; save dựng đúng JSON (checkbox vắng = false); approve thiếu checkbox → lỗi.
@@ -257,7 +259,7 @@ Chữ (thêm vào `adminCopy.captionsTab`, `adminCopy.captionsBadges`, `adminCop
 
 ### Bước 8 — E2E và tài liệu
 
-- [ ] Xong
+- [x] Xong
 - **File:** `tests/e2e/e01-us03-annotate.spec.ts`, `.env.example`, `docs/context/architecture.md`.
 - **Làm gì:** spec theo mẫu `e01-us02-audio.spec.ts`; `test.skip` khi thiếu một trong `NOIDI_ADMIN_PIPELINE=1`, `NOIDI_TTS_FAKE=1`, `NOIDI_LLM_FAKE=1`. Chuẩn bị bằng CLI: brief + script fixture B1, `approve`, `audio <slug> --provider fake`, `audio-approve --by e2e --accept-warnings e2e`. Kịch bản: mở `/captions` → chọn "Giả lập (test)" → Tạo chú thích → chờ "Câu" có `Bản dịch s1` → thấy IPA dòng s1 và nhãn "LLM đoán" ở Cần sửa tay → sửa bản dịch s1 thành "Chào Minh, bạn rảnh một phút không?", đánh "Đã kiểm" mọi từ cần sửa → Lưu → "Đã lưu." → Tạo lại chú thích → Tạo lại (không ghi đè) → chờ xong → bản dịch s1 vẫn là câu đã sửa → Xem song ngữ → thấy câu đó trong `[lang="vi"]` của player → đánh 3 mục → Duyệt chú thích → thấy "Chú thích đã duyệt". Dọn thư mục bài trong `finally`. Thêm `NOIDI_LLM_FAKE` vào `.env.example`. `architecture.md`: dòng Admin pipeline thêm tab Chú thích (`annotate`, `annotate-save`, `annotate-approve`, `annotations.json`, `kind: annotate`, `annotate_gate_or_exit`), mục Bí mật thêm `NOIDI_LLM_FAKE`, bảng thư mục thêm `annotations.json`, bỏ "Chú thích" khỏi danh sách "Sắp có".
 - **Kiểm tra xong bước:** `node scripts/agents/verify.mjs lint types` xanh (e2e do điều phối viên chạy, mục 9).
