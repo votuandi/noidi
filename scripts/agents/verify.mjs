@@ -4,8 +4,8 @@
 //
 //   node scripts/agents/verify.mjs                  -> lint, types, test, schema, seed, skills, pipeline, build
 //   node scripts/agents/verify.mjs types lint       -> chỉ các bước nêu tên
-//   node scripts/agents/verify.mjs db              -> pgTAP + kiểu DB (cần Docker, npm run db:start)
-//   node scripts/agents/verify.mjs e2e             -> Playwright (cần Supabase local, không chạy mặc định)
+//   node scripts/agents/verify.mjs db              -> migration, pgTAP, test tích hợp DB, kiểu DB (cần Docker, npm run db:start)
+//   node scripts/agents/verify.mjs e2e             -> Playwright (cần Postgres + Mailpit local, không chạy mặc định)
 //
 // In mỗi bước một dòng đạt/lỗi, kèm 60 dòng cuối khi lỗi. Mã thoát: 0 đạt · 1 có bước lỗi · 2 sai tham số.
 
@@ -18,7 +18,6 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 const NEXT = "node_modules/next/dist/bin/next";
-const SUPABASE = "node_modules/supabase/dist/supabase.js";
 const PYTHON = process.platform === "win32" ? "pipeline/.venv/Scripts/python.exe" : "pipeline/.venv/bin/python";
 
 // Mỗi bước là một chuỗi lệnh. typegen trước tsc vì checkout mới chưa có type Next sinh ra (LayoutProps...).
@@ -27,10 +26,13 @@ const STEPS = {
   types: [[NEXT, "typegen"], ["node_modules/typescript/bin/tsc", "--noEmit"]],
   test: [["node_modules/vitest/vitest.mjs", "run"]],
   schema: [["packages/lesson-schema/scripts/check.mjs"]],
-  seed: [["supabase/scripts/seed-sql.mjs", "--check"]],
+  seed: [["db/scripts/seed-sql.mjs", "--check"]],
   skills: [["scripts/agents/sync-skills.mjs", "--check"]],
-  // Cần Docker và Supabase local đang chạy (npm run db:start); không chạy được trong sandbox Codex.
-  db: [[SUPABASE, "test", "db"], ["supabase/scripts/db-types.mjs", "--check"]],
+  // Cần Docker và Postgres local đang chạy (npm run db:start); không chạy được trong sandbox Codex.
+  db: [
+    ["db/scripts/migrate.mjs"], ["db/scripts/test.mjs"], ["db/scripts/db-types.mjs", "--check"],
+    ["node_modules/vitest/vitest.mjs", "run", ".db.test."],
+  ],
   e2e: [["node_modules/@playwright/test/cli.js", "test"]],
   pipeline: [[PYTHON, "-m", "pytest"]],
   build: [[NEXT, "build"]],
@@ -65,7 +67,7 @@ for (const name of names.length ? names : DEFAULT_STEPS) {
     const args = isPython ? [...argv.slice(1), "-p", "no:cacheprovider", `--basetemp=${path.join(pytestTmp, "t")}`] : argv;
     run = spawnSync(isPython ? path.join(ROOT, PYTHON) : process.execPath, args, {
       cwd: isPython ? path.join(ROOT, "pipeline") : ROOT,
-      env: isPython ? { ...process.env, PYTHONUTF8: "1" } : process.env,
+      env: isPython ? { ...process.env, PYTHONUTF8: "1" } : name === "db" ? { ...process.env, NOIDI_DB_TESTS: "1" } : process.env,
       encoding: "utf8",
       maxBuffer: 64 * 1024 * 1024,
     });

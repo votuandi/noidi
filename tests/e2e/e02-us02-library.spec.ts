@@ -101,11 +101,11 @@ test("chưa có bài nào thì không hiện bộ lọc", async ({ page }) => {
 });
 test("audio lỗi có thông báo", async ({ page }) => {
   await loginWithCode(page, uniqueEmail("library-audio-error"));
-  await page.route("**/storage/v1/object/public/lessons/**", route => route.abort());
+  await page.route("**/media/lessons/**", route => route.abort());
   await page.goto("/lesson/standup-delay-b1");
   await page.getByRole("button", { name: "Nghe thử 10 giây", exact: true }).click();
   await expect(page.getByText("Không phát được bản nghe thử. Thử lại sau.", { exact: true })).toBeVisible();
-  await page.unroute("**/storage/v1/object/public/lessons/**");
+  await page.unroute("**/media/lessons/**");
   await page.getByRole("button", { name: "Nghe thử 10 giây", exact: true }).click();
   await expect.poll(() => page.locator("audio").evaluate((audio: HTMLAudioElement) => audio.paused)).toBe(false);
 });

@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { updateSession } from "@/lib/supabase/proxy-session";
+import { updateSession } from "@/lib/auth/proxy-session";
 
 export async function proxy(request: NextRequest) {
   // /login reads the session too (signed-in users skip the form), so refresh its cookie here as well.

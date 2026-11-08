@@ -68,13 +68,17 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - name: Khởi động Supabase local
-        run: npx supabase start -x realtime,studio,mailpit,edge-runtime,logflare,vector,supavisor,imgproxy
+      - name: Khởi động Postgres local (compose.yaml, kèm pgTAP)
+        run: docker compose up -d --build --wait db
+      - name: Dựng DB từ migration + seed (pgTAP 04 cần seed)
+        run: node db/scripts/reset.mjs
       - name: Test RLS (pgTAP)
-        run: npx supabase test db
+        run: node db/scripts/test.mjs
+      - name: Test tích hợp DB
+        run: npx vitest run .db.test.
+        env:
+          NOIDI_DB_TESTS: "1"
       - name: Kiểm tra kiểu DB
-        run: node supabase/scripts/db-types.mjs --check
+        run: node db/scripts/db-types.mjs --check
       - name: Kiểm tra seed
-        run: node supabase/scripts/seed-sql.mjs --check
-      - name: Tải media seed
-        run: node supabase/scripts/seed-storage.mjs
+        run: node db/scripts/seed-sql.mjs --check

@@ -155,9 +155,9 @@ Kết quả của epic: người học thấy mình tiến bộ bằng số li�
 
 ## E08 · Triển khai <a id="e08"></a>
 
-Kết quả của epic: có bản staging HTTPS nối Supabase staging để thử trên điện thoại thật trước khi làm shadowing, và production tự triển khai, quay về bản trước được khi mở beta. Tách từ E00-US01 ngày 2026-11-03 vì giai đoạn đầu chỉ chạy local. Tổng ước lượng: 5 điểm.
+Kết quả của epic: có bản staging HTTPS nối Postgres + kho file staging để thử trên điện thoại thật trước khi làm shadowing, và production tự triển khai, quay về bản trước được khi mở beta. Tách từ E00-US01 ngày 2026-11-03 vì giai đoạn đầu chỉ chạy local. Tổng ước lượng: 5 điểm.
 
 | ID | Story | Ưu tiên | Điểm | Sprint | Phụ thuộc |
 | --- | --- | --- | --- | --- | --- |
-| [E08-US01](stories/E08-US01.md) | Môi trường staging: preview mỗi PR trên Vercel và Supabase staging | Must | 3 | S3 | E00-US01, E00-US03 |
+| [E08-US01](stories/E08-US01.md) | Môi trường staging: preview mỗi PR trên Vercel, Postgres và kho file staging | Must | 3 | S3 | E00-US01, E00-US03 |
 | [E08-US02](stories/E08-US02.md) | Triển khai production và quay về bản trước | Must | 2 | S7 | E08-US01 |

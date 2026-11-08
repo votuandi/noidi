@@ -1,12 +1,13 @@
 import { beforeEach, expect, it, vi } from "vitest";
-const mock = vi.hoisted(() => ({ requireAdmin: vi.fn(), revalidatePath: vi.fn(), createClient: vi.fn(), rpc: vi.fn() }));
+const mock = vi.hoisted(() => ({ requireAdmin: vi.fn(), revalidatePath: vi.fn(), withUser: vi.fn(), query: vi.fn() }));
 vi.mock("@/lib/auth/session", () => ({ requireAdmin: mock.requireAdmin }));
 vi.mock("next/cache", () => ({ revalidatePath: mock.revalidatePath }));
-vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: mock.createClient }));
+vi.mock("@/lib/db", async () => ({ withUser: mock.withUser, pgError: (await import("../../../../lib/db/pool")).pgError }));
 import { adminCopy } from "../../../../content/admin";
 import { archiveLesson, publishLesson, saveReview } from "./actions";
 
 const idle = { status: "idle" } as const;
+const admin = { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", email: "admin@example.com", isAdmin: true };
 const id = "12345678-1234-1234-1234-123456789abc";
 const actions = [saveReview, publishLesson, archiveLesson];
 function form(extra: Record<string, string> = {}) {
@@ -16,16 +17,16 @@ function form(extra: Record<string, string> = {}) {
 }
 beforeEach(() => {
   vi.resetAllMocks();
-  mock.requireAdmin.mockResolvedValue({ email: "admin@example.com" });
-  mock.createClient.mockResolvedValue({ rpc: mock.rpc });
-  mock.rpc.mockResolvedValue({ error: null });
+  mock.requireAdmin.mockResolvedValue(admin);
+  mock.withUser.mockImplementation(async (_user, fn) => fn({ query: mock.query }));
+  mock.query.mockResolvedValue([]);
 });
 
 it("kiểm admin trước validation và RPC, giữ nguyên redirect", async () => {
   mock.requireAdmin.mockRejectedValue(new Error("redirect"));
   for (const action of actions) await expect(action(idle, form({ lessonId: "bad" }))).rejects.toThrow("redirect");
-  expect(mock.createClient).not.toHaveBeenCalled();
-  expect(mock.rpc).not.toHaveBeenCalled();
+  expect(mock.withUser).not.toHaveBeenCalled();
+  expect(mock.query).not.toHaveBeenCalled();
 });
 
 it("dùng đường dẫn an toàn khi slug sai", async () => {
@@ -45,20 +46,20 @@ it("không gọi RPC khi id, phiên bản, nguồn hoặc giấy phép sai", asy
   }
   expect(await saveReview(idle, form({ license: "mit" }))).toEqual(invalid);
   expect(await saveReview(idle, form({ source: "youtube" }))).toEqual(invalid);
-  expect(mock.createClient).not.toHaveBeenCalled();
-  expect(mock.rpc).not.toHaveBeenCalled();
+  expect(mock.withUser).not.toHaveBeenCalled();
+  expect(mock.query).not.toHaveBeenCalled();
 });
 
 it("gửi đủ sáu checkbox, trường rỗng và không lấy người làm từ form", async () => {
   await saveReview(idle, form({ source: "", listened: "on", timing: "on", email: "forged@example.com" }));
-  expect(mock.rpc).toHaveBeenCalledWith("save_lesson_review", {
-    p_lesson_id: id, p_version: 1, p_source: "", p_license: "owned",
-    p_items: { listened: true, timing: true, translation: false, tests: false, source_license: false, no_internal: false },
-  });
+  expect(mock.withUser).toHaveBeenCalledWith(admin, expect.any(Function));
+  expect(mock.query).toHaveBeenCalledWith("select public.save_lesson_review($1, $2, $3::jsonb, $4, $5)", [
+    id, 1, JSON.stringify({ listened: true, timing: true, translation: false, tests: false, source_license: false, no_internal: false }), "", "owned",
+  ]);
 });
 
 it("ánh xạ lỗi RPC và không revalidate khi thất bại", async () => {
-  mock.rpc.mockResolvedValue({ error: { code: "P0001", message: "checklist_incomplete" } });
+  mock.query.mockRejectedValue(Object.assign(new Error("checklist_incomplete"), { code: "P0001" }));
   for (const action of actions) expect(await action(idle, form())).toEqual({ status: "error", error: adminCopy.review.errors.checklist_incomplete });
   expect(mock.revalidatePath).not.toHaveBeenCalled();
 });
@@ -68,13 +69,13 @@ it("thành công làm mới toàn bộ layout admin", async () => {
     expect(await action(idle, form())).toEqual({ status: "saved" });
     expect(mock.revalidatePath).toHaveBeenLastCalledWith("/admin", "layout");
   }
-  expect(mock.rpc).toHaveBeenCalledWith("publish_lesson", { p_lesson_id: id, p_version: 1 });
-  expect(mock.rpc).toHaveBeenCalledWith("archive_lesson", { p_lesson_id: id });
+  expect(mock.query).toHaveBeenCalledWith("select public.publish_lesson($1, $2)", [id, 1]);
+  expect(mock.query).toHaveBeenCalledWith("select public.archive_lesson($1)", [id]);
   expect(mock.revalidatePath).toHaveBeenCalledTimes(3);
 });
 
 it("exception không mong đợi trả thông báo chung", async () => {
-  mock.createClient.mockRejectedValue(new Error("offline"));
+  mock.withUser.mockRejectedValue(new Error("offline"));
   for (const action of actions) expect(await action(idle, form())).toEqual({ status: "error", error: adminCopy.review.errors.unknown });
   expect(mock.revalidatePath).not.toHaveBeenCalled();
 });

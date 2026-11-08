@@ -49,10 +49,11 @@ codex exec --help     # cần có -s/--sandbox, -o/--output-last-message và l�
   prefix_rule(pattern=["gh", "pr", "merge"], decision="forbidden")
   ```
 
-## 4. Supabase (từ story E00-US03, tùy chọn)
+## 4. PostgreSQL local (từ story E00-US03)
 
-- Supabase CLI để chạy DB local và migration.
-- Nếu muốn agent xem schema trực tiếp: dùng Supabase MCP **chỉ ở chế độ read-only và chỉ với project staging**. Xem cờ chính xác trong README của gói `@supabase/mcp-server-supabase` trước khi thêm. Không bao giờ trỏ MCP vào project production.
+- Docker (Docker Desktop hoặc Docker Engine). `npm run db:start` dựng Postgres 17 + pgTAP (cổng 55432) và Mailpit (SMTP 55025, web http://127.0.0.1:55080) theo `compose.yaml`; `npm run db:reset` áp migration và seed.
+- Xem dữ liệu: `docker compose exec db psql -U noidi noidi` hoặc client Postgres bất kỳ. Không trỏ agent/MCP vào DB production; nếu cần cho agent xem schema staging, dùng một role chỉ đọc.
+- Chuyển dữ liệu từ Supabase cũ (một lần, máy còn chạy `supabase start`): `npm run db:import-supabase -- --replace` (ADR 0003).
 
 ## 5. Thử nhanh
 

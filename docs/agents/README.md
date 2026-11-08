@@ -79,7 +79,7 @@ Hai agent không dùng chung phiên: mọi ngữ cảnh đi qua file trong `docs
 | 4 PR | `gh` CLI | Rẻ token hơn MCP GitHub |
 | 5 Review | Subagent `story-reviewer`; [`checklists/review.md`](checklists/review.md) | Chỉ đọc diff (bỏ file sinh tự động) + AC + `cooking.md` |
 | 5b Sửa sau review | Skill `receiving-code-review` (cả Codex khi `--review`) | Kiểm chứng phát hiện trước khi sửa |
-| DB (từ E00-US03) | Supabase CLI; Supabase MCP chỉ ở chế độ read-only, project staging | Không bao giờ chạy lệnh ghi lên production |
+| DB (từ E00-US03) | Postgres local qua `compose.yaml` (`npm run db:start`), `npm run db:check`; psql chỉ đọc khi trỏ vào staging | Không bao giờ chạy lệnh ghi lên production |
 
 Skill dùng chung nằm ở [`skills/`](skills/README.md) (nguồn chuẩn, đồng bộ sang `.claude/skills/` và `.agents/skills/` bằng `node scripts/agents/sync-skills.mjs`). `run-story` là skill riêng của từng agent. Skill ghi "nếu có" là skill cài theo người dùng, không nằm trong repo; thiếu thì playbook vẫn chạy nhờ checklist riêng.
 
@@ -92,7 +92,7 @@ Cài đặt một lần: [`setup.md`](setup.md).
 3. Quét code: repo còn nhỏ hoặc biết file cần đọc → Grep/Read trực tiếp vài file; chỉ dùng subagent `Explore` khi phải quét rộng, và chỉ nhận đường dẫn + tóm tắt.
 4. `cooking.md` phải **tự đủ** nhưng **không viết code hộ**: ghi chữ ký, file, giá trị bắt buộc, test; trỏ tới file đã có thay vì chép lại. Mục tiêu dưới khoảng 15 KB cho story 5 điểm.
 5. Review chỉ đọc diff (bỏ file sinh tự động, xem `05-review.md`), AC và `cooking.md`. Vòng sau: reviewer **mới** với diff kể từ vòng trước, không resume reviewer cũ.
-6. Lệnh kiểm tra in gọn: chỉ lấy phần lỗi (`| tail -n 60`). Lệnh CLI in dài (Supabase, build, Docker…) → ghi ra file rồi `grep`/`tail`, không đổ thẳng vào ngữ cảnh.
+6. Lệnh kiểm tra in gọn: chỉ lấy phần lỗi (`| tail -n 60`). Lệnh CLI in dài (build, Docker, migration…) → ghi ra file rồi `grep`/`tail`, không đổ thẳng vào ngữ cảnh.
 7. Trạng thái lưu ra file, phiên sau tiếp tục từ file — không làm lại.
 
 ## Quy tắc thao tác (cho điều phối viên)
@@ -101,7 +101,7 @@ Cài đặt một lần: [`setup.md`](setup.md).
 ` dễ sai) — cần thay chuỗi trong script thì dùng `split(a).join(b)`.
 2. Không gọi `python` trên máy Windows của repo (có thể treo chờ stdin); dùng `node`.
 3. Mỗi lệnh xác minh chạy riêng, đầu ra ghi vào file (`verify.log`…); không gộp nhiều bước dài bằng `&&` trong một lệnh.
-4. Lệnh chờ lâu (Codex, CI, `supabase start`) chạy nền và chờ tín hiệu xong, không thăm dò liên tục.
+4. Lệnh chờ lâu (Codex, CI, `npm run db:start`) chạy nền và chờ tín hiệu xong, không thăm dò liên tục.
 5. Sau khi PR merge: `node scripts/agents/story.mjs cleanup` (về `main`, pull, xóa nhánh story đã merge).
 
 ## Quy tắc an toàn

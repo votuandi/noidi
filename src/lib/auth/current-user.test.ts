@@ -1,41 +1,32 @@
-import { DEFAULT_COOKIE_OPTIONS } from "@supabase/ssr";
 import { describe, expect, it, vi } from "vitest";
-import type { AppSupabaseClient } from "../supabase/client";
+import { SESSION_TTL_SECONDS, sessionCookieOptions } from "./cookie";
 import { adminGateRedirect, loadCurrentUser } from "./current-user";
 
-function fakeClient(claims: unknown = { sub: "user-id", email: "user@example.com" }, rpcResult: unknown = { data: true, error: null }) {
-  const getClaims = vi.fn().mockResolvedValue({ data: { claims }, error: null });
-  const rpc = vi.fn().mockResolvedValue(rpcResult);
-  return { getClaims, rpc, client: { auth: { getClaims }, rpc } as unknown as AppSupabaseClient };
-}
+const token = "a".repeat(43);
 
 describe("loadCurrentUser", () => {
   it("loads a verified admin", async () => {
-    const { client, rpc } = fakeClient();
-    expect(await loadCurrentUser(client)).toEqual({ id: "user-id", email: "user@example.com", isAdmin: true });
-    expect(rpc).toHaveBeenCalledWith("is_admin");
+    const read = vi.fn().mockResolvedValue({ id: "user-id", email: "user@example.com", isAdmin: true });
+    expect(await loadCurrentUser(token, read)).toEqual({ id: "user-id", email: "user@example.com", isAdmin: true });
+    expect(read).toHaveBeenCalledWith(token);
   });
-  it.each([{ data: false }, { data: "true" }, { data: true, error: { message: "denied" } }, { error: { message: "failed" } }])("does not grant admin for %j", async (result) => {
-    expect(await loadCurrentUser(fakeClient(undefined, result).client)).toMatchObject({ isAdmin: false });
+  it.each([false, "true", undefined, 1])("does not grant admin for %j", async (isAdmin) => {
+    const read = vi.fn().mockResolvedValue({ id: "id", email: "a@b.co", isAdmin });
+    expect(await loadCurrentUser(token, read)).toMatchObject({ isAdmin: false });
   });
-  it("does not grant admin when RPC throws", async () => {
-    const { client, rpc } = fakeClient();
-    rpc.mockRejectedValue(new Error("unavailable"));
-    expect(await loadCurrentUser(client)).toMatchObject({ isAdmin: false });
+  it.each([undefined, "", "short", "a".repeat(44), "a".repeat(42) + "!"])("rejects malformed token %j without a lookup", async (value) => {
+    const read = vi.fn();
+    expect(await loadCurrentUser(value, read)).toBeNull();
+    expect(read).not.toHaveBeenCalled();
   });
-  it.each([{ data: null }, { data: { claims: { sub: 42 } } }, { data: { claims: { sub: "" } } }, { data: { claims: { sub: "id" } }, error: { message: "invalid" } }])("rejects unverified claims %j", async (result) => {
-    const { client, getClaims, rpc } = fakeClient();
-    getClaims.mockResolvedValue(result);
-    expect(await loadCurrentUser(client)).toBeNull();
-    expect(rpc).not.toHaveBeenCalled();
+  it.each([null, { id: "" }, { id: 42 }])("rejects missing or invalid sessions %j", async (session) => {
+    expect(await loadCurrentUser(token, vi.fn().mockResolvedValue(session))).toBeNull();
   });
-  it("handles a claims exception", async () => {
-    const { client, getClaims } = fakeClient();
-    getClaims.mockRejectedValue(new Error("invalid"));
-    expect(await loadCurrentUser(client)).toBeNull();
+  it("treats a lookup failure as signed out", async () => {
+    expect(await loadCurrentUser(token, vi.fn().mockRejectedValue(new Error("db down")))).toBeNull();
   });
   it("defaults a missing email to an empty string", async () => {
-    expect(await loadCurrentUser(fakeClient({ sub: "id", email: 123 }).client)).toMatchObject({ email: "" });
+    expect(await loadCurrentUser(token, vi.fn().mockResolvedValue({ id: "id", email: 123, isAdmin: false }))).toMatchObject({ email: "" });
   });
 });
 
@@ -45,6 +36,8 @@ describe("adminGateRedirect", () => {
   it("allows admin", () => expect(adminGateRedirect({ id: "id", email: "", isAdmin: true }, "/admin")).toBeNull());
 });
 
-it("keeps session cookies for at least thirty days", () => {
-  expect(DEFAULT_COOKIE_OPTIONS.maxAge).toBeGreaterThanOrEqual(30 * 24 * 3600);
+it("keeps session cookies httpOnly for at least thirty days", () => {
+  const options = sessionCookieOptions();
+  expect(SESSION_TTL_SECONDS).toBeGreaterThanOrEqual(30 * 24 * 3600);
+  expect(options).toMatchObject({ httpOnly: true, sameSite: "lax", path: "/", maxAge: SESSION_TTL_SECONDS });
 });

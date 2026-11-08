@@ -13,20 +13,17 @@ export const metadata: Metadata = {
 };
 
 type SearchParams = Promise<{
-  token_hash?: string | string[];
-  type?: string | string[];
+  token?: string | string[];
   next?: string | string[];
 }>;
 
 async function ConfirmationForm({ searchParams }: { searchParams: SearchParams }) {
-  const { token_hash, type, next } = await searchParams;
-  if (typeof token_hash !== "string" || !token_hash || (type !== "email" && type !== "magiclink" && type !== "signup")) {
-    redirect("/login?error=link");
-  }
+  const { token, next } = await searchParams;
+  // GET chỉ hiện nút; chỉ POST (server action) mới tiêu token — trình quét link của email công ty mở link trước người dùng.
+  if (typeof token !== "string" || !token) redirect("/login?error=link");
   return (
     <form action={confirmEmailLink}>
-      <input type="hidden" name="token_hash" value={token_hash} />
-      <input type="hidden" name="type" value={type} />
+      <input type="hidden" name="token" value={token} />
       <input type="hidden" name="next" value={safeNextPath(next)} />
       <SubmitButton tone="blue" pendingLabel={authCopy.confirm.pending} className="w-full">{authCopy.confirm.submit}</SubmitButton>
     </form>

@@ -21,7 +21,7 @@ const eslintConfig = defineConfig([
     ".claude/skills/**",
     ".agents/skills/**",
     "packages/lesson-schema/src/lesson.generated.ts",
-    "src/lib/supabase/database.types.ts",
+    "src/lib/db/types.ts",
   ]),
 ]);
 

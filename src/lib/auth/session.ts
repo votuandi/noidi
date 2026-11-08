@@ -1,17 +1,18 @@
+import "server-only";
 import { cache } from "react";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { createServerSupabaseClient } from "../supabase/server";
+import { system } from "../db";
+import { SESSION_COOKIE } from "./cookie";
 import { adminGateRedirect, loadCurrentUser, type CurrentUser } from "./current-user";
+import { readSession } from "./store";
 
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
-  // getClaims() reads Date.now() to check expiry; Cache Components requires request time first.
+  // Phiên phụ thuộc thời điểm request (hết hạn, gia hạn); Cache Components cần đánh dấu request time trước.
   await connection();
-  try {
-    return await loadCurrentUser(await createServerSupabaseClient());
-  } catch {
-    return null;
-  }
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  return loadCurrentUser(token, (value) => system((db) => readSession(db, value)));
 });
 
 export async function requireUser(nextPath: string): Promise<CurrentUser> {

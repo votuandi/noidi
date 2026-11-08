@@ -1,19 +1,15 @@
-import type { AppSupabaseClient } from "../supabase/client";
+import { isSessionToken } from "./cookie";
+import type { SessionUser } from "./store";
 
 export type CurrentUser = { id: string; email: string; isAdmin: boolean };
 
-export async function loadCurrentUser(client: AppSupabaseClient): Promise<CurrentUser | null> {
+/** Người dùng của token cookie; token sai dạng, phiên hết hạn hay DB lỗi đều là chưa đăng nhập (không bao giờ cấp admin). */
+export async function loadCurrentUser(token: string | undefined, readSession: (token: string) => Promise<SessionUser | null>): Promise<CurrentUser | null> {
+  if (!isSessionToken(token)) return null;
   try {
-    const { data, error } = await client.auth.getClaims();
-    if (error || typeof data?.claims?.sub !== "string" || !data.claims.sub) return null;
-    let isAdmin = false;
-    try {
-      const result = await client.rpc("is_admin");
-      isAdmin = !result.error && result.data === true;
-    } catch {
-      // An unavailable role check must never grant admin access.
-    }
-    return { id: data.claims.sub, email: typeof data.claims.email === "string" ? data.claims.email : "", isAdmin };
+    const session = await readSession(token);
+    if (!session || typeof session.id !== "string" || !session.id) return null;
+    return { id: session.id, email: typeof session.email === "string" ? session.email : "", isAdmin: session.isAdmin === true };
   } catch {
     return null;
   }

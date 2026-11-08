@@ -58,7 +58,7 @@ gantt
 | S6 | 25/01–07/02 | E05-US03, E05-US04, E01-US06, E01-US07, E03-US06, E07-US04 | 22 | 27 | **Shadowing đủ 4 chế độ;** bài thu âm người thật, có video; nghe khi di chuyển; quyền riêng tư bản ghi |
 | S7 | 08–21/02 | E07-US01, E07-US05, E07-US02, E07-US03, E02-US01, E02-US03, E08-US02 | 26 | 30 | **Mở beta:** tiến độ và trang Người học trong admin, sổ từ, nhắc học, onboarding, Hôm nay, production |
 
-Thứ tự cắt giảm nếu chậm: E01-US07 → E05-US04 → E03-US06 → E07-US05 (xem người dùng thử bằng Supabase Studio) → E02-US01 (dùng trình độ chỉnh tay) → E07-US03 (chỉ email). Cắt hết story Should/Could ở S6–S7 (33 điểm) thì phần Must còn lại (E05-US03, E07-US04, E07-US01, E08-US02 — 15 điểm) gói được trong S6, beta mở ngày 07/02/2027. Không cắt: E00-US05, E01-US04, E01-US08, E04-US03, E06-US01, E06-US03, E07-US04.
+Thứ tự cắt giảm nếu chậm: E01-US07 → E05-US04 → E03-US06 → E07-US05 (xem người dùng thử bằng client Postgres như psql/TablePlus) → E02-US01 (dùng trình độ chỉnh tay) → E07-US03 (chỉ email). Cắt hết story Should/Could ở S6–S7 (33 điểm) thì phần Must còn lại (E05-US03, E07-US04, E07-US01, E08-US02 — 15 điểm) gói được trong S6, beta mở ngày 07/02/2027. Không cắt: E00-US05, E01-US04, E01-US08, E04-US03, E06-US01, E06-US03, E07-US04.
 
 ### Thứ tự làm <a id="thu-tu-lam"></a>
 
@@ -157,14 +157,14 @@ Một story chỉ xong khi bạn đã tự dùng nó trên điện thoại thậ
 | Chi phí AI tăng khi mở beta | Chi phí chấm mỗi người vượt dự tính | Giới hạn giây chấm mỗi ngày (E06-US01), cắt khoảng lặng, chỉ chấm khi người học nói |
 | Lẫn thông tin nội bộ công ty vào bài | Tên dự án, khách hàng xuất hiện trong kịch bản | Checklist kiểm duyệt bắt buộc; viết lại tình huống thay vì chép |
 | Admin gọi pipeline Python từ Next.js lỗi vì môi trường máy (uv, đường dẫn, Windows) | Nút chạy trong admin báo lỗi trong khi CLI chạy được | Admin chỉ gọi đúng lệnh CLI và hiện nguyên log; CLI luôn là đường dự phòng; test chạy nút trên Windows ở E01-US09 |
-| Phần admin phình to, làm chậm phần người học | Story admin vượt ước lượng 2 sprint liền | Giữ tab admin ở mức xem, sửa, chạy; việc hiếm làm (sửa cấu hình, xem bảng) dùng Supabase Studio |
+| Phần admin phình to, làm chậm phần người học | Story admin vượt ước lượng 2 sprint liền | Giữ tab admin ở mức xem, sửa, chạy; việc hiếm làm (sửa cấu hình, xem bảng) dùng client Postgres (psql, TablePlus, DBeaver) |
 | Bỏ học khi bận việc | Hai tuần liên tiếp dưới 3 ngày học | Hạ mục tiêu xuống 10 phút; dùng chế độ nghe khi di chuyển làm mức tối thiểu |
 
 ## Việc cần làm tuần này
 
 Tuần 2 (9–15/11/2026) khép lại S0 bằng Admin MVP: từ cuối tuần, mọi việc sản xuất bài làm trên giao diện.
 
-- [x] Tạo monorepo và CI, chạy toàn bộ ở local (E00-US01); deploy Vercel và Supabase staging/production chuyển sang E08
+- [x] Tạo monorepo và CI, chạy toàn bộ ở local (E00-US01); deploy Vercel và Postgres/kho file staging/production chuyển sang E08 (Supabase bỏ ngày 2026-11-07, ADR 0003)
 - [x] Viết JSON Schema cho `lesson.json` trong `packages/lesson-schema`
 - [x] Viết 3 template prompt kịch bản (A2, B1, B2) và 3 kịch bản mẫu đầu tiên (E01-US01)
 - [ ] Làm E00-US02 → E01-US08 → E01-US09 (Admin MVP); dùng chính form brief trong admin để viết 2 brief còn lại: demo tính năng, small talk đầu buổi họp

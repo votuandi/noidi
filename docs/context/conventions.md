@@ -16,7 +16,8 @@
 
 - Unit: Vitest, file `*.test.ts` cạnh file nguồn (thiết lập ở E00-US01).
 - Python (pipeline): pytest trong `pipeline/tests/`.
-- RLS: pgTAP trong `supabase/tests/NN_<tên>.test.sql`; mỗi bảng mới có test "A không đọc/sửa/xóa được dữ liệu B". Chạy: `npm run db:test`.
+- DB: migration SQL `db/migrations/<YYYYMMDDHHMMSS>_<tên>.sql` (không sửa migration đã merge); truy vấn bằng SQL tham số hóa (`$1`), không nối chuỗi. Dữ liệu người dùng/admin đọc ghi qua `withUser(user, fn)`; `system(fn)` chỉ cho auth, script, việc hệ thống. Sau migration chạy `npm run db:types`.
+- RLS: pgTAP trong `db/tests/NN_<tên>.test.sql` (`set local role noidi_app; set local app.user_id = '<uuid>';`); mỗi bảng mới có test "A không đọc/sửa/xóa được dữ liệu B". Chạy: `npm run db:test` (cần `npm run db:start`); đủ bộ DB: `npm run db:check`.
 - Thêm migration → `npm run db:reset` rồi `npm run db:types`, commit cả `database.types.ts`.
 - E2E: Playwright trong `tests/e2e/`, đặt tên theo story: `e03-us04-player.spec.ts`.
 - Mỗi AC có ít nhất một kiểm thử tự động, trừ khi `cooking.md` ghi lý do chỉ kiểm tay.
