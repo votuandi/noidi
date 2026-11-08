@@ -3,6 +3,7 @@ id: E03-US04
 status: implemented
 implementer: codex
 updated: 2026-11-08
+pr: https://github.com/votuandi/noidi/pull/19
 ---
 
 # Cooking · E03-US04 · Điều khiển phát: tốc độ, từng câu, lặp lại
