@@ -102,7 +102,7 @@ export function LessonPlayer({ lesson, initialMs = 0, onPosition }: {
     if (event.repeat) return;
     // Phím chỉ thuộc trình phát khi focus ở trong nó hoặc ở nền trang, không cướp Space/R/S của nút, link khác.
     const target = event.target instanceof Element ? event.target : null;
-    if (target && !section.current?.contains(target) && target.closest("a, button, summary, [role=button], [role=radio], [role=checkbox], [role=tab], [role=menuitem], [role=link], [tabindex]")) return;
+    if (target && !section.current?.contains(target) && target.closest("a, button, summary, [role=button], [role=radio], [role=checkbox], [role=tab], [role=menuitem], [role=link], [tabindex]:not([tabindex='-1'])")) return;
     const action = keyAction({ key: event.key, ctrlKey: event.ctrlKey, metaKey: event.metaKey, altKey: event.altKey, target: event.target instanceof HTMLElement ? event.target : null });
     if (!action) return;
     event.preventDefault();

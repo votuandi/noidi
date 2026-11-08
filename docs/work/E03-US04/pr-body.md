@@ -37,7 +37,8 @@ npx playwright test tests/e2e/e03-us04-player.spec.ts
 ### Rủi ro và việc còn lại
 
 - Safari iOS có thể bỏ qua `preload="auto"`, nên AC thời gian mới đo trên Chromium.
-- Chưa tái tạo bằng tay các trạng thái: loading, lỗi tải kèm "Thử lại", bài local thiếu audio.
+- Chưa tái tạo bằng tay các trạng thái loading và lỗi tải kèm "Thử lại".
+- Hoãn từ review: gộp regex slug ở 3 chỗ, preview đọc thừa dữ liệu khi gọi `getAudioTab`, skeleton tải của preview.
 - Phụ đề (E03-US03), thanh bước và lượt nghe (E03-US02) sẽ gắn vào `/learn` và trang preview.
 
 ### Trước khi merge
@@ -47,6 +48,8 @@ npx playwright test tests/e2e/e03-us04-player.spec.ts
 
 ### Review
 
-Chưa review.
+**approved** sau 2 vòng (vòng 1 opus: 3 major, 6 minor, 4 nit; vòng 2 sonnet: approved, 3 nit mới, đã sửa N1). Chi tiết: [review.md](https://github.com/votuandi/noidi/blob/story/e03-us04-dieu-khien-phat-toc-do-tung-cau-lap/docs/work/E03-US04/review.md).
+
+Sửa sau review: lưu vị trí khi rời trang bằng điều hướng trong app/unmount; phím tắt không cướp phím của nút/link ngoài trình phát; thanh tua gửi vị trí sau 500 ms; chỉ lưu khi đã phát/tua; đọc body `/api/progress` có giới hạn; lặp vẫn chạy khi tab ẩn; "Thử lại" giữ vị trí. Đã kiểm UI nhánh bài local (`clarify-requirement-b1`).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
