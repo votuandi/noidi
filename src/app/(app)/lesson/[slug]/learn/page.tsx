@@ -8,6 +8,7 @@ import { requireUser } from "@/lib/auth/session";
 import { getLearnLesson } from "@/features/player/data";
 import { segmentIndexAt } from "@/features/player/controls";
 import { LearnerPlayer } from "@/features/player/components/learner-player";
+import { ShadowingStep } from "@/features/shadowing/components/shadowing-step";
 import { StateNotice } from "@/features/admin/components/state-notice";
 import { ButtonLink } from "@/features/admin/components/button-link";
 
@@ -23,6 +24,7 @@ async function LearnLesson({ params }: { params: Promise<{ slug: string }> }) {
     <h1 className="font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">{result.lesson.title}</h1>
     {result.positionMs > 0 ? <p role="status" className="text-sm text-ink-soft">{playerCopy.resumed(segmentIndexAt(result.lesson.segments, result.positionMs) + 1)}</p> : null}
     <LearnerPlayer lesson={result.lesson} initialMs={result.positionMs} />
+    <ShadowingStep />
   </div>;
 }
 export default function LearnPage({ params }: { params: Promise<{ slug: string }> }) {

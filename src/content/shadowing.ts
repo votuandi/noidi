@@ -1,0 +1,37 @@
+import type { MicLabel, MicIssue, ShadowMode } from "@/features/shadowing/mic-check";
+export const shadowingCopy = {
+  heading: "Shadowing", panelTitle: "Kiểm tra micro và tai nghe",
+  intro: "Shadowing cần micro để nghe bạn nói. App sẽ xin quyền micro, đo tiếng ồn xung quanh, nghe giọng bạn và phát một tiếng bíp ngắn để biết bạn đang dùng loa hay tai nghe. Mất khoảng 10 giây, âm thanh không được ghi lại hay gửi đi.",
+  tip: "Nên đeo tai nghe: điểm chính xác hơn và mở được mọi chế độ.",
+  start: "Kiểm tra micro", retry: "Thử lại", recheck: "Kiểm tra lại",
+  requesting: "Đang xin quyền micro… Chọn “Cho phép” trên trình duyệt.",
+  steps: ["Giữ im lặng 2 giây", "Đọc to một câu", "Nghe tiếng bíp"],
+  noise: "Giữ im lặng, đang đo tiếng ồn xung quanh…", voice: "Đọc to câu này:", beep: "Đang phát tiếng bíp, giữ im lặng…",
+  sentence: "Could you send me the updated report by Friday?", meter: "Mức âm micro",
+  labels: { good: "Tốt", noisy: "Ồn", quiet: "Nhỏ quá", speaker: "Đang dùng loa" } satisfies Record<MicLabel, string>,
+  metrics: (snr: number, noise: number) => `Tín hiệu/nhiễu ${snr} dB · Ồn nền ${noise} dBFS`,
+  goodText: "Micro sẵn sàng. Bạn có thể bắt đầu shadowing.",
+  issues: {
+    speaker: { title: "Micro thu được tiếng bíp từ loa.", help: "Đeo tai nghe (có dây hoặc Bluetooth) rồi bấm Kiểm tra lại. Khi dùng loa, chỉ chế độ Nghe – nhắc lại được mở." },
+    quiet: { title: "Giọng bạn thu vào quá nhỏ.", help: "Nói to hơn, đưa micro lại gần miệng hoặc chọn đúng micro trong cài đặt trình duyệt." },
+    noisy: { title: "Tiếng ồn xung quanh lớn so với giọng nói.", help: "Chuyển tới chỗ yên tĩnh hơn hoặc dùng tai nghe có micro. Bạn vẫn học tiếp được, nhưng điểm có thể thấp hơn thực tế." },
+  } satisfies Record<MicIssue, { title: string; help: string }>,
+  remembered: "Kết quả được nhớ đến khi bạn đóng tab.", stale: "Thiết bị âm thanh vừa thay đổi. Kiểm tra lại để kết quả chính xác.",
+  denied: "Bạn đã chặn quyền micro nên chưa luyện nói được.", deniedHow: "Cách bật lại:",
+  guides: [
+    { browser: "Chrome (máy tính, Android)", steps: "bấm biểu tượng cài đặt trang cạnh thanh địa chỉ → Micro → Cho phép, rồi tải lại trang." },
+    { browser: "Safari (Mac)", steps: "menu Safari → Cài đặt cho trang web này → Micro → Cho phép, rồi tải lại trang." },
+    { browser: "Safari (iPhone, iPad)", steps: "bấm “Aa” trên thanh địa chỉ → Cài đặt trang web → Micro → Cho phép. Không thấy thì vào Cài đặt → Safari → Micro." },
+  ],
+  noDevice: "Không tìm thấy micro. Cắm tai nghe có micro hoặc kiểm tra micro trong cài đặt máy, rồi bấm Thử lại.",
+  unavailable: "Trình duyệt này không cho dùng micro. Mở NóiĐi bằng Chrome hoặc Safari bản mới qua địa chỉ https.",
+  error: "Không kiểm tra được micro. Đóng ứng dụng khác đang dùng micro rồi thử lại.",
+  modesTitle: "Chế độ luyện", soon: "Sắp có", locked: "Khóa: cần tai nghe",
+  lockedNote: "Đang dùng loa: các chế độ nói đồng thời bị khóa để micro không thu lại tiếng của bài. Nghe – nhắc lại vẫn dùng được.",
+  modes: {
+    repeat: { title: "Nghe – nhắc lại", description: "Phát một câu, tự dừng, bạn nói lại" },
+    shadowText: { title: "Shadow có chữ", description: "Nói đồng thời với audio, chữ sáng theo từ" },
+    shadowBlind: { title: "Shadow không chữ", description: "Nói đồng thời, ẩn transcript" },
+    shadowFull: { title: "Shadow cả đoạn", description: "Nói liền một mạch cả bài" },
+  } satisfies Record<ShadowMode, { title: string; description: string }>,
+};
