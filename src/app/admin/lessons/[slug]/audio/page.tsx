@@ -1,3 +1,7 @@
+import { playerCopy } from "@/content/player";
+import { LessonPlayer } from "@/features/player/components/lesson-player";
+import { localSegments } from "@/features/admin/preview";
+import { ButtonLink } from "@/features/admin/components/button-link";
 import { Suspense } from "react";
 import Link from "next/link";
 import { adminCopy } from "@/content/admin";
@@ -36,7 +40,7 @@ async function AudioTab({ params }: { params: Promise<{ slug: string }> }) {
             : data.scriptState === "approved" && options ? <>{data.audioState === "missing" ? <StateNotice>{copy.missing}</StateNotice> : null}<AudioRunPanel slug={slug} options={options} speakers={speakers} current={current} hasAudio={data.audioState !== "missing"} latest={data.history[0] ?? null} /></>
               : <StateNotice action={<OpenScript slug={slug} />}>{copy.locked}</StateNotice>}
     {audio && data.audioState !== "invalid" ? <>
-      <LessonSection title={copy.player}><audio controls preload="metadata" className="w-full" src={`/admin/lessons/${slug}/audio/file/audio.m4a?v=${encodeURIComponent(audio.createdAt)}`} /></LessonSection>
+      <LessonSection title={copy.player}><LessonPlayer lesson={{ audioUrl: `/admin/lessons/${slug}/audio/file/audio.m4a?v=${encodeURIComponent(audio.createdAt)}`, durationMs: audio.durationMs, segments: localSegments(audio.lines, speakers) }} /><ButtonLink tone="mist" href={`/admin/lessons/${slug}/preview`}>{playerCopy.preview.button}</ButtonLink></LessonSection>
       <AudioReport audio={audio} />
       {!data.active ? data.enabled ? <AudioApprovePanel slug={slug} state={data.audioState} audio={{ approval: audio.approval, warnings: audio.warnings }} /> : <AudioApprovalReadOnly slug={slug} state={data.audioState} audio={{ approval: audio.approval, warnings: audio.warnings }} /> : null}
       <LessonSection title={copy.transcript}><AudioTranscript audio={audio} speakers={speakers} /></LessonSection>

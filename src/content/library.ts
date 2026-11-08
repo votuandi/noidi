@@ -24,7 +24,6 @@ export const libraryCopy = {
   previewProgress: "Tiến độ nghe thử",
   previewError: "Không phát được bản nghe thử. Thử lại sau.",
   start: "Bắt đầu",
-  soon: "· Sắp có",
   notFoundTitle: "Không tìm thấy bài",
   notFoundBody: "Bài này không tồn tại hoặc đã được gỡ khỏi Thư viện.",
   backToLibrary: "Về Thư viện",

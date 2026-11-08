@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ButtonLink as StartLink } from "@/components/button-link";
 import { accentLabel, libraryCopy, topicLabel } from "@/content/library";
 import { requireUser } from "@/lib/auth/session";
 import { getPublishedLesson } from "@/features/library/data";
@@ -29,7 +29,7 @@ async function LessonIntroduction({ params }: { params: Promise<{ slug: string }
     {lesson.situation !== null ? <p className="text-lg leading-relaxed text-ink-soft">{lesson.situation}</p> : null}
     <ul className="flex flex-wrap gap-2">{meta.map(label => <li key={label} className="rounded-full bg-mist px-3 py-1 text-sm font-semibold text-ink">{label}</li>)}</ul>
     <PreviewPlayer src={lesson.audioUrl} previewMs={lesson.previewMs} />
-    <div><Button tone="orange" disabled className="w-full sm:w-auto">{libraryCopy.start}<span className="text-sm font-normal">{libraryCopy.soon}</span></Button></div>
+    <div><StartLink tone="orange" href={`/lesson/${slug}/learn`} className="w-full sm:w-auto">{libraryCopy.start}</StartLink></div>
   </div>;
 }
 export default function LessonPage({ params }: { params: Promise<{ slug: string }> }) {
