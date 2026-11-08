@@ -3,6 +3,7 @@ id: E01-US03
 status: implemented
 implementer: codex
 updated: 2026-11-08
+pr: https://github.com/votuandi/noidi/pull/22
 ---
 
 # Cooking · E01-US03 · Chú thích ngôn ngữ và từ vựng (tab Chú thích)
