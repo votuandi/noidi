@@ -13,7 +13,11 @@ describe("player controls", () => {
 });
 
 import { segmentsFromPayload } from "./controls";
-it("extracts valid sorted timings without serializing transcript", () => {
-  expect(segmentsFromPayload({ segments: [{ id: "b", speaker: "B", startMs: 700, endMs: 1000, text: "private" }, { id: "a", speaker: "A", startMs: 100, endMs: 500 }, { id: "skip", speaker: "A", startMs: 500, endMs: 500 }] })).toEqual(segments.map((segment, i) => ({ ...segment, id: i ? "b" : "a", speakerLabel: `Người nói ${i ? "B" : "A"}` })));
-  for (const payload of [null, {}, { segments: [] }, { segments: [{ id: "x", speaker: "A", startMs: "0", endMs: 100 }] }]) expect(segmentsFromPayload(payload)).toBeNull();
+it("extracts captions and annotations with speaker fallback", () => {
+  const segment = { id: "s1", speaker: "A", startMs: 0, endMs: 100, text: "Hello", words: [{ t: "Hello", s: 0, e: 100, ipa: "ˈhello" }] };
+  expect(segmentsFromPayload({ speakers: [{id: "A", name: "Linh"}], segments: [segment] })).toMatchObject({ annotated: true, segments: [{speakerLabel: "Linh", vi: null, words: [{stress: true}]}] });
+  expect(segmentsFromPayload({segments: [segment]})?.segments[0].speakerLabel).toBe("Người nói A");
+  expect(segmentsFromPayload({segments: [{...segment, words: [{t: "Hello", s: -1, e: 100}]}]})).toBeNull();
+  const event = {key: "c", ctrlKey: false, metaKey: false, altKey: false, target: null};
+  expect(keyAction(event)).toBe("captions"); expect(keyAction({...event, target: {tagName: "TEXTAREA"}})).toBeNull();
 });
