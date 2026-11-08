@@ -3,6 +3,7 @@ id: E03-US01
 status: implemented
 implementer: codex
 updated: 2026-11-08
+pr: https://github.com/votuandi/noidi/pull/23
 ---
 
 # Cooking · E03-US01 · Học từ khó trước khi nghe
