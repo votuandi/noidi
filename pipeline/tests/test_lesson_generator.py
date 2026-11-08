@@ -292,7 +292,10 @@ def test_every_provider_has_key_env_and_default_model():
     from noidi_pipeline.lesson.generator import PROVIDERS
 
     assert set(PROVIDERS) >= {"anthropic", "openai", "gemini"}
-    for spec in PROVIDERS.values():
+    for name, spec in PROVIDERS.items():
+        if name == "fake":
+            assert spec.key_env == "" and spec.default_model
+            continue
         assert spec.key_env.endswith("_API_KEY") and spec.default_model
 
 

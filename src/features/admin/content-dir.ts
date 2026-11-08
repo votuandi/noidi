@@ -4,6 +4,8 @@ import { parse } from "yaml";
 import { scriptState, type ScriptState } from "./script-state";
 import { audioState, parseAudioTranscript, type AudioState } from "./audio-state";
 
+import { annotationState, parseAnnotations, type AnnotationState } from "./annotation-state";
+
 export type { ScriptState } from "./script-state";
 export type ProductionLessonSummary = {
   slug: string;
@@ -12,6 +14,7 @@ export type ProductionLessonSummary = {
   accents: string[];
   script: ScriptState | "missing" | "invalid";
   audio: AudioState;
+  captions: AnnotationState;
   briefValid: boolean;
   updatedAt: Date;
 };
@@ -85,7 +88,8 @@ async function readValue(dir: string, name: string): Promise<FileValue> {
   }
 }
 async function detail(dir: string, slug: string): Promise<ProductionLessonDetail | null> {
-  const [briefFile, scriptFile, entries, audioFile, hasM4a] = await Promise.all([
+  const [annotationFile, briefFile, scriptFile, entries, audioFile, hasM4a] = await Promise.all([
+    readValue(dir, "annotations.json"),
     readValue(dir, "brief.yaml"), readValue(dir, "script.json"), readdir(dir, { withFileTypes: true }).catch(() => []),
     readValue(path.join(dir, "audio"), "transcript.json"), lstat(path.join(dir, "audio/audio.m4a")).then((s) => s.isFile()).catch(() => false),
   ]);
@@ -104,6 +108,9 @@ async function detail(dir: string, slug: string): Promise<ProductionLessonDetail
     script: scriptFile.kind === "missing" ? "missing" : scriptData && raw ? scriptState(raw) : "invalid",
     audio: audioFile.kind === "missing" ? "missing" : audioState(audioFile.kind === "ok" && record(audioFile.value) ? audioFile.value : {},
       audioFile.kind === "ok" ? parseAudioTranscript(audioFile.value) : null, raw, hasM4a),
+    captions: annotationState(annotationFile.kind === "missing" ? null : annotationFile.kind === "ok" && record(annotationFile.value) ? annotationFile.value : {},
+      annotationFile.kind === "ok" ? parseAnnotations(annotationFile.value) : null,
+      audioFile.kind === "ok" ? parseAudioTranscript(audioFile.value)?.lines ?? null : null),
     briefValid: brief !== null, updatedAt: new Date(Math.max(0, ...times)), brief, scriptData, approval,
   };
 }

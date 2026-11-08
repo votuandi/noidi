@@ -24,3 +24,7 @@ export function StepBadge({ state }: { state: State }) {
 export function AudioBadge({ state }: { state: AudioState }) {
   return <Badge state={state === "stale" ? "modified" : state} label={adminCopy.audioBadges[state]} />;
 }
+
+export function CaptionsBadge({ state }: { state: import("../annotation-state").AnnotationState }) {
+  return <Badge state={state === "stale" ? "modified" : state} label={adminCopy.captionsBadges[state]} />;
+}

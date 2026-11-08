@@ -21,13 +21,14 @@ def llm_output_schema() -> dict:
     })
 
 
-def _parse_output(text: str) -> dict:
+def _parse_output(text: str, keys=LLM_KEYS) -> dict:
     try:
         data = json.loads(text)
     except (ValueError, TypeError):
         raise GenerationError("Model trả JSON không hợp lệ.") from None
-    if not isinstance(data, dict) or set(data) != set(LLM_KEYS):
-        raise GenerationError("Model phải trả đúng bốn trường lines, vocab, keyPoints, focus.")
+    if not isinstance(data, dict) or set(data) != set(keys):
+        raise GenerationError("Model phải trả đúng bốn trường lines, vocab, keyPoints, focus." if keys == LLM_KEYS
+                              else "Model phải trả đúng các trường " + ", ".join(keys) + ".")
     return data
 
 
@@ -41,14 +42,14 @@ class AnthropicScriptGenerator:
         self.effort = effort
         self.client = client if client is not None else anthropic.Anthropic()
 
-    def complete(self, system: str, user: str) -> tuple[dict, dict]:
+    def complete(self, system: str, user: str, schema: dict | None = None) -> tuple[dict, dict]:
         import anthropic
 
         try:
             result = self.client.beta.messages.create(
                 model=self.model, max_tokens=16000,
                 betas=["server-side-fallback-2026-07-01"], fallbacks="default",
-                output_config={"effort": self.effort, "format": {"type": "json_schema", "schema": llm_output_schema()}},
+                output_config={"effort": self.effort, "format": {"type": "json_schema", "schema": _output_schema(schema)}},
                 system=system, messages=[{"role": "user", "content": user}],
             )
         except anthropic.AuthenticationError:
@@ -70,7 +71,7 @@ class AnthropicScriptGenerator:
         block = next((b for b in result.content if b.type == "text"), None)
         if block is None:
             raise GenerationError("Model không trả nội dung văn bản JSON.")
-        data = _parse_output(block.text)
+        data = _parse_output(block.text, schema["required"] if schema is not None else LLM_KEYS)
         return data, {"input_tokens": result.usage.input_tokens, "output_tokens": result.usage.output_tokens}
 
 
@@ -84,15 +85,15 @@ class OpenAIScriptGenerator:
         self.effort = effort
         self.client = client if client is not None else openai.OpenAI()
 
-    def complete(self, system: str, user: str) -> tuple[dict, dict]:
+    def complete(self, system: str, user: str, schema: dict | None = None) -> tuple[dict, dict]:
         import openai
 
         try:
             result = self.client.responses.create(
                 model=self.model, instructions=system, input=user, max_output_tokens=16000,
                 reasoning={"effort": self.effort}, store=False,
-                text={"format": {"type": "json_schema", "name": "lesson_script",
-                                 "schema": llm_output_schema(), "strict": True}},
+                text={"format": {"type": "json_schema", "name": "lesson_annotation" if schema is not None else "lesson_script",
+                                 "schema": _output_schema(schema), "strict": True}},
             )
         except openai.AuthenticationError:
             raise GenerationError("Khóa OPENAI_API_KEY không hợp lệ hoặc không có quyền gọi model.") from None
@@ -120,7 +121,7 @@ class OpenAIScriptGenerator:
             raise GenerationError("OpenAI chưa hoàn tất kịch bản. Vui lòng thử lại.")
         if not result.output_text.strip():
             raise GenerationError("OpenAI không trả nội dung văn bản JSON.")
-        data = _parse_output(result.output_text)
+        data = _parse_output(result.output_text, schema["required"] if schema is not None else LLM_KEYS)
         usage = result.usage
         return data, {"input_tokens": usage.input_tokens if usage is not None else 0,
                       "output_tokens": usage.output_tokens if usage is not None else 0}
@@ -142,7 +143,7 @@ class GeminiScriptGenerator:
             http_options=types.HttpOptions(timeout=600_000, retry_options=types.HttpRetryOptions(attempts=4, initial_delay=2.0, max_delay=30.0)),
         )
 
-    def complete(self, system: str, user: str) -> tuple[dict, dict]:
+    def complete(self, system: str, user: str, schema: dict | None = None) -> tuple[dict, dict]:
         import httpx
         from google import genai
         from google.genai import errors, types
@@ -153,7 +154,7 @@ class GeminiScriptGenerator:
                 model=self.model, contents=user,
                 config=types.GenerateContentConfig(
                     system_instruction=system, response_mime_type="application/json",
-                    response_json_schema=llm_output_schema(), max_output_tokens=16000,
+                    response_json_schema=_output_schema(schema), max_output_tokens=16000,
                     thinking_config=types.ThinkingConfig(thinking_level=level),
                 ),
             )
@@ -184,13 +185,35 @@ class GeminiScriptGenerator:
         text = result.text
         if not text or not text.strip():
             raise GenerationError("Gemini không trả nội dung văn bản JSON.")
-        data = _parse_output(text)
+        data = _parse_output(text, schema["required"] if schema is not None else LLM_KEYS)
         usage = result.usage_metadata
         return data, {
             "input_tokens": (usage.prompt_token_count or 0) if usage is not None else 0,
             "output_tokens": ((usage.candidates_token_count or 0) + (usage.thoughts_token_count or 0))
             if usage is not None else 0,
         }
+
+
+def _output_schema(schema):
+    if schema is None:
+        return llm_output_schema()
+    import anthropic
+    return anthropic.transform_schema(schema)
+
+
+class FakeLLMGenerator:
+    def __init__(self, model="fake", effort="medium"):
+        self.model, self.effort = model, effort
+
+    def complete(self, system: str, user: str, schema: dict | None = None) -> tuple[dict, dict]:
+        if schema is None:
+            raise GenerationError("Nhà cung cấp giả chỉ dùng cho chú thích.")
+        data = json.loads(user)
+        return {
+            "translations": [{"id": s["id"], "vi": f"Bản dịch {s['id']}"} for s in data["segments"]],
+            "vocab": [{"term": v["term"], "vi": f"Nghĩa của {v['term']}"} for v in data["vocab"]],
+            "ipa": [{"word": word, "ipa": "ˈtest"} for word in data["unknownWords"]],
+        }, {"input_tokens": 0, "output_tokens": 0}
 
 
 @dataclass(frozen=True)
@@ -205,7 +228,7 @@ class Provider:
 PROVIDERS: dict[str, Provider] = {
     name: Provider(info.key_env, info.default_model, factory)
     for (name, info), factory in zip(PROVIDER_INFO.items(),
-        (AnthropicScriptGenerator, OpenAIScriptGenerator, GeminiScriptGenerator))
+        (AnthropicScriptGenerator, OpenAIScriptGenerator, GeminiScriptGenerator, FakeLLMGenerator))
 }
 
 

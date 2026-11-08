@@ -17,8 +17,16 @@ export type AudioRunEntry = Omit<AudioLock, "heartbeatAt"> & {
   durationMs: number | null; wpm: number | null; warnings: number | null;
   characters: number | null; message: string | null; retryable: boolean;
 };
-export type RunLock = ScriptLock | AudioLock;
-export type RunEntry = ScriptRunEntry | AudioRunEntry;
+export type AnnotateLock = {
+  runId: string; kind: "annotate"; source: "web" | "cli"; provider: string; model: string;
+  effort: string; overwriteManual: boolean; startedAt: string; heartbeatAt: string;
+};
+export type AnnotateRunEntry = Omit<AnnotateLock, "heartbeatAt"> & {
+  finishedAt: string; result: "ok" | "failed" | "interrupted"; review: number | null;
+  inputTokens: number | null; outputTokens: number | null; message: string | null; retryable: boolean;
+};
+export type RunLock = ScriptLock | AudioLock | AnnotateLock;
+export type RunEntry = ScriptRunEntry | AudioRunEntry | AnnotateRunEntry;
 export type VoiceOptions = {
   defaultProvider: string;
   providers: { name: string; label: string; hasKey: boolean }[];
@@ -44,9 +52,9 @@ export type ScriptEdits = {
   vocab: { term: string; lineId: string }[]; keyPoints: string[];
 };
 export type PipelineResult<T> = ({ ok: true } & T) | {
-  ok: false; error: string; fieldErrors?: Record<string, string>; report?: Report;
+  ok: false; error: string; issues?: { message: string }[]; fieldErrors?: Record<string, string>; report?: Report;
 };
 export type ActionState = {
-  status: "idle" | "saved" | "error"; error?: string; fieldErrors?: Record<string, string>;
+  status: "idle" | "saved" | "error"; error?: string; issues?: { message: string }[]; fieldErrors?: Record<string, string>;
   values?: Record<string, string | string[]>; report?: Report;
 };
