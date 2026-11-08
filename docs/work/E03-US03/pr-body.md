@@ -55,6 +55,6 @@ Phiên chạy được ủy quyền không hỏi lại; các quyết định ở
 
 ### Review
 
-Đang review.
+Approved sau vòng 1 (reviewer độc lập, 0 blocker, 0 major). Đã sửa 3 minor: thông báo lỗi DB, khớp chữ Unicode trong CLI Python, thay chuỗi an toàn trong thông báo lỗi. Hoãn: kiểm tay Safari, pgTAP cho `coalesce`, kiểm payload sâu trong RPC (server action đã `validateLesson`). Chi tiết: [review.md](https://github.com/votuandi/noidi/blob/story/e03-us03-phu-de-nhieu-che-do-va-chu-chay-theo/docs/work/E03-US03/review.md).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
