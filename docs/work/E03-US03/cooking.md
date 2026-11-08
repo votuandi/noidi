@@ -1,6 +1,6 @@
 ---
 id: E03-US03
-status: approved
+status: implemented
 implementer: codex
 updated: 2026-11-08
 ---
@@ -165,9 +165,9 @@ Mọi lớp là token/Tailwind trong `docs/context/design-system.md`; nút ≥ 4
 
 ### Bước 1 — Schema `speakers`, seed
 
-- [ ] Thêm `speakers`/`Speaker` (mục 4). Sinh lại kiểu: `node packages/lesson-schema/scripts/generate.mjs`.
-- [ ] Seed + fixture hợp lệ: `standup-delay-b1` → `[{"id":"A","name":"Linh"},{"id":"B","name":"Daniel"}]`; `repeat-on-call-b1` → `[{"id":"A","name":"Minh"},{"id":"B","name":"Sarah"}]` (đặt ngay sau `focus`). `fixtures/valid/standup-delay-b1.json` giữ trùng seed. Fixture sai `speakers-trung-id.json`: một speaker có `name: ""`.
-- [ ] `node db/scripts/seed-sql.mjs` sinh lại `db/seed.sql`.
+- [x] Thêm `speakers`/`Speaker` (mục 4). Sinh lại kiểu: `node packages/lesson-schema/scripts/generate.mjs`.
+- [x] Seed + fixture hợp lệ: `standup-delay-b1` → `[{"id":"A","name":"Linh"},{"id":"B","name":"Daniel"}]`; `repeat-on-call-b1` → `[{"id":"A","name":"Minh"},{"id":"B","name":"Sarah"}]` (đặt ngay sau `focus`). `fixtures/valid/standup-delay-b1.json` giữ trùng seed. Fixture sai `speakers-trung-id.json`: một speaker có `name: ""`.
+- [x] `node db/scripts/seed-sql.mjs` sinh lại `db/seed.sql`.
 - **Kiểm tra:** `node scripts/agents/verify.mjs schema seed` đạt.
 
 ### Bước 2 — Logic phụ đề thuần
@@ -187,8 +187,8 @@ export function startsTurn(segments: { speaker: string }[], index: number): bool
 
 Sửa `controls.ts`: kiểu mục 4; `segmentsFromPayload(payload): { segments: PlayerSegment[]; annotated: boolean } | null` — đọc thêm `text` (chuỗi không rỗng), `vi` (chuỗi hoặc thiếu → `null`), `words` (mảng ≥ 1; mỗi từ `t` chuỗi không rỗng, `s`/`e` nguyên ≥ 0, `ipa` chuỗi tùy chọn, `weak`/`linkNext` boolean tùy chọn; sai → `null` cả bài); `stress = ipa?.includes("ˈ") ?? false`; `speakerLabel` = `payload.speakers` tìm theo id (bỏ qua nếu `speakers` sai kiểu) hoặc `Người nói ${speaker}`; `annotated` = có ít nhất một từ có `ipa`. `KeyAction` thêm `"captions"` cho `c`/`C`. Cập nhật mọi chỗ gọi `segmentsFromPayload` (`data.ts` của player và admin).
 
-- [ ] Test `captions.test.ts`: vòng `off→en→bi→off`; `parseCaptionMode("x","en") === "en"`; `wordIndexAt` tại `s`, tại `e` (→ từ sau hoặc -1), khoảng trống giữa hai từ → -1; `startsTurn` A,A,B → true,false,true.
-- [ ] Test `controls.test.ts` thêm: payload có `speakers` → `speakerLabel: "Linh"`; thiếu → `"Người nói A"`; thiếu `vi` → `null`; từ `s` âm → `null`; `annotated` true khi có `ipa`; `keyAction` `c` → `"captions"`, `c` trong `TEXTAREA` → `null`.
+- [x] Test `captions.test.ts`: vòng `off→en→bi→off`; `parseCaptionMode("x","en") === "en"`; `wordIndexAt` tại `s`, tại `e` (→ từ sau hoặc -1), khoảng trống giữa hai từ → -1; `startsTurn` A,A,B → true,false,true.
+- [x] Test `controls.test.ts` thêm: payload có `speakers` → `speakerLabel: "Linh"`; thiếu → `"Người nói A"`; thiếu `vi` → `null`; từ `s` âm → `null`; `annotated` true khi có `ipa`; `keyAction` `c` → `"captions"`, `c` trong `TEXTAREA` → `null`.
 - **Kiểm tra:** `node scripts/agents/verify.mjs test types`.
 
 ### Bước 3 — Luật sửa (`src/features/player/transcript-edit.ts`)
@@ -209,7 +209,7 @@ export function applyTranscriptEdits(payload: unknown, edits: TranscriptEdit[]):
 - `editIssues`: `text` 1–400 sau trim, mỗi `t` 1–60 (`text`); `alignWords` null (`align`, `wordIndex: null`); mỗi từ: không nguyên/âm hoặc `s >= e` (`order`), `i>0 && words[i-1].e > s` (`overlap`), `s < startMs || e > endMs` (`bounds`).
 - `parseSaveTranscriptInput`: slug hợp lệ, `source` đúng, `base` chuỗi ≤ 64, `segments` 1…200, id `^s[1-9][0-9]*$` không trùng, số nguyên an toàn; sai → `null`.
 - `applyTranscriptEdits`: payload phải có `segments` mảng; mỗi edit tìm theo `id` (không có → lỗi `shape`), số từ phải bằng bản gốc (lỗi `shape`), có issue → lỗi đầu tiên; trả bản sao (`structuredClone`) chỉ đổi `text`, `words[i].t/s/e` (giữ `ipa`, `weak`, `linkNext`).
-- [ ] Test `transcript-edit.test.ts`: `alignWords("Yesterday I finished.", [Yesterday, I, finished])` 3 khoảng; DB-style `t` có dấu câu (`flow.`) khớp; `don’t` vs `don't` khớp; thêm từ "really" vào chữ → `null`; xóa một từ khỏi chữ → `null`; mỗi mã issue một ca; `applyTranscriptEdits` không đổi payload gốc, giữ `ipa`, id lạ → lỗi, đổi số từ → lỗi.
+- [x] Test `transcript-edit.test.ts`: `alignWords("Yesterday I finished.", [Yesterday, I, finished])` 3 khoảng; DB-style `t` có dấu câu (`flow.`) khớp; `don’t` vs `don't` khớp; thêm từ "really" vào chữ → `null`; xóa một từ khỏi chữ → `null`; mỗi mã issue một ca; `applyTranscriptEdits` không đổi payload gốc, giữ `ipa`, id lạ → lỗi, đổi số từ → lỗi.
 - **Kiểm tra:** `node scripts/agents/verify.mjs test`.
 
 ### Bước 4 — Player: context, CC, phụ đề
@@ -219,41 +219,41 @@ export function applyTranscriptEdits(payload: unknown, edits: TranscriptEdit[]):
 - `player-context.tsx` (`"use client"`): `type PlayerApi = { segments: PlayerSegment[]; annotated: boolean; currentMs: number; index: number; captionMode: CaptionMode; setCaptionMode(m: CaptionMode): void; marks: boolean; setMarks(v: boolean): void; seek(ms: number): void; playSegment(i: number): void; playRange(startMs: number, endMs: number): void }`; `PlayerContext`, `usePlayer()` ném lỗi khi ngoài provider.
 - `LessonPlayer` props thêm `captionScope?: string` (mặc định `"listen"`), `defaultCaptionMode?: CaptionMode` (mặc định `"en"`), `children?: ReactNode`; `lesson` thêm `annotated`, segments kiểu mới. Đọc chế độ/chú thích từ `localStorage` trong effect (như tốc độ, try/catch), ghi khi đổi. `playRange`: `seek(startMs)`, đặt `stopAt` ref = `endMs`, phát; `tick` dừng (`pause`) khi `ms >= stopAt` rồi xóa ref; `seek`/`toggle`/`jump` do người dùng xóa `stopAt`. `playSegment(i)` = `seek(startMs)` + `play()`. Phím `captions` → `nextCaptionMode`. Render `children ?? <Captions />` trong provider ở vị trí mục 6.
 - `captions.tsx` (`"use client"`): `export function Captions({ onWord, selected, issues }: { onWord?: (segment: number, word: number) => void; selected?: { segment: number; word: number } | null; issues?: EditIssue[] })`; tách `CaptionLine = memo(...)` nhận `activeWord` (-1 với câu không hiện hành), `active`, `mode`, `marks`, `showSpeaker`, `editing` — câu không hiện hành không render lại mỗi khung hình. `onWord` có → câu là `div`, từ là `button` (Space bị chặn như `blockSpace`), không tua khi bấm câu.
-- [ ] Copy mới trong `src/content/player.ts` (`captions`, `marks`, `legend`, `captionsOff`, `noMarks`, `shortcuts`, mục `edit` ở bước 8).
+- [x] Copy mới trong `src/content/player.ts` (`captions`, `marks`, `legend`, `captionsOff`, `noMarks`, `shortcuts`, mục `edit` ở bước 8).
 - **Kiểm tra:** `node scripts/agents/verify.mjs lint types test`.
 
 ### Bước 5 — Ghim phiên bản cho người học
 
 - [ ] Tạo migration mục 4; tạo `db/tests/09_lesson_content_edit.test.sql` theo mẫu `db/tests/07_lesson_review_publish.test.sql`: cột `content_version` tồn tại; người thường gọi RPC → `throws_ok … '42501'`; admin `stale_version`; admin `invalid_payload` (id khác slug); admin đúng → trả `2`, `lesson.version = 2`, có cả nội dung v1 và v2; `begin … rollback`.
-- [ ] `progress.ts`: `parseProgressBody` → `{ slug, positionMs, version } | null` (đúng 3 khóa).
-- [ ] Route: sau khi tìm bài, `select 1 from public.lesson_content where lesson_id = $1 and version = $2` không có → 400; upsert `insert … (user_id, lesson_id, step, position_ms, content_version) values (…, 'listen', $3, $4) on conflict (user_id, lesson_id) do update set position_ms = excluded.position_ms, content_version = coalesce(public.lesson_progress.content_version, excluded.content_version)`.
-- [ ] `getLearnLesson` → `{ kind: "ok"; lesson: PlayerLesson; positionMs: number; version: number }`: đọc `lesson` (thêm `id`, `version`) + tiến độ (`position_ms`, `content_version`, `completed_at`); phiên bản = `content_version` nếu có tiến độ, `completed_at` null và `content_version` khác null, ngược lại `lesson.version`; đọc payload theo `(lesson_id, phiên bản)`.
-- [ ] `LearnerPlayer` nhận `version: number`, gửi trong body; trang learn truyền `version`.
-- [ ] Test: `progress.test.ts` (thiếu/thừa khóa, `version` 0/"1"/1.5 → null); `route.test.ts` thêm: version không tồn tại → 400 và không upsert; SQL upsert chứa `coalesce(`.
+- [x] `progress.ts`: `parseProgressBody` → `{ slug, positionMs, version } | null` (đúng 3 khóa).
+- [x] Route: sau khi tìm bài, `select 1 from public.lesson_content where lesson_id = $1 and version = $2` không có → 400; upsert `insert … (user_id, lesson_id, step, position_ms, content_version) values (…, 'listen', $3, $4) on conflict (user_id, lesson_id) do update set position_ms = excluded.position_ms, content_version = coalesce(public.lesson_progress.content_version, excluded.content_version)`.
+- [x] `getLearnLesson` → `{ kind: "ok"; lesson: PlayerLesson; positionMs: number; version: number }`: đọc `lesson` (thêm `id`, `version`) + tiến độ (`position_ms`, `content_version`, `completed_at`); phiên bản = `content_version` nếu có tiến độ, `completed_at` null và `content_version` khác null, ngược lại `lesson.version`; đọc payload theo `(lesson_id, phiên bản)`.
+- [x] `LearnerPlayer` nhận `version: number`, gửi trong body; trang learn truyền `version`.
+- [x] Test: `progress.test.ts` (thiếu/thừa khóa, `version` 0/"1"/1.5 → null); `route.test.ts` thêm: version không tồn tại → 400 và không upsert; SQL upsert chứa `coalesce(`.
 - **Kiểm tra:** `node scripts/agents/verify.mjs lint types test`. (DB: điều phối viên chạy.)
 
 ### Bước 6 — CLI `transcript-save`
 
-- [ ] `pipeline/src/noidi_pipeline/lesson/transcript_edit.py`: `apply_transcript_edits(transcript: dict, data: object) -> dict`, ném `ValueError(<thông báo mục 5>)`: `data.createdAt` khác `transcript.createdAt` → "Audio đã được tạo lại. Tải lại trang rồi sửa lại."; luật như bước 3 (cùng thuật toán so khớp, dùng `WORD` của `audio.py`); trả bản sao đã đổi `lines[].text`, `words[].t/s/e`, cập nhật `characters = sum(len(text))`; nội dung đổi (`content_hash`) → `status = "draft"`, bỏ `approval`.
-- [ ] `cli.py`: `@app.command(name="transcript-save")` `(slug, input_path="-", root, json_mode)`; theo mẫu `save`: `_json_folder`, `_unlocked(folder, True)`, `read_transcript` (thiếu → lỗi "Bài chưa có audio."), `write_json_atomic(folder / "audio/transcript.json", ...)`; emit `{"ok": true}`.
-- [ ] `pipeline/tests/test_lesson_transcript_edit.py`: lưu đúng (file đổi, `status` draft, không còn `approval`); `createdAt` lệch; `s >= e`; chồng từ; ra ngoài câu; thêm từ vào chữ; id lạ; đổi số từ; bài đang khóa → JSON lỗi mã 2. Dựng transcript bằng fixtures có sẵn trong `pipeline/tests/` (xem `test_lesson_audio_cli.py`).
+- [x] `pipeline/src/noidi_pipeline/lesson/transcript_edit.py`: `apply_transcript_edits(transcript: dict, data: object) -> dict`, ném `ValueError(<thông báo mục 5>)`: `data.createdAt` khác `transcript.createdAt` → "Audio đã được tạo lại. Tải lại trang rồi sửa lại."; luật như bước 3 (cùng thuật toán so khớp, dùng `WORD` của `audio.py`); trả bản sao đã đổi `lines[].text`, `words[].t/s/e`, cập nhật `characters = sum(len(text))`; nội dung đổi (`content_hash`) → `status = "draft"`, bỏ `approval`.
+- [x] `cli.py`: `@app.command(name="transcript-save")` `(slug, input_path="-", root, json_mode)`; theo mẫu `save`: `_json_folder`, `_unlocked(folder, True)`, `read_transcript` (thiếu → lỗi "Bài chưa có audio."), `write_json_atomic(folder / "audio/transcript.json", ...)`; emit `{"ok": true}`.
+- [x] `pipeline/tests/test_lesson_transcript_edit.py`: lưu đúng (file đổi, `status` draft, không còn `approval`); `createdAt` lệch; `s >= e`; chồng từ; ra ngoài câu; thêm từ vào chữ; id lạ; đổi số từ; bài đang khóa → JSON lỗi mã 2. Dựng transcript bằng fixtures có sẵn trong `pipeline/tests/` (xem `test_lesson_audio_cli.py`).
 - **Kiểm tra:** `node scripts/agents/verify.mjs pipeline`.
 
 ### Bước 7 — Preview data + server action
 
-- [ ] `localSegments(lines, speakers)` trả `PlayerSegment[]` đầy đủ (`vi: null`, từ không chú thích); preview local `annotated: false`.
-- [ ] `PreviewResult` ok thêm `base: string` (local: `audio.createdAt`; DB: `String(lesson.version)`), `version: number | null` (DB), `edit: { canSave: boolean; reason: string | null }` — local: `pipelineEnabled()` và không có lượt chạy đang khóa (`getAudioTab(...).active` null), lý do lấy `edit.errors.localOff`/`running`; DB: `{ canSave: true, reason: null }`.
-- [ ] `src/app/admin/lessons/[slug]/preview/actions.ts` (`"use server"`): `saveTranscript(input: unknown): Promise<SaveTranscriptResult>` — `requireAdmin` đầu hàm; `parseSaveTranscriptInput`; local: chặn khi `!pipelineEnabled()`; `runPipeline(["transcript-save", slug, "--input", "-", "--root", contentRoot(), "--json"], { createdAt: base, segments })`; DB: `base` → số nguyên ≥ 1, trong `withUser(user, …)` đọc `lesson` theo slug + payload phiên bản `base` (không có → `stale`), `applyTranscriptEdits`, `validateLesson` (`@noidi/lesson-schema`) sai → `shape`, `select public.save_lesson_content($1, $2, $3::jsonb) as version`; mã `stale_version` → `stale`; thành công `refresh()` (`next/cache`).
-- [ ] `actions.test.ts` (mẫu mock: `src/app/admin/lessons/actions.test.ts`): `requireAdmin` ném → không gọi pipeline/DB; local cờ tắt → `localOff`, không gọi `runPipeline`; local đúng → đúng mảng args và stdin; input sai → `shape`; DB `stale_version` → `stale`; DB đúng → `{ok:true, version:2}` và gọi `refresh`.
+- [x] `localSegments(lines, speakers)` trả `PlayerSegment[]` đầy đủ (`vi: null`, từ không chú thích); preview local `annotated: false`.
+- [x] `PreviewResult` ok thêm `base: string` (local: `audio.createdAt`; DB: `String(lesson.version)`), `version: number | null` (DB), `edit: { canSave: boolean; reason: string | null }` — local: `pipelineEnabled()` và không có lượt chạy đang khóa (`getAudioTab(...).active` null), lý do lấy `edit.errors.localOff`/`running`; DB: `{ canSave: true, reason: null }`.
+- [x] `src/app/admin/lessons/[slug]/preview/actions.ts` (`"use server"`): `saveTranscript(input: unknown): Promise<SaveTranscriptResult>` — `requireAdmin` đầu hàm; `parseSaveTranscriptInput`; local: chặn khi `!pipelineEnabled()`; `runPipeline(["transcript-save", slug, "--input", "-", "--root", contentRoot(), "--json"], { createdAt: base, segments })`; DB: `base` → số nguyên ≥ 1, trong `withUser(user, …)` đọc `lesson` theo slug + payload phiên bản `base` (không có → `stale`), `applyTranscriptEdits`, `validateLesson` (`@noidi/lesson-schema`) sai → `shape`, `select public.save_lesson_content($1, $2, $3::jsonb) as version`; mã `stale_version` → `stale`; thành công `refresh()` (`next/cache`).
+- [x] `actions.test.ts` (mẫu mock: `src/app/admin/lessons/actions.test.ts`): `requireAdmin` ném → không gọi pipeline/DB; local cờ tắt → `localOff`, không gọi `runPipeline`; local đúng → đúng mảng args và stdin; input sai → `shape`; DB `stale_version` → `stale`; DB đúng → `{ok:true, version:2}` và gọi `refresh`.
 - **Kiểm tra:** `node scripts/agents/verify.mjs lint types test`.
 
 ### Bước 8 — Editor UI
 
 **Skill:** `composition-patterns` `patterns-explicit-variants`; `react-best-practices` `rerender-functional-setstate`, `rendering-conditional-render`.
 
-- [ ] `transcript-editor.tsx` (`"use client"`): props `{ slug: string; lesson: PlayerLesson; source: "local" | "db"; base: string; canSave: boolean; reason: string | null }`; state `original`, `draft` (`PlayerSegment[]`), `editing`, `selected`; render `<LessonPlayer lesson={{ ...lesson, segments: draft }} captionScope="preview">` + con theo mục 6. Lỗi tính bằng `editIssues` cho câu đã đổi. Lưu: `useTransition` gọi `saveTranscript`; ok → `original = draft`, thông báo. Bảng từ dùng `usePlayer().playRange`.
-- [ ] Trang xem trước: thay `<LessonPlayer>` bằng `<TranscriptEditor … />`; banner DB thêm phiên bản (`copy.db(status, version)`). Tab Audio: `LessonPlayer` truyền `annotated: false` + segments mới, `captionScope="preview"`.
-- **Kiểm tra:** `node scripts/agents/verify.mjs lint types test build`.
+- [x] `transcript-editor.tsx` (`"use client"`): props `{ slug: string; lesson: PlayerLesson; source: "local" | "db"; base: string; canSave: boolean; reason: string | null }`; state `original`, `draft` (`PlayerSegment[]`), `editing`, `selected`; render `<LessonPlayer lesson={{ ...lesson, segments: draft }} captionScope="preview">` + con theo mục 6. Lỗi tính bằng `editIssues` cho câu đã đổi. Lưu: `useTransition` gọi `saveTranscript`; ok → `original = draft`, thông báo. Bảng từ dùng `usePlayer().playRange`.
+- [x] Trang xem trước: thay `<LessonPlayer>` bằng `<TranscriptEditor … />`; banner DB thêm phiên bản (`copy.db(status, version)`). Tab Audio: `LessonPlayer` truyền `annotated: false` + segments mới, `captionScope="preview"`.
+- **Kiểm tra:** `node scripts/agents/verify.mjs lint types test` (build: điều phối viên).
 
 ### Bước 9 — E2E + tài liệu
 
@@ -262,7 +262,7 @@ export function applyTranscriptEdits(payload: unknown, edits: TranscriptEdit[]):
   2. Đồng bộ: ở 0.5× rồi 1.25×, phát 3 s, lấy mẫu trong `requestAnimationFrame` (`audio.currentTime*1000` và `data-s/data-e` của `[data-active="true"]`): ≥ 20 mẫu có từ sáng, 0 mẫu lệch quá 100 ms.
   3. Tự cuộn: nhấn `ArrowRight` tới câu cuối → hàng `aria-current` nằm trọn trong khung.
   4. Admin (cấp quyền bằng `admin_user`): người học B có tiến độ `content_version = 1`; admin mở `/admin/lessons/<slug>/preview` thấy `phiên bản 1`; bật `Sửa timestamp`, chọn từ `Yesterday`, `Cuối từ tiến 10 ms` → `730 ms`; gõ `c` vào `Chữ của câu` không đổi chế độ phụ đề (xóa lại ký tự); `Lưu` → `Đã lưu phiên bản 2.` và banner `phiên bản 2`; DB: v2 `words[0].e = 730`, v1 vẫn `720`. Chọn `I`, `Đầu từ lùi 10 ms` hai lần → thấy "chồng lên từ trước", `Lưu` disabled. Người học B mở trang học → span `Yesterday` có `data-e="720"`; người học mới → `730`.
-- [ ] `architecture.md`: dòng trình phát (phụ đề, context, `captionScope`), editor + `transcript-save`, RPC `save_lesson_content`, `content_version`; ghi rủi ro "tạo lại audio trong DB phải xử lý media theo phiên bản". `design-system.md`: thêm `Captions`, `TranscriptEditor` vào bảng component.
+- [x] `architecture.md`: dòng trình phát (phụ đề, context, `captionScope`), editor + `transcript-save`, RPC `save_lesson_content`, `content_version`; ghi rủi ro "tạo lại audio trong DB phải xử lý media theo phiên bản". `design-system.md`: thêm `Captions`, `TranscriptEditor` vào bảng component.
 - **Kiểm tra:** `node scripts/agents/verify.mjs lint types`. (E2E: điều phối viên chạy.)
 
 ## 8. Kiểm thử ↔ AC, trọng tâm review
@@ -285,7 +285,7 @@ export function applyTranscriptEdits(payload: unknown, edits: TranscriptEdit[]):
 
 ## 9. Lệnh xác minh cuối
 
-`node scripts/agents/verify.mjs` (lint, types, test, schema, seed, skills, pipeline, build) phải đạt. Điều phối viên chạy thêm `npm run db:migrate`, `npm run db:test`, `npm run db:types`, e2e.
+`node scripts/agents/verify.mjs lint types test schema seed skills pipeline` phải đạt; `build` trong sandbox có thể treo — bỏ qua, điều phối viên chạy. Điều phối viên chạy thêm `npm run db:migrate`, `npm run db:test`, `npm run db:types`, e2e.
 
 ## 10. Không được làm
 
@@ -296,3 +296,7 @@ export function applyTranscriptEdits(payload: unknown, edits: TranscriptEdit[]):
 ## 11. Câu hỏi còn mở
 
 (không có)
+
+## Chặn (đã xử lý)
+
+Điều phối viên đã sửa `src/features/admin/preview.test.ts`. Quy tắc chung: **được sửa test hiện có của file nằm trong bản đồ thay đổi** (ví dụ `*.test.ts` cạnh file nguồn, e2e cũ dùng các API đổi) khi kỳ vọng cũ lệch vì thay đổi theo spec — ghi Ruling, không dừng.
