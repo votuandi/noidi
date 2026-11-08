@@ -13,6 +13,9 @@ test("trung vị từ bấm Phát đến playing dưới một giây trên 4G", 
     const measurements: number[] = [];
     for (let i = 0; i < 3; i++) {
       await page.goto("/lesson/standup-delay-b1/learn");
+      const skip = page.getByRole("button", { name: "Bỏ qua", exact: true });
+      await page.getByRole("heading", { name: "Từ vựng trước khi nghe", exact: true }).or(page.getByRole("region", { name: "Trình phát bài nghe" })).waitFor();
+      if (await skip.isVisible()) await skip.click();
       const player = page.getByRole("region", { name: "Trình phát bài nghe" });
       await expect(player).toBeVisible();
       await page.waitForTimeout(1000);
