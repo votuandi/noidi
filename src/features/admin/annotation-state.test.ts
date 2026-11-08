@@ -1,0 +1,17 @@
+import { expect, it } from "vitest";
+import { annotatedSegments, annotationState, parseAnnotations, transcriptHash, manualCount, reviewWords } from "./annotation-state";
+const lines = [{ id: "s1", speaker: "A", text: "Hi", startMs: 0, endMs: 90, words: [{ t: "Hi", s: 0, e: 90 }] }];
+const raw = { transcriptSha256: transcriptHash(lines), generator: { provider: "fake", model: "fake", effort: "medium", createdAt: "now", inputTokens: 0, outputTokens: 0 },
+  segments: [{ id: "s1", vi: "Chào", viManual: true, words: [{ t: "Hi", ipa: "ˈhaɪ", ipaSource: "llm", weak: false, linkNext: false, manual: [] }] }], vocab: [], vocabManual: false, status: "draft" };
+it("kiểm chặt dữ liệu và nhận biết transcript cũ", () => {
+  expect(transcriptHash(lines)).toBe("f2370731b291920a3ddccb7fb1424119c0857a69ec419cda38f1fd6a738ff705");
+  const view = parseAnnotations(raw)!;
+  expect(view).not.toBeNull();
+  expect(parseAnnotations({ ...raw, generator: {} })).toBeNull();
+  expect(parseAnnotations({ ...raw, vocab: [{ term: "Hi", vi: "Chào", ipa: "hi", segmentId: "s1", startMs: -1, endMs: 2 }] })).toBeNull();
+  expect(annotationState(raw, view, lines)).toBe("draft");
+  expect(annotationState(raw, view, [{ ...lines[0], text: "Hello" }])).toBe("stale");
+  expect(annotationState(raw, view, [])).toBe("invalid");
+  expect(manualCount(view)).toBe(1); expect(reviewWords(view)).toHaveLength(1);
+  expect(annotatedSegments(lines, [], view)[0]).toMatchObject({ vi: "Chào", words: [{ stress: true }] });
+});

@@ -7,7 +7,7 @@ import { isValidSlug, readLesson } from "../../../features/admin/content-dir";
 import { adminCopy } from "../../../content/admin";
 import { pipelineEnabled } from "../../../features/admin/pipeline/flag";
 import { contentRoot, EFFORTS, getPipelineOptions, getVoiceOptions, isCreatableSlug, MODEL_PATTERN, VOICE_PATTERN, runPipeline } from "../../../features/admin/pipeline/run";
-import { startScriptRun, startAudioRun } from "../../../features/admin/pipeline/runs";
+import { startScriptRun, startAudioRun, startAnnotateRun } from "../../../features/admin/pipeline/runs";
 import type { ActionState, BriefInput, Report, ScriptEdits } from "../../../features/admin/pipeline/types";
 
 const text = (form: FormData, key: string) => typeof form.get(key) === "string" ? form.get(key) as string : "";
@@ -164,4 +164,59 @@ export async function approveAudio(_prev: ActionState, form: FormData): Promise<
   } catch { return unexpected(); }
   refresh();
   return { status: "saved" };
+}
+
+export async function startAnnotate(_prev: ActionState, form: FormData): Promise<ActionState> {
+  await requireAdmin("/admin/lessons");
+  const slug = text(form, "slug"), blocked = gate(slug);
+  if (blocked) return blocked;
+  const provider = text(form, "provider"), model = text(form, "model"), effort = text(form, "effort");
+  if (!MODEL_PATTERN.test(model)) return errorState("Model không hợp lệ.");
+  if (!EFFORTS.some((item) => item === effort)) return errorState("Mức effort không hợp lệ.");
+  try {
+    const options = await getPipelineOptions();
+    if (!options.ok) return errorState(options.error);
+    if (!options.providers.some((item) => item.name === provider && item.hasKey)) return errorState("Nhà cung cấp không hợp lệ hoặc chưa có khóa.");
+    const lesson = await readLesson(contentRoot(), slug);
+    if (lesson.kind !== "ok" || lesson.data.audio !== "approved") return errorState(adminCopy.captionsTab.locked);
+    const result = await startAnnotateRun(contentRoot(), slug, { provider, model, effort, overwriteManual: text(form, "overwrite") === "1" });
+    if (!result.ok) return errorState(result.error);
+  } catch { return unexpected(); }
+  refresh();
+  return { status: "saved" };
+}
+
+export async function saveAnnotations(_prev: ActionState, form: FormData): Promise<ActionState> {
+  await requireAdmin("/admin/lessons");
+  const slug = text(form, "slug"), blocked = gate(slug);
+  if (blocked) return blocked;
+  const ids = texts(form, "segmentIds");
+  const counts = ids.map((id) => Number(text(form, `wordCount:${id}`)));
+  if (counts.some((n) => !Number.isInteger(n) || n < 1 || n > 200)) return errorState("Dữ liệu chú thích không hợp lệ.");
+  const terms = texts(form, "vocabTerm"), ipas = texts(form, "vocabIpa"), meanings = texts(form, "vocabVi"), refs = texts(form, "vocabSegment");
+  const edits = {
+    segments: ids.map((id, j) => ({ id, vi: text(form, `vi:${id}`), words: Array.from({ length: counts[j] }, (_, i) => ({
+      ipa: text(form, `ipa:${id}:${i}`), weak: text(form, `weak:${id}:${i}`) === "1", linkNext: text(form, `link:${id}:${i}`) === "1", confirmed: text(form, `confirm:${id}:${i}`) === "1",
+    })) })),
+    vocab: terms.map((term, i) => ({ term, ipa: ipas[i] ?? "", vi: meanings[i] ?? "", segmentId: refs[i] ?? "" })),
+  };
+  try {
+    const result = await runPipeline<object>(["annotate-save", slug, "--input", "-", "--json", "--root", contentRoot()], edits);
+    if (!result.ok) return errorState(result.error);
+    refresh();
+    return { status: "saved" };
+  } catch { return unexpected(); }
+}
+
+export async function approveAnnotations(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const user = await requireAdmin("/admin/lessons");
+  const slug = text(form, "slug"), blocked = gate(slug);
+  if (blocked) return blocked;
+  if (![0, 1, 2].every((i) => text(form, `check${i}`) === "1")) return errorState("Đánh dấu đủ 3 mục kiểm tra trước khi duyệt.");
+  try {
+    const result = await runPipeline<object>(["annotate-approve", slug, "--json", "--by", user.email, "--root", contentRoot()]);
+    if (!result.ok) return { status: "error", error: result.error, issues: result.issues };
+    refresh();
+    return { status: "saved" };
+  } catch { return unexpected(); }
 }

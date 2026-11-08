@@ -58,3 +58,14 @@ it("truyền đủ tham số audio và run-id vào spawn", async () => {
   expect(args.slice(4, -2)).toEqual(["audio", "test", "--root", root, "--provider", "fake", "--voice", "A=en-IN-NeerjaNeural", "--pause-ms", "600", "--rate", "-5", "--force"]);
   expect(args.at(-2)).toBe("--run-id");
 });
+
+it("lọc annotate và truyền overwrite-manual", async () => {
+  const { startAnnotateRun } = await import("./runs");
+  mock.spawn.mockImplementation(() => { const child = Object.assign(new EventEmitter(), { unref: vi.fn() }); queueMicrotask(() => child.emit("spawn")); return child; });
+  expect(await startAnnotateRun(root, "test", { provider: "fake", model: "fake", effort: "medium", overwriteManual: true })).toEqual({ ok: true });
+  expect(mock.spawn.mock.calls[0][1]).toContain("--overwrite-manual");
+  const folder = path.join(root, "test", ".pipeline");
+  await writeFile(path.join(folder, "runs.jsonl"), JSON.stringify({ ...params, kind: "annotate", runId: "ann", result: "ok", startedAt: new Date().toISOString() }));
+  expect((await readRunState(root, "test", "annotate")).history[0].kind).toBe("annotate");
+  expect((await readRunState(root, "test", "script")).history).toEqual([]);
+});

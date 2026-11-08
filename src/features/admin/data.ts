@@ -7,10 +7,11 @@ import { readFile, lstat } from "node:fs/promises";
 import path from "node:path";
 import { parse } from "yaml";
 import { scriptState } from "./script-state";
+import { annotationState, parseAnnotations, annotatedSegments } from "./annotation-state";
 import { audioState, parseAudioTranscript } from "./audio-state";
 import type { ScriptView } from "./content-dir";
 import { readRunState } from "./pipeline/runs";
-import type { AudioRunEntry, Report, ScriptRunEntry } from "./pipeline/types";
+import type { AnnotateRunEntry, AudioRunEntry, Report, ScriptRunEntry } from "./pipeline/types";
 import type { BriefInput } from "./pipeline/types";
 import { pipelineEnabled } from "./pipeline/flag";
 import { contentRoot, getPipelineOptions, getVoiceOptions, runPipeline } from "./pipeline/run";
@@ -197,6 +198,22 @@ export async function getAudioTab(slug: string) {
     voiceOptions, enabled };
 }
 
+export async function getCaptionsTab(slug: string) {
+  await requireAdmin(isValidSlug(slug) ? `/admin/lessons/${slug}/captions` : "/admin/lessons");
+  const enabled = pipelineEnabled();
+  if (!isValidSlug(slug)) return { lesson: { kind: "not-found" as const }, active: null, history: [], audio: null,
+    audioState: "missing" as const, annotations: null, annotationState: "missing" as const, options: null, enabled };
+  const root = contentRoot(), folder = path.join(root, slug);
+  const [lesson, runs, transcript, raw, options] = await Promise.all([
+    getProductionLesson(slug), readRunState(root, slug, "annotate"), audioJson(path.join(folder, "audio/transcript.json")),
+    audioJson(path.join(folder, "annotations.json")), enabled ? getPipelineOptions() : Promise.resolve(null),
+  ]);
+  const audio = parseAudioTranscript(transcript), annotations = parseAnnotations(raw);
+  return { lesson, active: runs.active, history: runs.history.filter((r): r is AnnotateRunEntry => r.kind === "annotate"),
+    audio, audioState: lesson.kind === "ok" ? lesson.data.audio : "missing" as const, annotations,
+    annotationState: annotationState(raw, annotations, audio?.lines ?? null), options, enabled };
+}
+
 export type PreviewResult = { kind: "ok"; source: "local" | "db"; dbStatus: LessonStatus | null; hasOther: boolean; lesson: PlayerLesson | null; base: string; version: number | null; edit: { canSave: boolean; reason: string | null } } | { kind: "not-found" } | { kind: "error" };
 export async function getPreviewLesson(slug: string, requested: "db" | null): Promise<PreviewResult> {
   const admin = await requireAdmin(isValidSlug(slug) ? `/admin/lessons/${slug}/preview` : "/admin/lessons");
@@ -217,12 +234,14 @@ export async function getPreviewLesson(slug: string, requested: "db" | null): Pr
     let base = String(stored.lesson?.version ?? "");
     let edit = { canSave: true, reason: null as string | null };
     if (source === "local" && local.kind === "ok") {
-      const tab = await getAudioTab(slug);
+      const tab = await getCaptionsTab(slug);
       base = tab.audio?.createdAt ?? "";
       edit = { canSave: tab.enabled && !tab.active, reason: !tab.enabled ? playerCopy.edit.errors.localOff : tab.active ? playerCopy.edit.errors.running : null };
       if (tab.audio && tab.audioState !== "missing" && tab.audioState !== "invalid") {
-        const segments = localSegments(tab.audio.lines, local.data.scriptData?.speakers ?? local.data.brief?.speakers ?? []);
-        if (segments.length) lesson = { slug, title: local.data.title ?? slug, audioUrl: `/admin/lessons/${slug}/audio/file/audio.m4a?v=${encodeURIComponent(tab.audio.createdAt)}`, durationMs: tab.audio.durationMs, annotated: false, segments };
+        const speakers = local.data.scriptData?.speakers ?? local.data.brief?.speakers ?? [];
+        const annotated = tab.annotations !== null && ["draft", "approved", "modified"].includes(tab.annotationState);
+        const segments = annotated ? annotatedSegments(tab.audio.lines, speakers, tab.annotations!) : localSegments(tab.audio.lines, speakers);
+        if (segments.length) lesson = { slug, title: local.data.title ?? slug, audioUrl: `/admin/lessons/${slug}/audio/file/audio.m4a?v=${encodeURIComponent(tab.audio.createdAt)}`, durationMs: tab.audio.durationMs, annotated, segments };
       }
     } else if (stored.lesson) {
       const segments = segmentsFromPayload(stored.content?.payload);

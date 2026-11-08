@@ -1,13 +1,13 @@
 import { beforeEach, expect, it, vi } from "vitest";
 const mock = vi.hoisted(() => ({ requireAdmin: vi.fn(), refresh: vi.fn(), redirect: vi.fn(),
-  readLesson: vi.fn(), runPipeline: vi.fn(), startScriptRun: vi.fn(), getPipelineOptions: vi.fn(), startAudioRun: vi.fn(), getVoiceOptions: vi.fn() }));
+  readLesson: vi.fn(), runPipeline: vi.fn(), startScriptRun: vi.fn(), getPipelineOptions: vi.fn(), startAudioRun: vi.fn(), startAnnotateRun: vi.fn(), getVoiceOptions: vi.fn() }));
 vi.mock("@/lib/auth/session", () => ({ requireAdmin: mock.requireAdmin }));
 vi.mock("next/cache", () => ({ refresh: mock.refresh }));
 vi.mock("next/navigation", () => ({ redirect: mock.redirect }));
 vi.mock("../../../features/admin/pipeline/run", async (original) => ({ ...await original<object>(), runPipeline: mock.runPipeline, getPipelineOptions: mock.getPipelineOptions, getVoiceOptions: mock.getVoiceOptions }));
 vi.mock("../../../features/admin/content-dir", async (original) => ({ ...await original<object>(), readLesson: mock.readLesson }));
-vi.mock("../../../features/admin/pipeline/runs", () => ({ startScriptRun: mock.startScriptRun, startAudioRun: mock.startAudioRun }));
-import { approveAudio, approveScript, previewVoice, saveBrief, saveScript, startAudio, startScript } from "./actions";
+vi.mock("../../../features/admin/pipeline/runs", () => ({ startScriptRun: mock.startScriptRun, startAudioRun: mock.startAudioRun, startAnnotateRun: mock.startAnnotateRun }));
+import { startAnnotate, saveAnnotations, approveAnnotations, approveAudio, approveScript, previewVoice, saveBrief, saveScript, startAudio, startScript } from "./actions";
 const idle = { status: "idle" } as const;
 function form(extra: Record<string, string> = {}) {
   const data = new FormData();
@@ -93,4 +93,38 @@ it("preview kiểm file trả về và approve cần ba checkbox, người duy�
   expect(await approveAudio(idle, audioForm())).toMatchObject({ error: "Đánh dấu đủ 3 mục kiểm tra nghe trước khi duyệt." });
   await approveAudio(idle, audioForm({ check0: "1", check1: "1", check2: "1", by: "forged", reason: "đã nghe" }));
   expect(mock.runPipeline.mock.calls.at(-1)?.[0]).toEqual(expect.arrayContaining(["audio-approve", "lesson", "--json", "--by", "admin@example.com", "--accept-warnings", "đã nghe"]));
+});
+
+it("chú thích kiểm admin và cờ local trước khi gọi pipeline", async () => {
+  for (const action of [startAnnotate, saveAnnotations, approveAnnotations]) {
+    mock.requireAdmin.mockRejectedValueOnce(new Error("redirect"));
+    await expect(action(idle, form())).rejects.toThrow("redirect");
+  }
+  vi.stubEnv("NOIDI_ADMIN_PIPELINE", "0");
+  for (const action of [startAnnotate, saveAnnotations, approveAnnotations]) expect(await action(idle, form())).toMatchObject({ error: "Chỉ chạy được ở máy local." });
+  expect(mock.runPipeline).not.toHaveBeenCalled(); expect(mock.startAnnotateRun).not.toHaveBeenCalled();
+});
+it("chú thích yêu cầu audio đã duyệt và kiểm model/provider", async () => {
+  expect(await startAnnotate(idle, form())).toMatchObject({ error: "Duyệt audio trước khi tạo chú thích." });
+  expect(await startAnnotate(idle, form({ model: "--bad" }))).toMatchObject({ status: "error" });
+  expect(await startAnnotate(idle, form({ provider: "unknown" }))).toMatchObject({ status: "error" });
+  expect(mock.startAnnotateRun).not.toHaveBeenCalled();
+  mock.readLesson.mockResolvedValueOnce({ kind: "ok", data: { audio: "approved" } });
+  mock.startAnnotateRun.mockResolvedValueOnce({ ok: true });
+  await startAnnotate(idle, form({ overwrite: "1" }));
+  expect(mock.startAnnotateRun).toHaveBeenCalledWith(expect.any(String), "lesson", { provider: "gemini", model: "gemini-3.5-flash", effort: "medium", overwriteManual: true });
+});
+it("lưu chú thích dựng JSON và checkbox vắng là false", async () => {
+  const data = form({ "vi:s1": "Chào", "wordCount:s1": "1", "ipa:s1:0": "haɪ", "weak:s1:0": "1" });
+  data.append("segmentIds", "s1");
+  for (const [key, value] of Object.entries({ vocabTerm: "Hi", vocabIpa: "haɪ", vocabVi: "Chào", vocabSegment: "s1" })) data.append(key, value);
+  expect(await saveAnnotations(idle, data)).toEqual({ status: "saved" });
+  expect(mock.runPipeline).toHaveBeenCalledWith(expect.arrayContaining(["annotate-save", "--json"]), { segments: [{ id: "s1", vi: "Chào", words: [{ ipa: "haɪ", weak: true, linkNext: false, confirmed: false }] }], vocab: [{ term: "Hi", ipa: "haɪ", vi: "Chào", segmentId: "s1" }] });
+  for (const count of ["0", "201", "1.5", "NaN"]) { data.set("wordCount:s1", count); expect(await saveAnnotations(idle, data)).toMatchObject({ error: "Dữ liệu chú thích không hợp lệ." }); }
+});
+it("duyệt chú thích cần ba mục và giữ issues từ CLI", async () => {
+  expect(await approveAnnotations(idle, form())).toMatchObject({ error: "Đánh dấu đủ 3 mục kiểm tra trước khi duyệt." });
+  const issues = [{ message: "Thiếu IPA" }]; mock.runPipeline.mockResolvedValueOnce({ ok: false, error: "Còn vấn đề", issues });
+  expect(await approveAnnotations(idle, form({ check0: "1", check1: "1", check2: "1" }))).toMatchObject({ issues });
+  expect(mock.runPipeline.mock.calls.at(-1)?.[0]).toEqual(expect.arrayContaining(["annotate-approve", "--by", "admin@example.com"]));
 });
