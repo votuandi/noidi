@@ -3,6 +3,7 @@ id: E03-US03
 status: implemented
 implementer: codex
 updated: 2026-11-08
+pr: https://github.com/votuandi/noidi/pull/21
 ---
 
 # Cooking · E03-US03 · Phụ đề nhiều chế độ và chữ chạy theo từ
