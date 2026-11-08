@@ -1,4 +1,7 @@
 import "server-only";
+import { lessonMediaUrl } from "@/lib/storage/objects";
+import { segmentsFromPayload, type PlayerLesson } from "../player/controls";
+import { choosePreviewSource, localSegments } from "./preview";
 import { readFile, lstat } from "node:fs/promises";
 import path from "node:path";
 import { parse } from "yaml";
@@ -191,4 +194,38 @@ export async function getAudioTab(slug: string) {
   return { lesson, active: runs.active, history: runs.history.filter((r): r is AudioRunEntry => r.kind === "audio"),
     audio, audioState: audioState(raw, audio, script, hasM4a), scriptState: lesson.kind === "ok" ? lesson.data.script : "missing" as const,
     voiceOptions, enabled };
+}
+
+export type PreviewResult = { kind: "ok"; source: "local" | "db"; dbStatus: LessonStatus | null; hasOther: boolean; lesson: PlayerLesson | null } | { kind: "not-found" } | { kind: "error" };
+export async function getPreviewLesson(slug: string, requested: "db" | null): Promise<PreviewResult> {
+  const admin = await requireAdmin(isValidSlug(slug) ? `/admin/lessons/${slug}/preview` : "/admin/lessons");
+  if (!isValidSlug(slug)) return { kind: "not-found" };
+  try {
+    const [local, stored] = await Promise.all([
+      getProductionLesson(slug),
+      withUser(admin, async db => {
+        const lesson = await db.one<Tables<"lesson">>("select * from public.lesson where slug = $1", [slug]);
+        const content = lesson ? await db.one<{ payload: unknown }>("select payload from public.lesson_content where lesson_id = $1 and version = $2", [lesson.id, lesson.version]) : null;
+        return { lesson, content };
+      }),
+    ]);
+    const source = choosePreviewSource({ requested, hasLocal: local.kind === "ok", hasDb: stored.lesson !== null });
+    if (!source) return { kind: "not-found" };
+    const dbStatus = stored.lesson ? parseStatusFilter(stored.lesson.status) : null;
+    let lesson: PlayerLesson | null = null;
+    if (source === "local" && local.kind === "ok") {
+      const tab = await getAudioTab(slug);
+      if (tab.audio && tab.audioState !== "missing" && tab.audioState !== "invalid") {
+        const segments = localSegments(tab.audio.lines, local.data.scriptData?.speakers ?? local.data.brief?.speakers ?? []);
+        if (segments.length) lesson = { slug, title: local.data.title ?? slug, audioUrl: `/admin/lessons/${slug}/audio/file/audio.m4a?v=${encodeURIComponent(tab.audio.createdAt)}`, durationMs: tab.audio.durationMs, segments };
+      }
+    } else if (stored.lesson) {
+      const segments = segmentsFromPayload(stored.content?.payload);
+      const media = stored.lesson.media;
+      if (segments && media && typeof media === "object" && !Array.isArray(media) && typeof media.audio === "string") {
+        try { lesson = { slug, title: stored.lesson.title, audioUrl: lessonMediaUrl(media.audio), durationMs: stored.lesson.duration_ms, segments }; } catch { /* Media không hợp lệ → không có audio. */ }
+      }
+    }
+    return { kind: "ok", source, dbStatus, hasOther: local.kind === "ok" && stored.lesson !== null, lesson };
+  } catch { return { kind: "error" }; }
 }
