@@ -1,8 +1,10 @@
 """Sửa chữ và timestamp, giữ nguyên audio và biên câu."""
 import re
 from copy import deepcopy
-from .audio import WORD
 from .approval import content_hash
+
+# Chữ/số Unicode như phía web (\p{L}\p{N}); WORD của audio.py chỉ nhận ASCII.
+WORD = re.compile(r"[^\W_]")
 
 SHAPE = "Dữ liệu sửa không hợp lệ."
 

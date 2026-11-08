@@ -3,6 +3,7 @@ import { refresh } from "next/cache";
 import { validateLesson } from "@noidi/lesson-schema";
 import { requireAdmin } from "@/lib/auth/session";
 import { pgError, withUser } from "@/lib/db";
+import { adminCopy } from "../../../../../content/admin";
 import { playerCopy } from "../../../../../content/player";
 import { pipelineEnabled } from "../../../../../features/admin/pipeline/flag";
 import { contentRoot, runPipeline } from "../../../../../features/admin/pipeline/run";
@@ -39,6 +40,7 @@ export async function saveTranscript(input: unknown): Promise<SaveTranscriptResu
     return result;
   } catch (error) {
     const pg = pgError(error);
-    return { ok: false, error: pg.code === "P0001" && pg.message === "stale_version" ? errors.stale : errors.shape };
+    // Lỗi nghiệp vụ của RPC (P0001) khác stale → dữ liệu sửa; lỗi kết nối/khác → báo DB.
+    return { ok: false, error: pg.code === "P0001" ? pg.message === "stale_version" ? errors.stale : errors.shape : adminCopy.databaseError };
   }
 }

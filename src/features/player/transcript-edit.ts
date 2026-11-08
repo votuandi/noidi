@@ -30,7 +30,7 @@ export function editIssues(edit: TranscriptEdit, bounds: { startMs: number; endM
   return issues;
 }
 export function issueMessage(issue: EditIssue, ctx: { word: string; sentence: number }): string {
-  return playerCopy.edit.errors[issue.code].replace("{t}", ctx.word).replace("{n}", String(ctx.sentence));
+  return playerCopy.edit.errors[issue.code].replace("{t}", () => ctx.word).replace("{n}", () => String(ctx.sentence));
 }
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 export function parseSaveTranscriptInput(value: unknown): SaveTranscriptInput | null {

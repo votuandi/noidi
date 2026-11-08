@@ -55,6 +55,12 @@ def test_invalid(transcript, case, message):
     with pytest.raises(ValueError, match=message): apply_transcript_edits(transcript, value)
 
 
+def test_rejects_added_non_ascii_word(transcript):
+    value = data(transcript)
+    value["segments"][0]["text"] += " café"
+    with pytest.raises(ValueError, match="phải chứa đủ"): apply_transcript_edits(transcript, value)
+
+
 def test_locked(transcript, tmp_path, monkeypatch):
     from noidi_pipeline.lesson.runs import RunLocked
     monkeypatch.setattr(cli, "ENV_LOCAL_PATH", tmp_path / "absent.env")
