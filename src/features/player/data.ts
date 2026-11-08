@@ -1,9 +1,10 @@
+import { sortCards, vocabFromPayload, type VocabCard } from "../vocab/cards";
 import "server-only";
 import { withUser } from "@/lib/db";
 import { lessonMediaUrl } from "@/lib/storage/objects";
 import { segmentsFromPayload, type PlayerLesson } from "./controls";
 
-type LearnResult = { kind: "ok"; lesson: PlayerLesson; positionMs: number; version: number } | { kind: "not-found" } | { kind: "error" };
+type LearnResult = { kind: "ok"; lesson: PlayerLesson; positionMs: number; version: number; vocab: VocabCard[]; savedTerms: string[]; hasProgress: boolean } | { kind: "not-found" } | { kind: "error" };
 export async function getLearnLesson(userId: string, slug: string): Promise<LearnResult> {
   if (slug.length > 80 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return { kind: "not-found" };
   try {
@@ -14,12 +15,15 @@ export async function getLearnLesson(userId: string, slug: string): Promise<Lear
       ]);
       if (!lesson) return { kind: "not-found" };
       const version = progress && progress.completed_at === null && progress.content_version !== null ? progress.content_version : lesson.version;
-      const content = await db.one<{ payload: unknown }>("select payload from public.lesson_content where lesson_id = $1 and version = $2", [lesson.id, version]);
+      const [content, saved] = await Promise.all([
+        db.one<{ payload: unknown }>("select payload from public.lesson_content where lesson_id = $1 and version = $2", [lesson.id, version]),
+        db.query<{ term: string }>("select term from public.vocab_item where user_id = $1 and lesson_id = $2", [userId, lesson.id]),
+      ]);
       const segments = segmentsFromPayload(content?.payload);
       if (!lesson || !segments || typeof lesson.media?.audio !== "string") return { kind: "not-found" };
       let audioUrl: string;
       try { audioUrl = lessonMediaUrl(lesson.media.audio); } catch { return { kind: "not-found" }; }
-      return { kind: "ok", lesson: { slug: lesson.slug, title: lesson.title, durationMs: lesson.duration_ms, audioUrl, ...segments }, positionMs: progress?.position_ms ?? 0, version };
+      return { kind: "ok", lesson: { slug: lesson.slug, title: lesson.title, durationMs: lesson.duration_ms, audioUrl, ...segments }, positionMs: progress?.position_ms ?? 0, version, vocab: sortCards(vocabFromPayload(content?.payload), segments.segments.map(s => s.id)), savedTerms: saved.map(v => v.term), hasProgress: progress !== null };
     });
   } catch { return { kind: "error" }; }
 }

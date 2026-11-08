@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { annotatedSegments, annotationState, parseAnnotations, transcriptHash, manualCount, reviewWords, usableForPreview } from "./annotation-state";
+import { annotatedVocab, annotatedSegments, annotationState, parseAnnotations, transcriptHash, manualCount, reviewWords, usableForPreview } from "./annotation-state";
 const lines = [{ id: "s1", speaker: "A", text: "Hi", startMs: 0, endMs: 90, words: [{ t: "Hi", s: 0, e: 90 }] }];
 const raw = { transcriptSha256: transcriptHash(lines), generator: { provider: "fake", model: "fake", effort: "medium", createdAt: "now", inputTokens: 0, outputTokens: 0 },
   segments: [{ id: "s1", vi: "Chào", viManual: true, words: [{ t: "Hi", ipa: "ˈhaɪ", ipaSource: "llm", weak: false, linkNext: false, manual: [] }] }], vocab: [], vocabManual: false, status: "draft" };
@@ -31,4 +31,11 @@ it("phân biệt chú thích cũ khi số câu/từ đổi với file hỏng cù
 it("preview không trộn chú thích cũ, hỏng hoặc thiếu", () => {
   expect(["draft", "approved", "modified"].every((state) => usableForPreview(state as never))).toBe(true);
   expect(["stale", "invalid", "missing"].some((state) => usableForPreview(state as never))).toBe(false);
+});
+
+it("preview giữ nghĩa từ mới và chỉ giữ khoảng thời gian hợp lệ", () => {
+  const view = parseAnnotations(raw)!;
+  const vocab = { term: "Hi", ipa: "haɪ", vi: "Xin chào mới", segmentId: "s1", startMs: 0, endMs: 90 };
+  view.vocab = [vocab, { ...vocab, startMs: null, endMs: null }, { ...vocab, startMs: 100 }, { ...vocab, endMs: 0 }, { ...vocab, endMs: Infinity }];
+  expect(annotatedVocab(view)).toEqual([vocab, ...Array.from({ length: 4 }, () => ({ ...vocab, startMs: null, endMs: null }))]);
 });

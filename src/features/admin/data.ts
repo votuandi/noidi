@@ -1,3 +1,4 @@
+import { sortCards, vocabFromPayload, type VocabCard } from "../vocab/cards";
 import { playerCopy } from "../../content/player";
 import "server-only";
 import { lessonMediaUrl } from "@/lib/storage/objects";
@@ -7,7 +8,7 @@ import { readFile, lstat } from "node:fs/promises";
 import path from "node:path";
 import { parse } from "yaml";
 import { scriptState } from "./script-state";
-import { annotationState, parseAnnotations, annotatedSegments, usableForPreview } from "./annotation-state";
+import { annotationState, parseAnnotations, annotatedSegments, annotatedVocab, usableForPreview } from "./annotation-state";
 import { audioState, parseAudioTranscript } from "./audio-state";
 import type { ScriptView } from "./content-dir";
 import { readRunState } from "./pipeline/runs";
@@ -214,7 +215,7 @@ export async function getCaptionsTab(slug: string) {
     annotationState: annotationState(raw, annotations, audio?.lines ?? null), options, enabled };
 }
 
-export type PreviewResult = { kind: "ok"; source: "local" | "db"; dbStatus: LessonStatus | null; hasOther: boolean; lesson: PlayerLesson | null; base: string; version: number | null; edit: { canSave: boolean; reason: string | null } } | { kind: "not-found" } | { kind: "error" };
+export type PreviewResult = { kind: "ok"; source: "local" | "db"; dbStatus: LessonStatus | null; hasOther: boolean; lesson: PlayerLesson | null; vocab: VocabCard[]; base: string; version: number | null; edit: { canSave: boolean; reason: string | null } } | { kind: "not-found" } | { kind: "error" };
 export async function getPreviewLesson(slug: string, requested: "db" | null): Promise<PreviewResult> {
   const admin = await requireAdmin(isValidSlug(slug) ? `/admin/lessons/${slug}/preview` : "/admin/lessons");
   if (!isValidSlug(slug)) return { kind: "not-found" };
@@ -231,6 +232,7 @@ export async function getPreviewLesson(slug: string, requested: "db" | null): Pr
     if (!source) return { kind: "not-found" };
     const dbStatus = stored.lesson ? parseStatusFilter(stored.lesson.status) : null;
     let lesson: PlayerLesson | null = null;
+    let vocab: VocabCard[] = [];
     let base = String(stored.lesson?.version ?? "");
     let edit = { canSave: true, reason: null as string | null };
     if (source === "local" && local.kind === "ok") {
@@ -241,6 +243,7 @@ export async function getPreviewLesson(slug: string, requested: "db" | null): Pr
         const speakers = local.data.scriptData?.speakers ?? local.data.brief?.speakers ?? [];
         const annotated = tab.annotations !== null && usableForPreview(tab.annotationState);
         const segments = annotated ? annotatedSegments(tab.audio.lines, speakers, tab.annotations!) : localSegments(tab.audio.lines, speakers);
+        if (annotated && segments.length) vocab = sortCards(annotatedVocab(tab.annotations!), segments.map(s => s.id));
         if (segments.length) lesson = { slug, title: local.data.title ?? slug, audioUrl: `/admin/lessons/${slug}/audio/file/audio.m4a?v=${encodeURIComponent(tab.audio.createdAt)}`, durationMs: tab.audio.durationMs, annotated, segments };
       }
     } else if (stored.lesson) {
@@ -250,6 +253,7 @@ export async function getPreviewLesson(slug: string, requested: "db" | null): Pr
         try { lesson = { slug, title: stored.lesson.title, audioUrl: lessonMediaUrl(media.audio), durationMs: stored.lesson.duration_ms, ...segments }; } catch { /* Media không hợp lệ → không có audio. */ }
       }
     }
-    return { kind: "ok", source, dbStatus, hasOther: local.kind === "ok" && stored.lesson !== null, lesson, base, version: source === "db" ? stored.lesson!.version : null, edit };
+    if (source === "db" && lesson) vocab = sortCards(vocabFromPayload(stored.content?.payload), lesson.segments.map(s => s.id));
+    return { kind: "ok", source, dbStatus, hasOther: local.kind === "ok" && stored.lesson !== null, lesson, vocab, base, version: source === "db" ? stored.lesson!.version : null, edit };
   } catch { return { kind: "error" }; }
 }
