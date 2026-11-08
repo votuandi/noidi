@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rmsDb, noiseLevelDb, voiceLevelDb, detectLoopback, summarize, modeAvailability, deviceSnapshot, sameDevices, deviceChanged, serializeCheck, parseCheck, micErrorKind, VOICE_CONSTRAINTS } from "./mic-check";
+import { rmsDb, noiseLevelDb, voiceLevelDb, detectLoopback, summarize, modeAvailability, deviceSnapshot, sameDevices, deviceChanged, changedDuringCheck, serializeCheck, parseCheck, micErrorKind, VOICE_CONSTRAINTS } from "./mic-check";
 const result = summarize({ noiseFrames: [-60], voiceFrames: [-20], loopback: false });
 const devices = { labels: "audioinput:Built-in Microphone" };
 describe("mic check", () => {
@@ -42,6 +42,10 @@ describe("mic check", () => {
     expect(deviceChanged(devices, devices)).toBe(false);
     expect(deviceChanged(devices, { labels: "" })).toBe(true);
     expect(deviceChanged(devices, { labels: "audioinput:AirPods" })).toBe(true);
+    expect(changedDuringCheck(devices, devices)).toBe(false);
+    expect(changedDuringCheck(devices, { labels: "" })).toBe(false);
+    expect(changedDuringCheck({ labels: "" }, devices)).toBe(false);
+    expect(changedDuringCheck(devices, { labels: "audioinput:AirPods" })).toBe(true);
     expect(sameDevices(devices, { labels: "audioinput:AirPods" })).toBe(false);
   });
   it("validates stored results without throwing", () => {

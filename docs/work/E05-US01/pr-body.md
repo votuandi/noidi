@@ -41,7 +41,8 @@ Khối Shadowing kiểm ở 375/768/1280 px (chưa kiểm tra, đang kiểm tra,
 
 - **Ngưỡng chưa hiệu chỉnh bằng thiết bị thật** — cần thử laptop (loa/tai nghe có dây/Bluetooth) và iPhone thật. Thử qua link staging chưa làm được (staging là E08-US01).
 - Micro giả của Chrome tự phát bíp nên e2e không khẳng định nhãn cụ thể từ micro; nhãn "Đang dùng loa" kiểm bằng unit + kết quả lưu trong phiên.
-- Khi chưa có quyền micro được lưu, trình duyệt ẩn tên thiết bị: tải lại trang sau khi đổi tai nghe vẫn hiện kết quả cũ (đổi trong lúc trang mở thì bắt được).
+- Khi chưa có quyền micro được lưu, trình duyệt ẩn tên thiết bị: tải lại trang sau khi đổi tai nghe vẫn hiện kết quả cũ (đổi trong lúc trang mở thì luôn bắt kiểm lại).
+- Chưa xác minh trình duyệt có thật sự tắt `echoCancellation` cho luồng thử bíp (iOS Safari): nếu không, loa có thể bị nhận nhầm là tai nghe — kiểm trên iPhone thật; cần thì thêm trạng thái "không xác định" ở story sau.
 
 ### Trước khi merge
 
@@ -50,6 +51,6 @@ Khối Shadowing kiểm ở 375/768/1280 px (chưa kiểm tra, đang kiểm tra,
 
 ### Review
 
-Đang chờ.
+**approved** sau 2 vòng (`story-reviewer`): vòng 1 có 1 major (bỏ qua `devicechange` khi trình duyệt ẩn tên thiết bị) + 4 minor (AudioContext bị treo trước bíp, focus/live region, audio bài phát lại giữa lúc đo, đổi thiết bị giữa lượt) — đã sửa; vòng 2 có 1 major do bản sửa gây ra (Safari ẩn tên sau khi dừng micro → luôn `stale`) — đã sửa. Hoãn: 2 nit (ngưỡng bíp theo xung, tách dòng dài). Chi tiết: [review.md](https://github.com/votuandi/noidi/blob/story/e05-us01-kiem-tra-micro-va-tai-nghe/docs/work/E05-US01/review.md).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)

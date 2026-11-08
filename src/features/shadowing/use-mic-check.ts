@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { MIC_CHECK, VOICE_CONSTRAINTS, LOOPBACK_CONSTRAINTS, STORAGE_KEY, rmsDb, detectLoopback, summarize, deviceSnapshot, sameDevices, deviceChanged, serializeCheck, parseCheck, micErrorKind, type MicCheckResult, type StoredCheck } from "./mic-check";
+import { MIC_CHECK, VOICE_CONSTRAINTS, LOOPBACK_CONSTRAINTS, STORAGE_KEY, rmsDb, detectLoopback, summarize, deviceSnapshot, sameDevices, deviceChanged, changedDuringCheck, serializeCheck, parseCheck, micErrorKind, type MicCheckResult, type StoredCheck } from "./mic-check";
 
 export type MicPhase = "idle" | "requesting" | "noise" | "voice" | "beep" | "done" | "stale" | "denied" | "no-device" | "unavailable" | "error";
 export function useMicCheck(): { phase: MicPhase; result: MicCheckResult | null; level: number; start: () => void } {
@@ -162,13 +162,14 @@ export function useMicCheck(): { phase: MicPhase; result: MicCheckResult | null;
         }
         const window = await measure(beep.pulses * beep.pulseMs + (beep.pulses - 1) * beep.gapMs + beep.tailMs, readBin, false);
         if (!alive()) return;
+        // Liệt kê khi micro còn mở: Safari ẩn tên thiết bị khi không còn thu âm.
+        const devices = deviceSnapshot(await navigator.mediaDevices.enumerateDevices());
+        if (!alive()) return;
         resources.current.stream?.getTracks().forEach(t => t.stop());
         await ctx.close();
         if (!alive()) return;
         const next = summarize({ noiseFrames, voiceFrames, loopback: detectLoopback(baseline, window) });
-        const devices = deviceSnapshot(await navigator.mediaDevices.enumerateDevices());
-        if (!alive()) return;
-        if (deviceChanged(before, devices)) { setPhase("stale"); return; }
+        if (changedDuringCheck(before, devices)) { setPhase("stale"); return; }
         const checkedAt = Date.now();
         stored.current = { v: 1, result: next, devices, checkedAt };
         try { sessionStorage.setItem(STORAGE_KEY, serializeCheck(next, devices, checkedAt)); } catch {}

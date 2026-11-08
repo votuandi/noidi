@@ -48,6 +48,8 @@ export function deviceSnapshot(devices: readonly Pick<MediaDeviceInfo, "kind" | 
 export function sameDevices(stored: DeviceSnapshot, current: DeviceSnapshot): boolean { return current.labels === "" || stored.labels === current.labels; }
 // Có sự kiện devicechange: không xác minh được (tên bị ẩn) thì coi như đã đổi — bắt kiểm lại an toàn hơn giữ kết quả cũ.
 export function deviceChanged(stored: DeviceSnapshot, current: DeviceSnapshot): boolean { return current.labels === "" || stored.labels !== current.labels; }
+// Trong một lượt kiểm: chỉ kết luận đã đổi khi cả hai lần đều thấy tên thiết bị; không so được thì vẫn lưu kết quả.
+export function changedDuringCheck(before: DeviceSnapshot, after: DeviceSnapshot): boolean { return before.labels !== "" && after.labels !== "" && before.labels !== after.labels; }
 export function serializeCheck(result: MicCheckResult, devices: DeviceSnapshot, now: number): string { return JSON.stringify({ v: 1, result, devices, checkedAt: now }); }
 export function parseCheck(raw: string | null): StoredCheck | null {
   try {
