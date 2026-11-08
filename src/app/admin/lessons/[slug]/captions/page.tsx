@@ -22,6 +22,7 @@ async function CaptionsTab({ params }: { params: Promise<{ slug: string }> }) {
   const view = data.annotations, audio = data.audio, options = data.options?.ok ? data.options : null;
   const speakers = lesson.scriptData?.speakers ?? lesson.brief?.speakers ?? [];
   const locked = data.audioState !== "approved";
+  const aligned = view && audio && view.segments.length === audio.lines.length && view.segments.every((s, i) => s.id === audio.lines[i].id && s.words.length === audio.lines[i].words.length);
   const audioUrl = `/admin/lessons/${slug}/audio/file/audio.m4a?v=${encodeURIComponent(audio?.createdAt ?? "")}`;
   return <LessonHeader slug={slug} current="captions">
     {data.active?.kind === "annotate" ? <RunningScript run={data.active} label={options?.providers.find((p) => p.name === data.active?.provider)?.label ?? data.active.provider} />
@@ -31,7 +32,8 @@ async function CaptionsTab({ params }: { params: Promise<{ slug: string }> }) {
             : data.options && !data.options.ok ? <StateNotice tone="error">{data.options.error}</StateNotice>
               : options ? <CaptionsRunPanel slug={slug} options={options} hasAnnotations={data.annotationState !== "missing"} manualCount={view ? manualCount(view) : 0} latest={data.history[0] ?? null} /> : null}
     {data.annotationState === "invalid" ? <StateNotice tone="error">{copy.invalid}</StateNotice> : data.annotationState === "missing" ? <StateNotice>{copy.missing}</StateNotice> : null}
-    {view && audio && data.annotationState !== "invalid" && data.active?.kind !== "annotate" ? <>
+    {data.annotationState === "stale" && !aligned ? <StateNotice>{copy.stale}</StateNotice> : null}
+    {aligned && view && audio && data.annotationState !== "invalid" && data.active?.kind !== "annotate" ? <>
       {data.annotationState === "stale" ? <StateNotice>{copy.stale}</StateNotice> : null}
       <AnnotationEditor key={view.generator.createdAt} slug={slug} view={view} audioUrl={audioUrl} editable={data.enabled && !data.active && !locked && data.annotationState !== "stale"} player={{ slug, title: lesson.title ?? slug, audioUrl, durationMs: audio.durationMs, annotated: true, segments: annotatedSegments(audio.lines, speakers, view) }} />
       {!data.active ? data.enabled && !locked ? <CaptionsApprovePanel slug={slug} state={data.annotationState} view={{ approval: view.approval }} /> : <CaptionsApprovalReadOnly slug={slug} state={data.annotationState} view={{ approval: view.approval }} /> : null}

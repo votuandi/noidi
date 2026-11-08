@@ -100,3 +100,31 @@ Chi tiết đạt (cả 3 khổ): không tràn ngang (scrollWidth = viewport); m
 - Không kiểm được (không tái tạo trong dữ liệu demo): ô "Ghi đè cả n chỗ", trạng thái khóa/stale/invalid/otherRun, đang lưu/lỗi lưu.
 
 Số chỗ lệch: nặng 0, nhẹ 2.
+
+## Codex · --review · 2026-11-08 15:23
+
+### Các bước đã xong (số bước + file đã đổi)
+
+Đã sửa phần liên quan bước 2, 4, 5, 7 trong 6 file:
+
+- `annotations.py`, `annotation-state.ts`
+- Trang `captions/page.tsx`
+- `test_lesson_annotations.py`, `test_lesson_annotate_cli.py`, `annotation-state.test.ts`
+
+### Lệnh xác minh (lint, types, test, schema, seed, skills, pipeline, build: đạt/lỗi, trích lỗi ngắn)
+
+- `node scripts/agents/verify.mjs lint types test schema seed skills pipeline`: **tất cả đạt**.
+- `timeout 90s node scripts/agents/verify.mjs build`: hết thời gian, mã `124`; **chưa xác minh được build**.
+- E2E: chưa chạy trong sandbox.
+
+### Chặn
+
+### Ghi chú cho reviewer
+
+- File hợp lệ nhưng transcript đổi số câu/từ được phân loại `stale`; file hỏng vẫn là `invalid`.
+- Khi cấu trúc câu/từ lệch, trang chỉ hiện thông báo cũ, không dựng editor/player theo chỉ số.
+- Không sửa các phát hiện minor/nit, không commit/push, không ghi `implement-report.md`.
+
+### Đã sửa theo review (số phát hiện → thay đổi)
+
+- **#1 →** sửa thứ tự kiểm tra cấu trúc/hash ở Python và TypeScript, giúp CLI giữ bản cũ để trộn sửa tay. Thêm test hồi quy xác nhận thêm từ/thêm câu vẫn giữ bản dịch và IPA tay của câu không đổi khi tạo lại.

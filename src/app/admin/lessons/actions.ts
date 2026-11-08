@@ -195,7 +195,7 @@ export async function saveAnnotations(_prev: ActionState, form: FormData): Promi
   if (counts.some((n) => !Number.isInteger(n) || n < 1 || n > 200)) return errorState("Dữ liệu chú thích không hợp lệ.");
   const terms = texts(form, "vocabTerm"), ipas = texts(form, "vocabIpa"), meanings = texts(form, "vocabVi"), refs = texts(form, "vocabSegment");
   const edits = {
-    segments: ids.map((id, j) => ({ id, vi: text(form, `vi:${id}`), words: Array.from({ length: counts[j] }, (_, i) => ({
+    segments: ids.map((id, j) => ({ id, vi: text(form, `vi:${id}`).replace(/\s+/g, " ").trim(), words: Array.from({ length: counts[j] }, (_, i) => ({
       ipa: text(form, `ipa:${id}:${i}`), weak: text(form, `weak:${id}:${i}`) === "1", linkNext: text(form, `link:${id}:${i}`) === "1", confirmed: text(form, `confirm:${id}:${i}`) === "1",
     })) })),
     vocab: terms.map((term, i) => ({ term, ipa: ipas[i] ?? "", vi: meanings[i] ?? "", segmentId: refs[i] ?? "" })),

@@ -46,6 +46,12 @@ def generate_annotations(transcript, script, generator, *, previous, overwrite_m
     for item in ann["vocab"]:
         item["vi"] = meanings.get(normalize(item["term"]), "")
     ann = merge(ann, previous, overwrite_manual)
+    for segment in ann["segments"]:
+        # Tính lại nối âm/dạng yếu theo IPA sau khi khôi phục sửa tay, giữ nguyên trường đã sửa tay.
+        kept = [{key: word[key] for key in word["manual"]} for word in segment["words"]]
+        connected_words(lines[segment["id"]]["text"], segment["words"])
+        for word, values in zip(segment["words"], kept):
+            word.update(values)
     annotated_lines = {s["id"]: dict(lines[s["id"]], words=[dict(tw, ipa=aw["ipa"]) for tw, aw in zip(lines[s["id"]]["words"], s["words"])])
                        for s in ann["segments"]}
     for i, item in enumerate(ann["vocab"]):

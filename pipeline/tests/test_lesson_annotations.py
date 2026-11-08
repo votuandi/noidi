@@ -106,3 +106,31 @@ def test_generation_and_fake(monkeypatch):
 
 def test_web_hash_fixture():
     assert transcript_hash({"lines": [{"id": "s1", "text": "Hi", "words": [{"t": "Hi", "s": 0, "e": 90}]}]}) == "f2370731b291920a3ddccb7fb1424119c0857a69ec419cda38f1fd6a738ff705"
+
+
+@pytest.mark.parametrize("change", ["word", "line", "remove-line"])
+def test_changed_transcript_structure_is_stale(tmp_path, change):
+    transcript, ann = fixture()
+    changed = deepcopy(transcript)
+    if change == "word":
+        changed["lines"][0]["text"] += " Today."
+        changed["lines"][0]["words"].append(dict(t="Today", s=500, e=590))
+    elif change == "line":
+        changed["lines"].append(dict(changed["lines"][0], id="s2"))
+    else:
+        changed["lines"] = []
+    path = tmp_path / "annotations.json"
+    path.write_text(json.dumps(ann))
+    assert annotation_state(tmp_path, changed) == "stale"
+    ann["transcriptSha256"] = transcript_hash(changed)
+    path.write_text(json.dumps(ann))
+    assert annotation_state(tmp_path, changed) == "invalid"
+
+
+@pytest.mark.parametrize("field,value", [("ipa", 42), ("manual", ["unknown"]), ("weak", "yes")])
+def test_malformed_annotation_stays_invalid_after_transcript_changes(tmp_path, field, value):
+    transcript, ann = fixture()
+    transcript["lines"] = []
+    ann["segments"][0]["words"][0][field] = value
+    (tmp_path / "annotations.json").write_text(json.dumps(ann))
+    assert annotation_state(tmp_path, transcript) == "invalid"

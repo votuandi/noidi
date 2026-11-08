@@ -41,8 +41,9 @@ export function transcriptHash(lines: AudioView["lines"]): string {
 }
 export function annotationState(raw: Record<string, unknown> | null, view: AnnotationView | null, lines: AudioView["lines"] | null): AnnotationState {
   if (!raw) return "missing";
-  if (!view || !lines || view.segments.length !== lines.length || view.segments.some((s, i) => s.id !== lines[i].id || s.words.length !== lines[i].words.length)) return "invalid";
+  if (!view || !lines) return "invalid";
   if (view.transcriptSha256 !== transcriptHash(lines)) return "stale";
+  if (view.segments.length !== lines.length || view.segments.some((s, i) => s.id !== lines[i].id || s.words.length !== lines[i].words.length)) return "invalid";
   if (view.status !== "approved") return "draft";
   return record(raw.approval) && raw.approval.sha256 === scriptContentHash(raw) ? "approved" : "modified";
 }
@@ -59,4 +60,9 @@ export function reviewWords(view: AnnotationView) {
 }
 export function manualCount(view: AnnotationView): number {
   return view.segments.reduce((n, s) => n + Number(s.viManual) + s.words.filter((w) => w.manual.length > 0).length, Number(view.vocabManual));
+}
+
+/** Preview chỉ trộn chú thích khớp transcript hiện tại (không trộn khi cũ/hỏng/thiếu). */
+export function usableForPreview(state: AnnotationState): boolean {
+  return state === "draft" || state === "approved" || state === "modified";
 }

@@ -99,23 +99,40 @@ def annotation_state(folder, transcript):
         ann = _read(folder)
         for key in ("transcriptSha256", "generator", "segments", "vocab", "vocabManual", "status"):
             ann[key]
-        if len(ann["segments"]) != len(transcript["lines"]):
+        if (not isinstance(ann["transcriptSha256"], str) or not isinstance(ann["segments"], list)
+                or not isinstance(ann["generator"], dict) or type(ann["vocabManual"]) is not bool
+                or ann["status"] not in {"draft", "approved"}):
             return "invalid"
-        for segment, line in zip(ann["segments"], transcript["lines"]):
-            if segment["id"] != line["id"] or len(segment["words"]) != len(line["words"]):
-                return "invalid"
-            if not isinstance(segment["vi"], str) or type(segment["viManual"]) is not bool:
+        generator = ann["generator"]
+        if (not all(isinstance(generator[k], str) for k in ("provider", "model", "effort", "createdAt"))
+                or any(type(generator[k]) is not int or generator[k] < 0 for k in ("inputTokens", "outputTokens"))):
+            return "invalid"
+        for segment in ann["segments"]:
+            if (not isinstance(segment, dict) or not isinstance(segment["id"], str)
+                    or not isinstance(segment["words"], list)
+                    or not isinstance(segment["vi"], str) or type(segment["viManual"]) is not bool):
                 return "invalid"
             for word in segment["words"]:
-                if (not all(isinstance(word[k], str) for k in ("t", "ipa", "ipaSource"))
+                if (not isinstance(word, dict) or not all(isinstance(word[k], str) for k in ("t", "ipa", "ipaSource"))
                         or word["ipaSource"] not in {"cmudict", "compound", "llm", "manual", "missing"}
                         or bool(word["ipa"]) == (word["ipaSource"] == "missing")
                         or any(type(word[k]) is not bool for k in ("weak", "linkNext"))
                         or not isinstance(word["manual"], list)
                         or any(k not in {"ipa", "weak", "linkNext"} for k in word["manual"])):
                     return "invalid"
+        if not isinstance(ann["vocab"], list):
+            return "invalid"
+        for item in ann["vocab"]:
+            times = (item["startMs"], item["endMs"])
+            if (not isinstance(item, dict) or not all(isinstance(item[k], str) for k in ("term", "ipa", "vi", "segmentId"))
+                    or not (times == (None, None) or all(type(t) is int and t >= 0 for t in times))):
+                return "invalid"
         if ann["transcriptSha256"] != transcript_hash(transcript):
             return "stale"
+        if len(ann["segments"]) != len(transcript["lines"]) or any(
+                segment["id"] != line["id"] or len(segment["words"]) != len(line["words"])
+                for segment, line in zip(ann["segments"], transcript["lines"])):
+            return "invalid"
         return approval_state(ann)
     except (AnnotationError, KeyError, TypeError, ValueError):
         return "invalid"

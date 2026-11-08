@@ -101,7 +101,7 @@ export function AnnotationEditor({ slug, view, audioUrl, editable, player }: {
           <label className="mt-3 block text-sm font-semibold"><span className="sr-only">{copy.translation(segment.id)}</span><textarea name={`vi:${segment.id}`} rows={2} maxLength={500} defaultValue={segment.vi} aria-describedby={!segment.vi.trim() ? `missing-${segment.id}` : undefined} className={`${input} py-3`} /></label>
           {!segment.vi.trim() ? <p id={`missing-${segment.id}`} className="flex items-center gap-2 text-sm text-bad"><CircleAlert aria-hidden className="size-4" />{copy.missingVi}</p> : null}
           <details className="mt-3"><summary className="min-h-11 cursor-pointer py-3 font-semibold">{copy.editWords}</summary><div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{segment.words.map((word, i) => <div key={i} className="rounded-xl bg-mist p-3">
-            <p className="font-semibold">{word.t}</p>{needsReview(word) ? <p className="text-sm text-ink-soft">Sửa ở mục Cần sửa tay</p> : <IpaInput word={word} id={segment.id} index={i} />}
+            <p className="font-semibold">{word.t}</p>{needsReview(word) ? <p className="text-sm text-ink-soft">{copy.editInReview}</p> : <IpaInput word={word} id={segment.id} index={i} />}
             <label className="flex min-h-11 items-center gap-3"><input type="checkbox" name={`weak:${segment.id}:${i}`} value="1" defaultChecked={word.weak} className="size-5 accent-azure" />{copy.weak}: {word.t}</label>
             <label className="flex min-h-11 items-center gap-3"><input type="checkbox" name={`link:${segment.id}:${i}`} value="1" defaultChecked={word.linkNext} className="size-5 accent-azure" />{copy.link}: {word.t}</label>
           </div>)}</div></details>

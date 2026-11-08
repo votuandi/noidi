@@ -49,6 +49,7 @@ export const adminCopy = {
     },
   },
   pipeline: {
+    overwroteManual: "Ghi đè sửa tay", reviewCount: (n: number) => `Cần sửa tay: ${n}`, tokens: (input: number, output: number) => `Token: vào ${input} · ra ${output}`,
     localOnly: "Chỉ chạy được ở máy local.",
     localHint: "Chỉ chạy được ở máy local. Đặt NOIDI_ADMIN_PIPELINE=1 trong .env.local rồi khởi động lại npm run dev.",
     noKeys: "Chưa có khóa nhà cung cấp nào. Thêm GEMINI_API_KEY (hoặc khóa khác) vào .env.local.",
@@ -87,6 +88,7 @@ export const adminCopy = {
     blocked: (n: number) => `Còn ${n} lỗi; sửa trước khi duyệt.`,
   },
   captionsTab: {
+    editInReview: "Sửa ở mục Cần sửa tay",
     locked: "Duyệt audio trước khi tạo chú thích.", openAudio: "Mở tab Audio",
     missing: "Chưa có chú thích. Chọn nhà cung cấp rồi bấm Tạo chú thích.",
     generate: "Tạo chú thích", regenerate: "Tạo lại chú thích", running: "Đang tạo chú thích…",

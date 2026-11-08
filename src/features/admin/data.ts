@@ -7,7 +7,7 @@ import { readFile, lstat } from "node:fs/promises";
 import path from "node:path";
 import { parse } from "yaml";
 import { scriptState } from "./script-state";
-import { annotationState, parseAnnotations, annotatedSegments } from "./annotation-state";
+import { annotationState, parseAnnotations, annotatedSegments, usableForPreview } from "./annotation-state";
 import { audioState, parseAudioTranscript } from "./audio-state";
 import type { ScriptView } from "./content-dir";
 import { readRunState } from "./pipeline/runs";
@@ -239,7 +239,7 @@ export async function getPreviewLesson(slug: string, requested: "db" | null): Pr
       edit = { canSave: tab.enabled && !tab.active, reason: !tab.enabled ? playerCopy.edit.errors.localOff : tab.active ? playerCopy.edit.errors.running : null };
       if (tab.audio && tab.audioState !== "missing" && tab.audioState !== "invalid") {
         const speakers = local.data.scriptData?.speakers ?? local.data.brief?.speakers ?? [];
-        const annotated = tab.annotations !== null && ["draft", "approved", "modified"].includes(tab.annotationState);
+        const annotated = tab.annotations !== null && usableForPreview(tab.annotationState);
         const segments = annotated ? annotatedSegments(tab.audio.lines, speakers, tab.annotations!) : localSegments(tab.audio.lines, speakers);
         if (segments.length) lesson = { slug, title: local.data.title ?? slug, audioUrl: `/admin/lessons/${slug}/audio/file/audio.m4a?v=${encodeURIComponent(tab.audio.createdAt)}`, durationMs: tab.audio.durationMs, annotated, segments };
       }
