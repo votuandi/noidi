@@ -435,3 +435,24 @@ def audio_approve(slug: str, by: Annotated[str, typer.Option()], root: RootOptio
     if json_mode:
         _emit({"ok": True, "state": "approved"})
     typer.echo("Audio đã duyệt.")
+
+
+@app.command(name="transcript-save")
+def transcript_save(slug: str, input_path: Annotated[str, typer.Option("--input")] = "-",
+                    root: RootOption = None, json_mode: Annotated[bool, typer.Option("--json")] = False):
+    """Lưu bản sửa phụ đề, yêu cầu duyệt lại audio khi nội dung đổi."""
+    from .transcript_edit import apply_transcript_edits
+    folder = _json_folder(slug, root)
+    _unlocked(folder, True)
+    try:
+        transcript = read_transcript(folder)
+        if transcript is None:
+            raise ValueError("Bài chưa có audio.")
+        data = _json_input() if input_path == "-" else json.loads(Path(input_path).read_text(encoding="utf-8"))
+        updated = apply_transcript_edits(transcript, data)
+        write_json_atomic(folder / "audio/transcript.json", updated)
+    except (ValueError, AudioError) as error:
+        _emit({"ok": False, "error": str(error)}, 2)
+    except OSError:
+        _emit({"ok": False, "error": "Không ghi được audio; kiểm tra quyền ghi."}, 2)
+    _emit({"ok": True})
