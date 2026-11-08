@@ -139,7 +139,7 @@ test("người học bị chặn preview; API từ chối Origin sai và bài nh
   await page.goto(`/admin/lessons/${slug}/preview`);
   await expect(page.getByRole("region", { name: "Trình phát bài nghe" })).toHaveCount(0);
   const origin = new URL(page.url()).origin;
-  const body = JSON.stringify({ slug, positionMs: 0 });
+  const body = JSON.stringify({ slug, positionMs: 0, version: 1 });
   expect((await page.request.post("/api/progress", { data: body })).status()).toBe(403);
   try {
     await setLessonStatus("draft");

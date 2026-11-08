@@ -58,6 +58,8 @@ Luôn kèm biểu tượng hoặc nhãn — không truyền đạt chỉ bằng 
 | `Phone` | `src/components/phone.tsx` | Khung điện thoại minh họa |
 | `Logo` | `src/components/logo.tsx` | |
 | `AdminPage` | `src/features/admin/components/admin-page.tsx` | Breadcrumb, tiêu đề và khoảng cách nội dung của trang admin |
+| `Captions` | `src/features/player/components/captions.tsx` | Khung phụ đề tự cuộn, tên người nói, song ngữ, từ sáng và chú thích; biến thể chọn từ khi sửa |
+| `TranscriptEditor` | `src/features/admin/components/transcript-editor.tsx` | Sửa chữ/timestamp, nghe từ/câu, kiểm lỗi và lưu phiên bản; dùng chung player |
 | `StateNotice` | `src/features/admin/components/state-notice.tsx` | Thông báo `info`/`error`, có icon, status/alert và hành động tùy chọn |
 | `ScriptBadge`, `StepBadge` | `src/features/admin/components/script-badge.tsx` | Nhãn trạng thái kịch bản và bước sản xuất; luôn có chữ và icon |
 
