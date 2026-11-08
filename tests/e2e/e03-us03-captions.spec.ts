@@ -106,7 +106,7 @@ test("admin tạo phiên bản, chặn chồng từ và giữ bản người h�
     await loginWithCode(page,adminEmail);
     await withDb(db=>db.query("insert into public.admin_user(user_id) select id from auth.users where email=$1",[adminEmail]));
     await page.goto(`/admin/lessons/${slug}/preview`);
-    await expect(page.getByText(/Bản trong DB.*phiên bản 1/)).toBeVisible();
+    await expect(page.getByText(/Bản trong DB.*phiên\sbản\s1/)).toBeVisible();
     await page.getByRole("button",{name:"Sửa timestamp",exact:true}).click();
     await page.getByRole("button",{name:"Yesterday",exact:true}).click();
     await page.getByRole("button",{name:"Cuối từ tiến 10 ms",exact:true}).click();
@@ -117,7 +117,7 @@ test("admin tạo phiên bản, chặn chồng từ và giữ bản người h�
     await text.fill(seed.segments[0].text);
     await page.getByRole("button",{name:"Lưu",exact:true}).click();
     await expect(page.getByRole("status").filter({hasText:"Đã lưu phiên bản 2."})).toBeVisible();
-    await expect(page.getByText(/Bản trong DB.*phiên bản 2/)).toBeVisible();
+    await expect(page.getByText(/Bản trong DB.*phiên\sbản\s2/)).toBeVisible();
     const versions=await withDb(async db=>(await db.query<{version:number; e:number}>("select version,(payload #>> '{segments,0,words,0,e}')::int as e from public.lesson_content where lesson_id=$1 order by version",[lessonId])).rows);
     expect(versions).toEqual([{version:1,e:720},{version:2,e:730}]);
     await page.locator('[data-caption-row="0"]').getByRole("button",{name:"I",exact:true}).click();
