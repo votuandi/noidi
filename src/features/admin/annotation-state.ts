@@ -1,3 +1,4 @@
+import type { VocabCard } from "../vocab/cards";
 import { createHash } from "node:crypto";
 import { canonicalJson, scriptContentHash } from "./script-state";
 import type { AudioView } from "./audio-state";
@@ -65,4 +66,11 @@ export function manualCount(view: AnnotationView): number {
 /** Preview chỉ trộn chú thích khớp transcript hiện tại (không trộn khi cũ/hỏng/thiếu). */
 export function usableForPreview(state: AnnotationState): boolean {
   return state === "draft" || state === "approved" || state === "modified";
+}
+
+export function annotatedVocab(view: AnnotationView): VocabCard[] {
+  return view.vocab.map(v => {
+    const valid = integer(v.startMs) && integer(v.endMs) && v.endMs > v.startMs;
+    return { term: v.term, ipa: v.ipa, vi: v.vi, segmentId: v.segmentId, startMs: valid ? v.startMs : null, endMs: valid ? v.endMs : null };
+  });
 }

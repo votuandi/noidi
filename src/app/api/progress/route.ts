@@ -1,28 +1,10 @@
+import { readLimited } from "../../../lib/http/read-limited";
 import { resolveAppOrigin } from "../../../lib/auth/origin";
 import { getCurrentUser } from "@/lib/auth/session";
 import { withUser } from "@/lib/db";
 import { parseProgressBody } from "../../../features/player/progress";
 
 const MAX_BYTES = 1024;
-/** Đọc body tối đa MAX_BYTES; vượt → null (không đọc hết body lớn vào bộ nhớ). */
-async function readLimited(request: Request): Promise<string | null> {
-  const declared = Number(request.headers.get("content-length"));
-  if (Number.isFinite(declared) && declared > MAX_BYTES) return null;
-  if (!request.body) return "";
-  const reader = request.body.getReader(), chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > MAX_BYTES) { await reader.cancel(); return null; }
-    chunks.push(value);
-  }
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-  return new TextDecoder().decode(bytes);
-}
 const reply = (status: number) => new Response(null, { status, headers: { "Cache-Control": "no-store" } });
 
 export async function POST(request: Request): Promise<Response> {
@@ -30,7 +12,7 @@ export async function POST(request: Request): Promise<Response> {
   if (expected === null || request.headers.get("origin") !== expected) return reply(403);
   const user = await getCurrentUser();
   if (!user) return reply(401);
-  const text = await readLimited(request);
+  const text = await readLimited(request, MAX_BYTES);
   if (text === null) return reply(413);
   const body = parseProgressBody(text);
   if (!body) {

@@ -32,6 +32,7 @@ test("điều khiển, phím tắt, vùng chạm và tiếp tục đúng câu", 
   await page.goto(`/lesson/${slug}`);
   await page.getByRole("link", { name: "Bắt đầu", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/lesson/${slug}/learn$`));
+  await page.getByRole("button", { name: "Bỏ qua", exact: true }).click();
   const player = page.getByRole("region", { name: "Trình phát bài nghe" });
   const audio = player.locator("audio");
   await player.getByRole("button", { name: "Phát", exact: true }).click();
@@ -119,6 +120,7 @@ test("admin xem bài DB published và draft mà không gửi tiến độ", asyn
   page.on("request", request => { if (new URL(request.url()).pathname === "/api/progress") requests.push(request.url()); });
   try {
     await page.goto(`/admin/lessons/${slug}/preview`);
+    await page.getByRole("button", { name: "Bỏ qua", exact: true }).click();
     await expect(page.getByText("Xem như người học · không lưu tiến độ", { exact: false })).toBeVisible();
     const player = page.getByRole("region", { name: "Trình phát bài nghe" });
     await player.getByRole("button", { name: "Phát", exact: true }).click();
@@ -130,6 +132,7 @@ test("admin xem bài DB published và draft mà không gửi tiến độ", asyn
     expect(requests).toEqual([]);
     await setLessonStatus("draft");
     await page.goto(`/admin/lessons/${slug}/preview?source=db`);
+    await page.getByRole("button", { name: "Bỏ qua", exact: true }).click();
     await expect(player).toBeVisible();
   } finally { await setLessonStatus("published"); await runAdminRole("revoke", email); }
 });
