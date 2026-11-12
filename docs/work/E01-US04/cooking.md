@@ -3,6 +3,7 @@ id: E01-US04
 status: implemented
 implementer: codex
 updated: 2026-11-12
+pr: https://github.com/votuandi/noidi/pull/24
 ---
 
 # Cooking · E01-US04 · Sinh bài test và đưa bài lên (tab Bài test)
