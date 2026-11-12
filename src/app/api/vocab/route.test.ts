@@ -34,9 +34,13 @@ it.each(["lesson", "content", "term", "case"])("rejects unavailable %s without w
 it("inserts exact user, term and segment from the requested content version", async () => {
   const response = await POST(request()); expect(response.status).toBe(204); expect(response.headers.get("cache-control")).toBe("no-store"); expect(await response.text()).toBe("");
   expect(mock.withUser).toHaveBeenCalledWith(user, expect.any(Function));
-  expect(mock.one).toHaveBeenNthCalledWith(1, "select id from public.lesson where slug = $1 and status = 'published'", [body.slug]);
+  expect(mock.one).toHaveBeenNthCalledWith(1, "select id, coalesce(published_version, version) as published from public.lesson where slug = $1 and status = 'published'", [body.slug]);
   expect(mock.one).toHaveBeenNthCalledWith(2, "select payload from public.lesson_content where lesson_id = $1 and version = $2", ["lesson-id", 2]);
   expect(mock.query).toHaveBeenCalledWith("insert into public.vocab_item (user_id, term, lesson_id, segment_id) values ($1, $2, $3, $4) on conflict (user_id, lesson_id, term) do nothing", [user.id, "finished", "lesson-id", "s1"]);
+});
+it("rejects a content version newer than the published one", async () => {
+  mock.one.mockReset(); mock.one.mockResolvedValueOnce({ id: "lesson-id", published: 1 });
+  expect((await POST(request())).status).toBe(404); expect(mock.one).toHaveBeenCalledTimes(1); expect(mock.query).not.toHaveBeenCalled();
 });
 it("deletes only the current user's saved term", async () => {
   const response = await POST(request(JSON.stringify({ ...body, saved: false })));

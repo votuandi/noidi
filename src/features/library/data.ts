@@ -9,6 +9,7 @@ type LessonRow = {
   id: string; slug: string; title: string; situation: string | null; topic: string;
   cefr: string; accent: string; duration_ms: number; wpm: number;
 };
+// Metadata trên lesson luôn thuộc phiên bản đã xuất bản, kể cả khi có bản nháp mới.
 const columns = "id, slug, title, situation, topic, cefr, accent, duration_ms, wpm";
 function lessonBase(row: LessonRow): LibraryLessonBase | null {
   if (!CEFRS.includes(row.cefr as Cefr)) return null;

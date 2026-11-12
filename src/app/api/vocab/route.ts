@@ -23,8 +23,8 @@ export async function POST(request: Request): Promise<Response> {
   }
   try {
     return await withUser(user, async db => {
-      const lesson = await db.one<{ id: string }>("select id from public.lesson where slug = $1 and status = 'published'", [body.slug]);
-      if (!lesson) return reply(404);
+      const lesson = await db.one<{ id: string; published: number }>("select id, coalesce(published_version, version) as published from public.lesson where slug = $1 and status = 'published'", [body.slug]);
+      if (!lesson || body.version > lesson.published) return reply(404);
       const content = await db.one<{ payload: unknown }>("select payload from public.lesson_content where lesson_id = $1 and version = $2", [lesson.id, body.version]);
       const card = vocabFromPayload(content?.payload).find(v => v.term === body.term);
       if (!card) return reply(404);
