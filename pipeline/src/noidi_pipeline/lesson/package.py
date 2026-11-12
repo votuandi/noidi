@@ -1,0 +1,47 @@
+"""Build the shared lesson format from approved local artifacts."""
+from copy import deepcopy
+
+from ..schema import validate_lesson
+from .tests_workflow import tests_state
+
+
+class PackageError(Exception):
+    def __init__(self, message, issues=None):
+        super().__init__(message)
+        self.issues = issues or [message]
+
+
+def build_lesson(folder, brief, script, transcript, annotations, tests, issues):
+    if tests_state(folder,transcript)!='ok':
+        raise PackageError('Chưa có bài test hợp lệ cho audio hiện tại.')
+    errors=[i for i in issues if i['severity']=='error']
+    if errors:
+        raise PackageError(f'Bài test còn {len(errors)} lỗi; sửa trước khi đóng gói.',[i['message'] for i in errors])
+    counts={s['id']:0 for s in script['speakers']}
+    first=[]
+    for line in transcript['lines']:
+        if line['speaker'] not in first:first.append(line['speaker'])
+        counts[line['speaker']]+=len(line['words'])
+    primary=max(first,key=lambda sid:counts[sid])
+    accent=next(s['accent'] for s in script['speakers'] if s['id']==primary)
+    segments=[]
+    ann={s['id']:s for s in annotations['segments']}
+    for line in transcript['lines']:
+        a=ann[line['id']]
+        words=[]
+        for word,mark in zip(line['words'],a['words']):
+            value={k:word[k] for k in ('t','s','e')};value['ipa']=mark['ipa']
+            for k in ('weak','linkNext'):
+                if mark.get(k):value[k]=True
+            words.append(value)
+        segments.append(dict({k:line[k] for k in ('id','speaker','startMs','endMs','text')},vi=a['vi'],words=words,shadow=line['id'] in tests['shadow']))
+    by_id={s['id']:s for s in segments}
+    packed_tests={p:deepcopy(tests[p]) for p in ('mcq','gaps','dictation','summary')}
+    for q in packed_tests['mcq']:
+        q.pop('evidence',None);q.update(startMs=by_id[q['segmentId']]['startMs'],endMs=by_id[q['segmentId']]['endMs'])
+    for p in packed_tests['summary']['keyPoints']:p.pop('segmentIds',None)
+    lesson=dict(id=folder.name,title=brief.title,topic=brief.topic,focus=list(brief.focus),cefr=script['cefr'],accent=accent,durationMs=transcript['durationMs'],wpm=transcript['wpm'],source='original-tts',license='owned',media=dict(audio='audio.m4a',video=None),speakers=[{k:s[k] for k in ('id','name')} for s in script['speakers']],segments=segments,vocab=[{k:v[k] for k in ('term','ipa','vi','segmentId','startMs','endMs')} for v in annotations['vocab']],tests=packed_tests)
+    schema_errors=validate_lesson(lesson)
+    if schema_errors:
+        raise PackageError('Gói bài không đạt JSON Schema.',[f'{e.path}: {e.message}' for e in schema_errors])
+    return lesson

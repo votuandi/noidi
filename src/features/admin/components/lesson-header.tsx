@@ -10,7 +10,7 @@ import { StateNotice } from "./state-notice";
 export function LessonSection({ title, children }: { title: string; children: ReactNode }) {
   return <section><h2 className="font-display text-2xl font-bold text-ink">{title}</h2><div className="mt-4">{children}</div></section>;
 }
-export async function LessonHeader({ slug, current, children }: { slug: string; current: "brief" | "script" | "audio" | "captions"; children: ReactNode }) {
+export async function LessonHeader({ slug, current, children }: { slug: string; current: "brief" | "script" | "audio" | "captions" | "tests" | "publish"; children: ReactNode }) {
   const result = await getProductionLesson(slug);
   if (result.kind === "not-found") notFound();
   const title = result.kind === "ok" ? result.data.title ?? slug : slug;

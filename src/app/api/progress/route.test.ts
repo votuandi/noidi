@@ -9,7 +9,7 @@ beforeEach(() => {
   vi.resetAllMocks(); vi.stubEnv("APP_URL", "http://localhost:8050");
   mock.getCurrentUser.mockResolvedValue(user);
   mock.withUser.mockImplementation(async (_user, fn) => fn({ one: mock.one, query: mock.query }));
-  mock.one.mockResolvedValue({ id: "lesson-id", duration_ms: 100 });
+  mock.one.mockResolvedValue({ id: "lesson-id", duration_ms: 100, published: 1 });
 });
 it("checks Origin before session", async () => {
   for (const origin of [null, "https://evil.test"]) expect((await POST(request(undefined, origin))).status).toBe(403);
@@ -34,4 +34,10 @@ it("rejects unknown content version before writing progress", async () => {
  mock.one.mockResolvedValueOnce({id:"lesson-id",duration_ms:100}).mockResolvedValueOnce(null);
  expect((await POST(request())).status).toBe(400);
  expect(mock.query).not.toHaveBeenCalled();
+});
+
+it("rejects a content version newer than the published one", async () => {
+  mock.one.mockResolvedValueOnce({ id: "lesson-id", duration_ms: 100, published: 1 }).mockResolvedValueOnce({ "?column?": 1 });
+  expect((await POST(request(JSON.stringify({ slug: "a", positionMs: 10, version: 2 })))).status).toBe(400);
+  expect(mock.query).not.toHaveBeenCalled();
 });

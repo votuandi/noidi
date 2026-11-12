@@ -1,0 +1,137 @@
+"use client";
+
+import { startTransition, useActionState, useState } from "react";
+import { saveTests, startTests } from "@/app/admin/lessons/actions";
+import { Button } from "@/components/ui/button";
+import { buttonBase, buttonTones } from "@/components/ui/button-tones";
+import { adminCopy } from "@/content/admin";
+import type { ActionState } from "../pipeline/types";
+import { issuesFor, TESTS_PARTS, type Issue, type TestsEdits, type TestsPart } from "../tests-state";
+import { IssueList, RuleBadge } from "./rule-badge";
+import { StateNotice } from "./state-notice";
+
+const copy = adminCopy.testsTab;
+const field = "mt-1.5 min-h-11 w-full rounded-xl border border-ink/20 bg-white px-4 text-base text-ink disabled:opacity-60";
+const area = "mt-1.5 w-full rounded-xl border border-ink/20 bg-white px-4 py-3 text-base text-ink disabled:opacity-60";
+const card = "rounded-2xl border border-ink/10 p-5";
+const LETTERS = ["A", "B", "C", "D"];
+export type TestsSegment = { id: string; text: string; words: string[] };
+export type RegenParams = { provider: string; model: string; effort: string };
+type SectionProps<K extends TestsPart> = { value: TestsEdits[K]; onChange: (next: TestsEdits[K]) => void; segments: TestsSegment[]; issues: Issue[]; editable: boolean };
+
+const replaceAt = <T,>(list: T[], index: number, patch: Partial<T>) => list.map((item, i) => i === index ? { ...item, ...patch } : item);
+const countWords = (text: string) => text.trim() ? text.trim().split(/\s+/).length : 0;
+
+function SegmentSelect({ label, value, segments, disabled, onChange }: { label: string; value: string; segments: TestsSegment[]; disabled: boolean; onChange: (id: string) => void }) {
+  return <label className="block text-sm font-semibold text-ink">{label}<select value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} className={field}>
+    {segments.map((s) => <option key={s.id} value={s.id}>{copy.sentenceLabel(s.id, s.text)}</option>)}</select></label>;
+}
+function Heading({ id, part, issues, editable }: { id: string; part: TestsPart; issues: Issue[]; editable: boolean }) {
+  const own = issuesFor(issues, part, null);
+  return <div><div className="flex flex-wrap items-center gap-3"><h2 id={id} className="font-display text-2xl font-bold text-ink">{copy.sections[part]}</h2><RuleBadge issues={own} />
+    {editable ? <button type="submit" form={`regen-${part}`} className={`${buttonBase} ${buttonTones.outlineInk}`}>{copy.regeneratePart}</button> : null}</div><IssueList issues={own} /></div>;
+}
+function ItemTitle({ title, issues, part, id }: { title: string; issues: Issue[]; part: TestsPart; id: string }) {
+  const own = issuesFor(issues, part, id);
+  return <div><div className="flex flex-wrap items-center gap-2"><h3 className="text-base font-semibold text-ink">{title}</h3><RuleBadge issues={own} /></div><IssueList issues={own} /></div>;
+}
+
+function McqSection({ value, onChange, segments, issues, editable }: SectionProps<"mcq">) {
+  return <section aria-labelledby="tests-mcq" className="flex flex-col gap-4"><Heading id="tests-mcq" part="mcq" issues={issues} editable={editable} />
+    {value.map((q, i) => <div key={q.id} className={`${card} flex flex-col gap-4`}>
+      <ItemTitle title={`${q.id} · ${copy.mcqKinds[q.kind]}`} issues={issues} part="mcq" id={q.id} />
+      <label className="block text-sm font-semibold text-ink">{copy.questionKind}<select value={q.kind} disabled={!editable} className={field} onChange={(e) => onChange(replaceAt(value, i, { kind: e.target.value as typeof q.kind }))}>
+        {Object.entries(copy.mcqKinds).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></label>
+      <label className="block text-sm font-semibold text-ink">{copy.question}<textarea value={q.question} maxLength={300} rows={2} disabled={!editable} className={area} onChange={(e) => onChange(replaceAt(value, i, { question: e.target.value }))} /></label>
+      <fieldset className="grid gap-3 sm:grid-cols-2"><legend className="text-sm font-semibold text-ink">{copy.options}</legend>
+        {q.options.map((option, o) => <div key={o} className="flex items-center gap-2">
+          <label className="flex size-11 shrink-0 items-center justify-center"><input type="radio" name={`answer-${q.id}`} checked={q.answer === o} disabled={!editable} aria-label={copy.correct(LETTERS[o])} className="size-5 accent-azure" onChange={() => onChange(replaceAt(value, i, { answer: o }))} /></label>
+          <input value={option} maxLength={200} disabled={!editable} aria-label={copy.option(LETTERS[o])} className={`${field} mt-0`} onChange={(e) => onChange(replaceAt(value, i, { options: q.options.map((x, k) => k === o ? e.target.value : x) }))} /></div>)}
+      </fieldset>
+      <SegmentSelect label={copy.evidenceSegment} value={q.segmentId} segments={segments} disabled={!editable} onChange={(id) => onChange(replaceAt(value, i, { segmentId: id }))} />
+      <label className="block text-sm font-semibold text-ink">{copy.evidenceQuote}<input value={q.evidence} maxLength={300} disabled={!editable} className={field} onChange={(e) => onChange(replaceAt(value, i, { evidence: e.target.value }))} /></label>
+      {editable ? <div><Button tone="outlineInk" onClick={() => onChange(value.filter((_, k) => k !== i))}>{copy.removeQuestion}</Button></div> : null}
+    </div>)}</section>;
+}
+
+function GapsSection({ value, onChange, segments, issues, editable }: SectionProps<"gaps">) {
+  return <section aria-labelledby="tests-gaps" className="flex flex-col gap-4"><Heading id="tests-gaps" part="gaps" issues={issues} editable={editable} />
+    {value.map((g, i) => {
+      const words = segments.find((s) => s.id === g.segmentId)?.words ?? [];
+      return <div key={g.id} className={`${card} flex flex-col gap-4`}>
+        <ItemTitle title={g.id} issues={issues} part="gaps" id={g.id} />
+        <p lang="en" className="text-base text-ink">{words.slice(0, g.wordStart).join(" ")} <mark className="rounded-md bg-sun/60 px-1 text-ink">{words.slice(g.wordStart, g.wordStart + g.wordCount).join(" ")}</mark> {words.slice(g.wordStart + g.wordCount).join(" ")}</p>
+        <label className="block text-sm font-semibold text-ink">{copy.gapKind}<select value={g.kind} disabled={!editable} className={field} onChange={(e) => onChange(replaceAt(value, i, { kind: e.target.value as typeof g.kind }))}>
+          {Object.entries(copy.gapKinds).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></label>
+        <label className="block text-sm font-semibold text-ink">{copy.gapAnswers}<input defaultValue={g.answers.join(", ")} disabled={!editable} className={field}
+          onChange={(e) => onChange(replaceAt(value, i, { answers: e.target.value.split(",").map((a) => a.trim().slice(0, 60)).filter(Boolean).slice(0, 10) }))} /></label>
+        {editable ? <div><Button tone="outlineInk" onClick={() => onChange(value.filter((_, k) => k !== i))}>{copy.removeGap}</Button></div> : null}
+      </div>;
+    })}</section>;
+}
+
+function DictationSection({ value, onChange, segments, issues, editable }: SectionProps<"dictation">) {
+  return <section aria-labelledby="tests-dictation" className="flex flex-col gap-4"><Heading id="tests-dictation" part="dictation" issues={issues} editable={editable} />
+    {value.map((d, i) => <div key={d.id} className={`${card} flex flex-col gap-4`}>
+      <ItemTitle title={d.id} issues={issues} part="dictation" id={d.id} />
+      <SegmentSelect label={copy.dictationSegment} value={d.segmentId} segments={segments} disabled={!editable} onChange={(id) => onChange(replaceAt(value, i, { segmentId: id }))} />
+      <p className="text-sm text-ink-soft">{copy.wordCount(segments.find((s) => s.id === d.segmentId)?.words.length ?? 0)}</p>
+      {editable ? <div><Button tone="outlineInk" onClick={() => onChange(value.filter((_, k) => k !== i))}>{copy.removeSentence}</Button></div> : null}
+    </div>)}</section>;
+}
+
+function SummarySection({ value, onChange, issues, editable }: SectionProps<"summary">) {
+  const patch = (next: Partial<typeof value>) => onChange({ ...value, ...next });
+  return <section aria-labelledby="tests-summary" className="flex flex-col gap-4"><Heading id="tests-summary" part="summary" issues={issues} editable={editable} />
+    <div className={`${card} flex flex-col gap-4`}>
+      <label className="block text-sm font-semibold text-ink">{copy.summaryPrompt}<textarea value={value.prompt} maxLength={500} rows={3} disabled={!editable} className={area} onChange={(e) => patch({ prompt: e.target.value })} /></label>
+      <p className="text-sm text-ink-soft">{copy.writeIn(value.lang)}</p>
+      {value.keyPoints.map((p, i) => <div key={i} className="grid gap-3 sm:grid-cols-[1fr_auto_12rem]">
+        <label className="block text-sm font-semibold text-ink">{copy.keyPoint(i + 1)}<input value={p.text} maxLength={200} disabled={!editable} className={field} onChange={(e) => patch({ keyPoints: replaceAt(value.keyPoints, i, { text: e.target.value }) })} /></label>
+        <label className="block text-sm font-semibold text-ink">{copy.weight}<select value={p.weight} disabled={!editable} className={field} onChange={(e) => patch({ keyPoints: replaceAt(value.keyPoints, i, { weight: Number(e.target.value) }) })}>{[1, 2, 3].map((w) => <option key={w}>{w}</option>)}</select></label>
+        <label className="block text-sm font-semibold text-ink">{copy.relatedSegments}<input defaultValue={p.segmentIds.join(", ")} disabled={!editable} className={field} onChange={(e) => patch({ keyPoints: replaceAt(value.keyPoints, i, { segmentIds: e.target.value.split(/[\s,]+/).filter(Boolean) }) })} /></label>
+      </div>)}
+      <label className="block text-sm font-semibold text-ink">{copy.sample}<textarea value={value.sample} lang={value.lang} rows={5} disabled={!editable} className={area} onChange={(e) => patch({ sample: e.target.value })} /></label>
+      <p className="text-sm text-ink-soft">{copy.sampleCount(countWords(value.sample))}</p>
+    </div></section>;
+}
+
+function ShadowSection({ value, onChange, segments, issues, editable }: SectionProps<"shadow">) {
+  const toggle = (id: string, on: boolean) => onChange(segments.map((s) => s.id).filter((x) => x === id ? on : value.includes(x)));
+  return <section aria-labelledby="tests-shadow" className="flex flex-col gap-4"><Heading id="tests-shadow" part="shadow" issues={issues} editable={editable} />
+    <div className={`${card} flex flex-col`}>
+      {segments.map((s) => <label key={s.id} className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={value.includes(s.id)} disabled={!editable} className="size-5 shrink-0 accent-azure" onChange={(e) => toggle(s.id, e.target.checked)} /><span lang="en" className="text-base text-ink">{s.id} {s.text}</span></label>)}
+      <p className="mt-2 text-sm text-ink-soft">{copy.shadowCount(value.length)}</p>
+    </div></section>;
+}
+
+function RegenForms({ slug, params }: { slug: string; params: RegenParams }) {
+  const [state, action] = useActionState<ActionState, FormData>(startTests, { status: "idle" });
+  return <>{TESTS_PARTS.map((part) => <form key={part} id={`regen-${part}`} action={action}>
+    <input type="hidden" name="slug" value={slug} /><input type="hidden" name="part" value={part} /><input type="hidden" name="provider" value={params.provider} /><input type="hidden" name="model" value={params.model} /><input type="hidden" name="effort" value={params.effort} /><input type="hidden" name="overwrite" value="0" />
+  </form>)}{state.error ? <StateNotice tone="error">{state.error}</StateNotice> : null}</>;
+}
+
+export function TestsEditor({ slug, initial, segments, issues, editable, regen }: { slug: string; initial: TestsEdits; segments: TestsSegment[]; issues: Issue[]; editable: boolean; regen: RegenParams | null }) {
+  const [edits, setEdits] = useState<TestsEdits>(initial);
+  const [state, action, pending] = useActionState<ActionState, FormData>(saveTests, { status: "idle" });
+  const set = <K extends TestsPart>(part: K) => (next: TestsEdits[K]) => setEdits((prev) => ({ ...prev, [part]: next }));
+  const common = { segments, issues, editable };
+  return <div className="flex flex-col gap-8">
+    {/* onSubmit thay cho action={…}: React 19 tự reset form sau action, làm checkbox lệch state. */}
+    <form onSubmit={(event) => { event.preventDefault(); const data = new FormData(event.currentTarget); startTransition(() => action(data)); }} className="flex flex-col gap-8">
+      <input type="hidden" name="slug" value={slug} /><input type="hidden" name="payload" value={JSON.stringify(edits)} />
+      <McqSection value={edits.mcq} onChange={set("mcq")} {...common} />
+      <GapsSection value={edits.gaps} onChange={set("gaps")} {...common} />
+      <DictationSection value={edits.dictation} onChange={set("dictation")} {...common} />
+      <SummarySection value={edits.summary} onChange={set("summary")} {...common} />
+      <ShadowSection value={edits.shadow} onChange={set("shadow")} {...common} />
+      {editable ? <div className="flex flex-col gap-3">
+        {state.status === "error" && state.error ? <StateNotice tone="error">{state.error}</StateNotice> : null}
+        {state.status === "saved" ? <p role="status" className="text-base font-semibold text-good">{copy.saved}</p> : null}
+        <div><Button tone="blue" type="submit" disabled={pending}>{pending ? copy.saving : copy.save}</Button></div>
+      </div> : null}
+    </form>
+    {editable && regen ? <RegenForms slug={slug} params={regen} /> : null}
+  </div>;
+}

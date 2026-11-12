@@ -34,12 +34,14 @@ export type Database = {
       created_at: string;
       updated_at: string;
       situation: string | null;
+      published_version: number | null;
     };
     lesson_content: {
       lesson_id: string;
       version: number;
       payload: Json;
       created_at: string;
+      media: Json | null;
     };
     lesson_progress: {
       user_id: string;
