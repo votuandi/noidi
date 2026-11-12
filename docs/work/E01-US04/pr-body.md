@@ -45,11 +45,11 @@ Tab Bài test và Đưa lên kiểm ở 375/768/1280 px: không tràn ngang, kh�
 
 ### Trước khi merge
 
-- [ ] Review đạt (PR đã bỏ nháp) — không merge PR nháp
+- [x] Review đạt (PR đã bỏ nháp) — không merge PR nháp
 - [ ] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
 
 ### Review
 
-Chưa review.
+**approved** sau 2 vòng ([review.md](https://github.com/votuandi/noidi/blob/story/e01-us04-sinh-bai-test-va-dua-bai-len-tab-bai/docs/work/E01-US04/review.md)). Vòng 1: 1 major (luật tên riêng so với id người nói) + 2 minor đã sửa; hoãn 2 minor (stale theo chú thích; RLS `lesson_content` cho đọc bản chờ → backlog). Vòng 2: không phát hiện mới.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
