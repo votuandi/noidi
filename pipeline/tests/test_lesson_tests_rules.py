@@ -117,3 +117,22 @@ def test_bad_gap_kind(data,kind):
 def test_bad_answers(data,answers):
     data[0]['gaps'][0]['answers']=answers
     assert any(i['code']=='gap-answer' and i['itemId']=='g1' for i in run(data))
+
+
+def test_proper_noun_ignores_speaker_ids(data):
+    # Transcript thật chỉ có id người nói (A, B): mạo từ "a" không được tính là tên riêng.
+    g = data[0]['gaps'][0]
+    data[1]['lines'][0]['words'][5] = {'t': 'a'}
+    data[1].pop('speakers', None)
+    g.update(kind='proper-noun', answers=['a'])
+    issues = check_tests(*data, 'B1', [], speakers=['Priya', 'Minh'])
+    assert any(i['code'] == 'gap-kind' and i['itemId'] == 'g1' for i in issues)
+
+
+def test_proper_noun_accepts_speaker_name_at_sentence_start(data):
+    g = data[0]['gaps'][0]
+    data[1]['lines'][0]['words'][0] = {'t': 'Priya,'}
+    g.update(wordStart=0, kind='proper-noun', answers=['Priya,'])
+    issues = check_tests(*data, 'B1', [], speakers=['Priya'])
+    assert not any(i['code'] == 'gap-kind' and i['itemId'] == 'g1' for i in issues)
+    assert any(i['code'] == 'gap-kind' and i['itemId'] == 'g1' for i in check_tests(*data, 'B1', []))

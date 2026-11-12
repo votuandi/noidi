@@ -21,7 +21,7 @@ async function PublishTab({ params }: { params: Promise<{ slug: string }> }) {
   if (!lesson) return <LessonHeader slug={slug} current="publish">{null}</LessonHeader>;
   const captions = lesson.captions === "approved", pack = data.pack, packOk = !!pack?.ok;
   const messages = pack?.issues.map((i) => i.message) ?? [];
-  const testsOk = pack !== null && (packOk || !messages.some((m) => /bài test/i.test(m)));
+  const testsOk = captions && pack !== null && (packOk || !messages.some((m) => /bài test/i.test(m)));
   const row = data.system;
   const status = row ? adminCopy.statuses[row.status as keyof typeof adminCopy.statuses] ?? row.status : "";
   const pending = row && row.status === "published" && row.published_version !== null && row.version > row.published_version;

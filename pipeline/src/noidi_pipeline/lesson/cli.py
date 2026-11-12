@@ -596,7 +596,7 @@ def tests(slug: str, root: RootOption = None,
             except (GenerationError,OSError) as error:
                 message=str(error) if isinstance(error,GenerationError) else 'Không ghi được bài test; kiểm tra quyền ghi.'
                 run.fail(message,isinstance(error,GenerationError));_fail(message)
-            issues=check_tests(result,transcript,ann,script['cefr'],focus)
+            issues=check_tests(result,transcript,ann,script['cefr'],focus,speakers=[s['name'] for s in script.get('speakers',[])])
             errors=sum(i['severity']=='error' for i in issues)
             warnings=sum(i['severity']=='warning' for i in issues)
             run.succeed_tests(errors,warnings,result['firstPass'] if previous is None else None,usage)
@@ -617,7 +617,8 @@ def tests_check(slug: str,root: RootOption = None,json_mode: Annotated[bool,type
         issues=[]
         if data and transcript:
             ann=json.loads((folder/'annotations.json').read_text(encoding='utf-8'))
-            issues=check_tests(data,transcript,ann,_read_script(folder)['cefr'],list(_brief(folder).focus))
+            script=_read_script(folder)
+            issues=check_tests(data,transcript,ann,script['cefr'],list(_brief(folder).focus),speakers=[s['name'] for s in script.get('speakers',[])])
     except (AudioError,OSError,ValueError,KeyError,TypeError):
         state,data,issues='invalid',None,[]
     _emit(dict(ok=True,state=state,tests=data,issues=issues))
@@ -635,7 +636,8 @@ def tests_save(slug: str,root: RootOption = None,input_path: Annotated[str,typer
         edits=_json_input() if input_path=='-' else json.loads(Path(input_path).read_text(encoding='utf-8'))
         updated=apply_tests_edits(previous,transcript,edits)
         ann=json.loads((folder/'annotations.json').read_text(encoding='utf-8'))
-        issues=check_tests(updated,transcript,ann,_read_script(folder)['cefr'],list(_brief(folder).focus))
+        script=_read_script(folder)
+        issues=check_tests(updated,transcript,ann,script['cefr'],list(_brief(folder).focus),speakers=[s['name'] for s in script.get('speakers',[])])
         write_json_atomic(folder/'tests.json',updated)
     except (AudioError,OSError,ValueError,KeyError,TypeError) as error:
         _emit(dict(ok=False,error=str(error)),2)
@@ -667,7 +669,7 @@ def _package_lesson(folder):
         raise PackageError('Chưa có bài test hợp lệ cho audio hiện tại.')
     tests=json.loads((folder/'tests.json').read_text(encoding='utf-8'))
     brief=_brief(folder);script=_read_script(folder)
-    issues=check_tests(tests,transcript,annotations,script['cefr'],list(brief.focus))
+    issues=check_tests(tests,transcript,annotations,script['cefr'],list(brief.focus),speakers=[s['name'] for s in script.get('speakers',[])])
     return build_lesson(folder,brief,script,transcript,annotations,tests,issues)
 
 

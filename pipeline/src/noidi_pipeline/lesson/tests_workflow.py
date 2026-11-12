@@ -63,7 +63,7 @@ def generate_tests(transcript, annotations, script, focus, generator, *, part=No
     stamp = now() if callable(now) else now
     result['generator'] = dict(meta,createdAt=iso(stamp),inputTokens=usage['input_tokens'],outputTokens=usage['output_tokens'])
     if previous is None and part is None:
-        result['firstPass'] = not any(i['severity']=='error' for i in check_tests(result,transcript,annotations,script['cefr'],focus))
+        result['firstPass'] = not any(i['severity']=='error' for i in check_tests(result,transcript,annotations,script['cefr'],focus,speakers=[s['name'] for s in script.get('speakers',[])]))
     return result,usage
 
 

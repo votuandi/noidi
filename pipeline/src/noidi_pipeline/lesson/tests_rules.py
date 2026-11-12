@@ -11,13 +11,14 @@ def normalized(text):
     return ' '.join(filter(None, (normalize(t) for t in text.split())))
 
 
-def check_tests(tests: dict, transcript: dict, annotations: dict, cefr: str, focus: list[str]) -> list[dict]:
+def check_tests(tests: dict, transcript: dict, annotations: dict, cefr: str, focus: list[str], *,
+                speakers: list[str] | None = None) -> list[dict]:
     issues = []
     lines = {l['id']: l for l in transcript['lines']}
     ann = {s['id']: s['words'] for s in annotations['segments']}
     weak = load_yaml_data('weak_forms.yaml')
-    speakers = {normalize(l['speaker']) for l in transcript['lines']}
-    speakers.update(normalize(s.get('name', '')) for s in transcript.get('speakers', []))
+    # Tên người nói (script.json); transcript chỉ có id A/B nên không dùng làm tên riêng.
+    names = {normalize(n) for n in speakers or []} - {''}
 
     def add(code, part, message, item=None, severity='error'):
         issues.append(dict(code=code, severity=severity, part=part, itemId=item, message=message))
@@ -29,7 +30,8 @@ def check_tests(tests: dict, transcript: dict, annotations: dict, cefr: str, foc
                   'final-ed': any(w.endswith('ed') for w in words),
                   'linking-cv': any(w.get('linkNext') for w in annotations_words),
                   'weak-forms': any(w.get('weak') for w in annotations_words)}
-        return all(checks.get(f, True) for f in focus)
+        checkable = [f for f in focus if f in checks]
+        return not checkable or any(checks[f] for f in checkable)
 
     mcq = tests['mcq']
     if not 3 <= len(mcq) <= 5:
@@ -81,7 +83,7 @@ def check_tests(tests: dict, transcript: dict, annotations: dict, cefr: str, foc
                  'weak-form': any(w in weak for w in words) or any(w.get('weak') for w in marks),
                  'linking': any(w.get('linkNext') for w in marks[:-1]),
                  'number': any(w.isdigit() or w in _NUMBERS for w in words),
-                 'proper-noun': any((w[:1].isupper() and start + i > 0) or normalize(w) in speakers for i, w in enumerate(raw))}
+                 'proper-noun': any((w[:1].isupper() and start + i > 0) or normalize(w) in names for i, w in enumerate(raw))}
         if not valid.get(g['kind'], False):
             add('gap-kind', 'gaps', 'Loại chỗ trống không khớp từ đã chọn.', ident)
     if len({g['kind'] for g in gaps}) < 3:
