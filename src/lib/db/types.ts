@@ -75,6 +75,18 @@ export type Database = {
       actor_email: string | null;
       created_at: string;
     };
+    listen_pass: {
+      id: string;
+      user_id: string;
+      lesson_id: string;
+      content_version: number;
+      pass: number;
+      captions_used: boolean;
+      main_idea_answer: number | null;
+      main_idea_correct: boolean | null;
+      self_rating: number | null;
+      completed_at: string;
+    };
     phoneme_stat: {
       user_id: string;
       phoneme: string;
