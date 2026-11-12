@@ -209,6 +209,9 @@ class FakeLLMGenerator:
         if schema is None:
             raise GenerationError("Nhà cung cấp giả chỉ dùng cho chú thích.")
         data = json.loads(user)
+        if data.get("task") == "tests":
+            from .tests_workflow import fake_tests_output
+            return fake_tests_output(data), {"input_tokens": 0, "output_tokens": 0}
         return {
             "translations": [{"id": s["id"], "vi": f"Bản dịch {s['id']}"} for s in data["segments"]],
             "vocab": [{"term": v["term"], "vi": f"Nghĩa của {v['term']}"} for v in data["vocab"]],

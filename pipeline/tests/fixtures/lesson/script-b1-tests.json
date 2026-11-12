@@ -1,0 +1,123 @@
+{
+  "id": "tests-b1-dialogue",
+  "cefr": "B1",
+  "form": "dialogue",
+  "speakers": [
+    {
+      "id": "A",
+      "name": "Priya",
+      "accent": "en-IN",
+      "role": "Developer"
+    },
+    {
+      "id": "B",
+      "name": "Alex",
+      "accent": "en-US",
+      "role": "Team lead"
+    }
+  ],
+  "lines": [
+    {
+      "id": "s1",
+      "speaker": "A",
+      "text": "Um, I'm ready to share three changes in our plan today."
+    },
+    {
+      "id": "s2",
+      "speaker": "B",
+      "text": "I'm gonna check the new page and the tasks before lunch."
+    },
+    {
+      "id": "s3",
+      "speaker": "A",
+      "text": "Sorry, did you say Maria checked all the pages today?"
+    },
+    {
+      "id": "s4",
+      "speaker": "B",
+      "text": "That's right, we only need the first page for now."
+    },
+    {
+      "id": "s5",
+      "speaker": "A",
+      "text": "I'll write the notes and send them to you after lunch."
+    },
+    {
+      "id": "s6",
+      "speaker": "B",
+      "text": "Thanks, that sounds like a good plan for our team."
+    },
+    {
+      "id": "s7",
+      "speaker": "A",
+      "text": "We have enough time to finish the work by Friday."
+    },
+    {
+      "id": "s8",
+      "speaker": "B",
+      "text": "Great, let's meet again tomorrow and share questions about our next steps."
+    }
+  ],
+  "vocab": [
+    {
+      "term": "plan",
+      "lineId": "s1"
+    },
+    {
+      "term": "page",
+      "lineId": "s2"
+    },
+    {
+      "term": "today",
+      "lineId": "s3"
+    },
+    {
+      "term": "team",
+      "lineId": "s6"
+    },
+    {
+      "term": "time",
+      "lineId": "s7"
+    },
+    {
+      "term": "work",
+      "lineId": "s7"
+    }
+  ],
+  "keyPoints": [
+    "Share the daily work plan.",
+    "Confirm the next steps.",
+    "Ask the team to share questions."
+  ],
+  "focus": [
+    {
+      "point": "final-s",
+      "lineIds": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6"
+      ]
+    },
+    {
+      "point": "linking-cv",
+      "lineIds": [
+        "s1",
+        "s2",
+        "s3",
+        "s4",
+        "s5",
+        "s6"
+      ]
+    }
+  ],
+  "generator": {
+    "model": "fake",
+    "promptVersion": 1,
+    "createdAt": "2026-11-05T00:00:00Z",
+    "revisions": 0
+  },
+  "status": "draft"
+}

@@ -553,3 +553,160 @@ def annotate_approve(slug: str, by: Annotated[str, typer.Option()], root: RootOp
     except (AnnotationError, AudioError, ScriptNotApproved, OSError, ValueError) as error:
         _emit({"ok": False, "error": str(error)}, 2)
     _emit({"ok": True, "state": "approved"})
+
+
+@app.command()
+def tests(slug: str, root: RootOption = None,
+          part: Annotated[str | None, typer.Option()] = None,
+          provider: Annotated[str | None, typer.Option()] = None,
+          model: Annotated[str | None, typer.Option()] = None,
+          effort: Annotated[str | None, typer.Option()] = None,
+          overwrite_manual: bool = False,
+          run_id: Annotated[str | None, typer.Option()] = None):
+    """Sinh bài test, giữ phần sửa tay trừ khi yêu cầu ghi đè."""
+    from .annotations import annotate_gate_or_exit
+    from .tests_workflow import PARTS, generate_tests, tests_state
+    from .tests_rules import check_tests
+    folder = _lesson_dir(slug, root)
+    ann = annotate_gate_or_exit(folder)
+    transcript = read_transcript(folder)
+    if part is not None and part not in PARTS:
+        _fail('Phần bài test không hợp lệ.')
+    resolve_error = None
+    try:
+        name, selected_model, selected_effort = resolve_provider(provider, model, effort)
+    except GenerationError as error:
+        resolve_error = str(error)
+        name, selected_model, selected_effort = provider or 'anthropic', model or '', effort or default_effort()
+    try:
+        with pipeline_run(folder, kind='tests', fields=dict(provider=name,model=selected_model,effort=selected_effort,part=part,overwriteManual=overwrite_manual),run_id=run_id,source='web' if run_id else 'cli') as run:
+            if resolve_error:
+                run.fail(resolve_error,False);_fail(resolve_error)
+            previous=None
+            if tests_state(folder,transcript) not in ('missing','invalid'):
+                previous=json.loads((folder/'tests.json').read_text(encoding='utf-8'))
+            if part and previous is None:
+                message='Sinh toàn bộ bài test trước khi sinh lại một phần.'
+                run.fail(message,False);_fail(message)
+            try:
+                script=_read_script(folder)
+                focus=list(_brief(folder).focus)
+                result,usage=generate_tests(transcript,ann,script,focus,make_generator(provider,model,effort),part=part,previous=previous,overwrite_manual=overwrite_manual,meta=dict(provider=name,model=selected_model,effort=selected_effort),now=datetime.now(timezone.utc))
+                write_json_atomic(folder/'tests.json',result)
+            except (GenerationError,OSError) as error:
+                message=str(error) if isinstance(error,GenerationError) else 'Không ghi được bài test; kiểm tra quyền ghi.'
+                run.fail(message,isinstance(error,GenerationError));_fail(message)
+            issues=check_tests(result,transcript,ann,script['cefr'],focus)
+            errors=sum(i['severity']=='error' for i in issues)
+            warnings=sum(i['severity']=='warning' for i in issues)
+            run.succeed_tests(errors,warnings,result['firstPass'] if previous is None else None,usage)
+            typer.echo(f'Lỗi: {errors} · Cảnh báo: {warnings}')
+    except RunLocked as error:
+        _fail(str(error))
+
+
+@app.command(name='tests-check')
+def tests_check(slug: str,root: RootOption = None,json_mode: Annotated[bool,typer.Option('--json')] = False):
+    from .tests_workflow import tests_state
+    from .tests_rules import check_tests
+    folder=_json_folder(slug,root)
+    try:
+        transcript=read_transcript(folder)
+        state=tests_state(folder,transcript) if transcript else ('invalid' if (folder/'tests.json').exists() else 'missing')
+        data=json.loads((folder/'tests.json').read_text(encoding='utf-8')) if state in ('ok','stale') else None
+        issues=[]
+        if data and transcript:
+            ann=json.loads((folder/'annotations.json').read_text(encoding='utf-8'))
+            issues=check_tests(data,transcript,ann,_read_script(folder)['cefr'],list(_brief(folder).focus))
+    except (AudioError,OSError,ValueError,KeyError,TypeError):
+        state,data,issues='invalid',None,[]
+    _emit(dict(ok=True,state=state,tests=data,issues=issues))
+
+
+@app.command(name='tests-save')
+def tests_save(slug: str,root: RootOption = None,input_path: Annotated[str,typer.Option('--input')] = '-',json_mode: Annotated[bool,typer.Option('--json')] = False):
+    from .tests_workflow import tests_state,apply_tests_edits
+    from .tests_rules import check_tests
+    folder=_json_folder(slug,root);_unlocked(folder,True)
+    try:
+        transcript=read_transcript(folder)
+        if transcript is None or tests_state(folder,transcript)!='ok':raise ValueError('Bài test chưa hợp lệ cho audio hiện tại. Sinh lại bài test.')
+        previous=json.loads((folder/'tests.json').read_text(encoding='utf-8'))
+        edits=_json_input() if input_path=='-' else json.loads(Path(input_path).read_text(encoding='utf-8'))
+        updated=apply_tests_edits(previous,transcript,edits)
+        ann=json.loads((folder/'annotations.json').read_text(encoding='utf-8'))
+        issues=check_tests(updated,transcript,ann,_read_script(folder)['cefr'],list(_brief(folder).focus))
+        write_json_atomic(folder/'tests.json',updated)
+    except (AudioError,OSError,ValueError,KeyError,TypeError) as error:
+        _emit(dict(ok=False,error=str(error)),2)
+    _emit(dict(ok=True,issues=issues))
+
+
+@app.command(name='tests-report')
+def tests_report(root: RootOption = None,json_mode: Annotated[bool,typer.Option('--json')] = False):
+    outcomes=[]
+    for path in sorted(resolve_content_root(root).glob('*/.pipeline/runs.jsonl')):
+        for line in path.read_text(encoding='utf-8').splitlines():
+            try:
+                entry=json.loads(line)
+                if entry.get('kind')=='tests' and type(entry.get('firstPass')) is bool:
+                    outcomes.append(entry['firstPass']);break
+            except (ValueError,AttributeError):continue
+    n=len(outcomes);k=sum(outcomes)
+    _emit(dict(ok=True,lessons=n,firstPass=k,rate=k/n if n else None))
+
+
+def _package_lesson(folder):
+    from .annotations import annotate_gate_or_exit
+    from .package import PackageError, build_lesson
+    from .tests_workflow import tests_state
+    from .tests_rules import check_tests
+    annotations=annotate_gate_or_exit(folder)
+    transcript=read_transcript(folder)
+    if transcript is None or tests_state(folder,transcript)!='ok':
+        raise PackageError('Chưa có bài test hợp lệ cho audio hiện tại.')
+    tests=json.loads((folder/'tests.json').read_text(encoding='utf-8'))
+    brief=_brief(folder);script=_read_script(folder)
+    issues=check_tests(tests,transcript,annotations,script['cefr'],list(brief.focus))
+    return build_lesson(folder,brief,script,transcript,annotations,tests,issues)
+
+
+@app.command(name='package')
+def package_command(slug: str,root: RootOption = None,json_mode: Annotated[bool,typer.Option('--json')] = False,no_write: bool = False):
+    from .package import PackageError
+    folder=_json_folder(slug,root) if json_mode else _lesson_dir(slug,root)
+    _unlocked(folder,json_mode)
+    try:
+        lesson=_package_lesson(folder)
+        if not no_write:
+            (folder/'.pipeline/package').mkdir(parents=True,exist_ok=True)
+            write_json_atomic(folder/'.pipeline/package/lesson.json',lesson)
+    except (PackageError,OSError,ValueError,AudioError) as error:
+        issues=error.issues if isinstance(error,PackageError) else [str(error)]
+        if json_mode:_emit(dict(ok=False,error=str(error),issues=[dict(message=i) for i in issues]),1)
+        _fail(str(error),1)
+    except typer.Exit as error:
+        if json_mode:_emit(dict(ok=False,error='Chú thích hoặc audio chưa được duyệt.',issues=[dict(message='Duyệt audio và chú thích trước khi đóng gói.')]),1)
+        raise error
+    if json_mode:_emit(dict(ok=True,lesson=lesson))
+    typer.echo(f'ĐẠT  {slug}: {len(lesson["segments"])} câu, gói đạt JSON Schema.')
+
+
+@app.command()
+def publish(slug: str,root: RootOption = None,draft: bool = False):
+    import shutil
+    import subprocess
+    from .package import PackageError
+    if not draft:_fail('Chỉ hỗ trợ --draft; xuất bản trong trang quản trị.')
+    node=shutil.which('node')
+    if not node:_fail('Không chạy được node: kiểm tra Node.js đã cài và có trong PATH.')
+    folder=_lesson_dir(slug,root);_unlocked(folder)
+    try:
+        lesson=_package_lesson(folder)
+        target=folder/'.pipeline/package/lesson.json'
+        target.parent.mkdir(parents=True,exist_ok=True)
+        write_json_atomic(target,lesson)
+        result=subprocess.run([node,'--env-file-if-exists=.env.local','db/scripts/lesson-publish.mjs',str(target),str(folder/'audio/audio.m4a')],cwd=REPO_ROOT,check=False)
+    except (PackageError,OSError,ValueError,AudioError) as error:
+        _fail(str(error),1)
+    raise typer.Exit(result.returncode)

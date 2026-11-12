@@ -1,0 +1,170 @@
+{
+  "type": "object",
+  "properties": {
+    "mcq": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "main-idea",
+              "detail",
+              "inference"
+            ]
+          },
+          "question": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "answer": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "segmentId": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "question",
+          "options",
+          "answer",
+          "segmentId",
+          "evidence"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "gaps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "segmentId": {
+            "type": "string"
+          },
+          "phrase": {
+            "type": "string"
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 10
+          },
+          "kind": {
+            "enum": [
+              "final-s",
+              "final-ed",
+              "weak-form",
+              "linking",
+              "number",
+              "proper-noun"
+            ]
+          }
+        },
+        "required": [
+          "segmentId",
+          "phrase",
+          "answers",
+          "kind"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "dictation": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "segmentId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "segmentId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "summary": {
+      "type": "object",
+      "properties": {
+        "prompt": {
+          "type": "string"
+        },
+        "keyPoints": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "weight": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 3
+              },
+              "segmentIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1
+              }
+            },
+            "required": [
+              "text",
+              "weight",
+              "segmentIds"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 3,
+          "maxItems": 5
+        },
+        "sample": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "prompt",
+        "keyPoints",
+        "sample"
+      ],
+      "additionalProperties": false
+    },
+    "shadow": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 5,
+      "maxItems": 8
+    }
+  },
+  "required": [
+    "mcq",
+    "gaps",
+    "dictation",
+    "summary",
+    "shadow"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#"
+}
