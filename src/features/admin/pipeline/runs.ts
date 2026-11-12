@@ -1,9 +1,10 @@
+import type { TestsPart } from "../tests-state";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { appendFile, mkdir, open, readFile, stat, unlink } from "node:fs/promises";
 import path from "node:path";
 import { pipelineEnv, pipelinePrefix, UV_MISSING } from "./run";
-import type { AnnotateLock, AudioLock, RunEntry, RunLock, ScriptLock } from "./types";
+import type { AnnotateLock, AudioLock, RunEntry, RunLock, ScriptLock, TestsLock } from "./types";
 
 const LOCKED = "Bài đang chạy một lượt khác; chờ xong rồi thử lại.";
 const INTERRUPTED = "Lượt chạy bị gián đoạn (tiến trình dừng giữa chừng).";
@@ -19,6 +20,10 @@ async function readLock(file: string): Promise<Partial<RunLock> | null> {
   }
 }
 function entry(lock: Partial<RunLock>, now: Date, result: RunEntry["result"], message: string): RunEntry {
+  if (lock.kind === "tests") return { runId: lock.runId ?? "unknown", kind: "tests", source: lock.source ?? "web",
+    provider: lock.provider ?? "", model: lock.model ?? "", effort: lock.effort ?? "medium", part: lock.part ?? null,
+    overwriteManual: lock.overwriteManual ?? false, startedAt: lock.startedAt ?? now.toISOString(), finishedAt: now.toISOString(), result,
+    errors: null, warnings: null, firstPass: null, inputTokens: null, outputTokens: null, message, retryable: result === "interrupted" };
   if (lock.kind === "annotate") return { runId: lock.runId ?? "unknown", kind: "annotate", source: lock.source ?? "web",
     provider: lock.provider ?? "", model: lock.model ?? "", effort: lock.effort ?? "medium", overwriteManual: lock.overwriteManual ?? false,
     startedAt: lock.startedAt ?? now.toISOString(), finishedAt: now.toISOString(), result,
@@ -39,14 +44,14 @@ function isEntry(value: unknown): value is RunEntry {
   return typeof row.runId === "string" && typeof row.startedAt === "string" &&
     typeof row.result === "string" && ["ok", "failed", "interrupted"].includes(row.result) && typeof row.provider === "string" &&
     (row.kind === "audio" ? !!row.voices && typeof row.voices === "object" && !Array.isArray(row.voices) && Object.values(row.voices).every((v) => typeof v === "string")
-      : (row.kind === "script" || row.kind === "annotate" || row.kind === undefined) && typeof row.model === "string");
+      : (row.kind === "script" || row.kind === "annotate" || row.kind === "tests" || row.kind === undefined) && typeof row.model === "string");
 }
 export async function readRunState(root: string, slug: string, kind: RunLock["kind"] = "script", now = new Date()): Promise<{ active: RunLock | null; history: RunEntry[] }> {
   const folder = path.join(root, slug, ".pipeline");
   const [lock, text] = await Promise.all([readLock(path.join(folder, "lock.json")), readFile(path.join(folder, "runs.jsonl"), "utf8").catch(() => "")]);
   const history: RunEntry[] = [];
   for (const line of text.split(/\r?\n/).reverse()) {
-    try { const value: unknown = JSON.parse(line); if (isEntry(value)) history.push(value.kind === "audio" || value.kind === "annotate" ? value : { ...value, kind: "script" }); } catch { /* bỏ dòng hỏng */ }
+    try { const value: unknown = JSON.parse(line); if (isEntry(value)) history.push(value.kind === "audio" || value.kind === "annotate" || value.kind === "tests" ? value : { ...value, kind: "script" }); } catch { /* bỏ dòng hỏng */ }
   }
   if (lock && stale(lock, now)) history.unshift(entry(lock, now, "interrupted", INTERRUPTED));
   return { active: lock && !stale(lock, now) ? { ...lock, kind: lock.kind ?? "script" } as RunLock : null,
@@ -55,7 +60,7 @@ export async function readRunState(root: string, slug: string, kind: RunLock["ki
 
 type NewScriptLock = Omit<ScriptLock, "runId" | "source" | "startedAt" | "heartbeatAt">;
 type NewAudioLock = Omit<AudioLock, "runId" | "source" | "startedAt" | "heartbeatAt">;
-export async function startPipelineRun(root: string, slug: string, p: NewScriptLock | NewAudioLock | Omit<AnnotateLock, "runId" | "source" | "startedAt" | "heartbeatAt">, args: string[]): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function startPipelineRun(root: string, slug: string, p: NewScriptLock | NewAudioLock | Omit<TestsLock, "runId" | "source" | "startedAt" | "heartbeatAt"> | Omit<AnnotateLock, "runId" | "source" | "startedAt" | "heartbeatAt">, args: string[]): Promise<{ ok: true } | { ok: false; error: string }> {
   const folder = path.join(root, slug, ".pipeline");
   await mkdir(folder, { recursive: true });
   const file = path.join(folder, "lock.json"), log = path.join(folder, "runs.jsonl");
@@ -99,4 +104,9 @@ export function startAudioRun(root: string, slug: string, p: { provider: string;
 export function startAnnotateRun(root: string, slug: string, p: { provider: string; model: string; effort: string; overwriteManual: boolean }) {
   return startPipelineRun(root, slug, { ...p, kind: "annotate" }, ["annotate", slug, "--root", root, "--provider", p.provider,
     "--model", p.model, "--effort", p.effort, ...(p.overwriteManual ? ["--overwrite-manual"] : [])]);
+}
+
+export function startTestsRun(root: string, slug: string, p: { provider: string; model: string; effort: string; part: TestsPart | null; overwriteManual: boolean }) {
+  return startPipelineRun(root, slug, { ...p, kind: "tests" }, ["tests", slug, "--root", root, "--provider", p.provider,
+    "--model", p.model, "--effort", p.effort, ...(p.part ? ["--part", p.part] : []), ...(p.overwriteManual ? ["--overwrite-manual"] : [])]);
 }

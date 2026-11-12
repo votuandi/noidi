@@ -22,7 +22,7 @@ async function SystemLesson({ params }: Pick<PageProps<"/admin/lessons/system/[s
   if (result.kind === "error") return <AdminPage title={slug} breadcrumb={[{ label: adminCopy.admin, href: "/admin/dashboard" }, { label: adminCopy.lessons, href: "/admin/lessons?group=system" }]}>
     <StateNotice tone="error" action={<ButtonLink tone="mist" href={`/admin/lessons/system/${slug}`}>{adminCopy.reload}</ButtonLink>}>{adminCopy.databaseError}</StateNotice>
   </AdminPage>;
-  const { lesson, transcript, hasContent, review, events } = result.data;
+  const { lesson, transcript, hasContent, review, events, publishedVersion } = result.data;
   const blockers = publishBlockers({ review, source: lesson.source, license: lesson.license, hasContent });
   const source = SOURCES.find((value) => value === lesson.source);
   const license = LICENSES.find((value) => value === lesson.license);
@@ -43,10 +43,11 @@ async function SystemLesson({ params }: Pick<PageProps<"/admin/lessons/system/[s
     </LessonSection>
     <LessonSection title={copy.heading(lesson.version)}>
       <div className="flex flex-col gap-6">
+        {lesson.status === "published" && publishedVersion !== null && lesson.version > publishedVersion ? <p className="text-sm text-ink-soft">{copy.pendingVersion(publishedVersion, lesson.version)}</p> : null}
         {lesson.status === "published" ? <div className="flex flex-wrap items-center gap-3"><p className="text-sm text-ink-soft">{copy.publishedNote}</p><ButtonLink tone="mist" href={`/lesson/${lesson.slug}`}>{copy.viewInLibrary}</ButtonLink></div> : null}
         <ReviewForm key={`${lesson.id}-${lesson.version}`} lessonId={lesson.id} version={lesson.version} slug={lesson.slug} review={review} source={lesson.source} license={lesson.license} revision={`${lesson.version}-${lesson.updated_at}`} />
         <ButtonLink tone="mist" href={`/admin/lessons/${slug}/preview?source=db`}>{playerCopy.preview.button}</ButtonLink>
-        <StatusActions lessonId={lesson.id} version={lesson.version} slug={lesson.slug} status={lesson.status} blockers={blockers} />
+        <StatusActions lessonId={lesson.id} version={lesson.version} slug={lesson.slug} status={lesson.status} blockers={blockers} publishedVersion={publishedVersion} />
       </div>
     </LessonSection>
     <LessonSection title={copy.transcript}>

@@ -12,7 +12,8 @@ import { annotationState, parseAnnotations, annotatedSegments, annotatedVocab, u
 import { audioState, parseAudioTranscript } from "./audio-state";
 import type { ScriptView } from "./content-dir";
 import { readRunState } from "./pipeline/runs";
-import type { AnnotateRunEntry, AudioRunEntry, Report, ScriptRunEntry } from "./pipeline/types";
+import type { AnnotateRunEntry, AudioRunEntry, Report, ScriptRunEntry, TestsRunEntry } from "./pipeline/types";
+import { parseTestsCheck } from "./tests-state";
 import type { BriefInput } from "./pipeline/types";
 import { pipelineEnabled } from "./pipeline/flag";
 import { contentRoot, getPipelineOptions, getVoiceOptions, runPipeline } from "./pipeline/run";
@@ -34,6 +35,7 @@ export async function getLessonStatusCounts(): Promise<LessonStatusResult> {
 
 export type SystemLessonSummary = Pick<Tables<"lesson">, "id" | "slug" | "title" | "cefr" | "accent" | "duration_ms" | "version" | "updated_at"> & { status: LessonStatus };
 export type SystemLessonDetail = {
+  publishedVersion: number | null;
   lesson: Tables<"lesson"> & { status: LessonStatus };
   transcript: TranscriptLine[] | null;
   hasContent: boolean;
@@ -77,6 +79,7 @@ export const getSystemLesson = cache(async (slug: string): Promise<{ kind: "ok";
     const status = parseStatusFilter(lesson.status);
     if (!status) return { kind: "error" };
     return { kind: "ok", data: {
+      publishedVersion: lesson.published_version ?? (status === "draft" ? null : lesson.version),
       lesson: { ...lesson, status }, transcript: parseTranscript(content?.payload), hasContent: content !== null,
       review: items ? { listened: items.listened, timing: items.timing, translation: items.translation, tests: items.tests, source_license: items.source_license, no_internal: items.no_internal } : null,
       events,
@@ -215,6 +218,36 @@ export async function getCaptionsTab(slug: string) {
     annotationState: annotationState(raw, annotations, audio?.lines ?? null), options, enabled };
 }
 
+export async function getTestsTab(slug: string) {
+  await requireAdmin(isValidSlug(slug) ? `/admin/lessons/${slug}/tests` : "/admin/lessons");
+  const enabled = pipelineEnabled();
+  if (!isValidSlug(slug)) return { lesson: { kind: "not-found" as const }, active: null, history: [] as TestsRunEntry[], audio: null,
+    captionsState: "missing" as const, check: null, options: null, enabled };
+  const root = contentRoot(), folder = path.join(root, slug);
+  const [lesson, runs, transcript, options] = await Promise.all([
+    getProductionLesson(slug), readRunState(root, slug, "tests"), audioJson(path.join(folder, "audio/transcript.json")),
+    enabled ? getPipelineOptions() : Promise.resolve(null),
+  ]);
+  const check = enabled && !runs.active ? parseTestsCheck(await runPipeline<object>(["tests-check", slug, "--json", "--root", root])) : null;
+  return { lesson, active: runs.active, history: runs.history.filter((r): r is TestsRunEntry => r.kind === "tests"), audio: parseAudioTranscript(transcript),
+    captionsState: lesson.kind === "ok" ? lesson.data.captions : "missing" as const, check, options, enabled };
+}
+
+export async function getPublishTab(slug: string) {
+  const admin = await requireAdmin(isValidSlug(slug) ? `/admin/lessons/${slug}/publish` : "/admin/lessons");
+  const enabled = pipelineEnabled();
+  if (!isValidSlug(slug)) return { lesson: { kind: "not-found" as const }, enabled, pack: null, system: null, dbError: false };
+  const root = contentRoot();
+  const [lesson, pack, system] = await Promise.all([
+    getProductionLesson(slug),
+    enabled ? runPipeline<{ lesson: unknown }>(["package", slug, "--json", "--no-write", "--root", root]) : Promise.resolve(null),
+    withUser(admin, (db) => db.one<{ version: number; published_version: number | null; status: string }>("select version, published_version, status from public.lesson where slug = $1", [slug]))
+      .then((row) => ({ row, error: false }), () => ({ row: null, error: true })),
+  ]);
+  return { lesson, enabled, pack: pack ? { ok: pack.ok, issues: pack.ok ? [] : pack.issues ?? [{ message: pack.error }] } : null,
+    system: system.row, dbError: system.error };
+}
+
 export type PreviewResult = { kind: "ok"; source: "local" | "db"; dbStatus: LessonStatus | null; hasOther: boolean; lesson: PlayerLesson | null; vocab: VocabCard[]; base: string; version: number | null; edit: { canSave: boolean; reason: string | null } } | { kind: "not-found" } | { kind: "error" };
 export async function getPreviewLesson(slug: string, requested: "db" | null): Promise<PreviewResult> {
   const admin = await requireAdmin(isValidSlug(slug) ? `/admin/lessons/${slug}/preview` : "/admin/lessons");
@@ -224,7 +257,7 @@ export async function getPreviewLesson(slug: string, requested: "db" | null): Pr
       getProductionLesson(slug),
       withUser(admin, async db => {
         const lesson = await db.one<Tables<"lesson">>("select * from public.lesson where slug = $1", [slug]);
-        const content = lesson ? await db.one<{ payload: unknown }>("select payload from public.lesson_content where lesson_id = $1 and version = $2", [lesson.id, lesson.version]) : null;
+        const content = lesson ? await db.one<{ payload: unknown; media: unknown }>("select c.payload, coalesce(c.media, l.media) as media from public.lesson_content c join public.lesson l on l.id = c.lesson_id where c.lesson_id = $1 and c.version = $2", [lesson.id, lesson.version]) : null;
         return { lesson, content };
       }),
     ]);
@@ -248,8 +281,8 @@ export async function getPreviewLesson(slug: string, requested: "db" | null): Pr
       }
     } else if (stored.lesson) {
       const segments = segmentsFromPayload(stored.content?.payload);
-      const media = stored.lesson.media;
-      if (segments && media && typeof media === "object" && !Array.isArray(media) && typeof media.audio === "string") {
+      const media = stored.content?.media;
+      if (segments && media && typeof media === "object" && !Array.isArray(media) && "audio" in media && typeof media.audio === "string") {
         try { lesson = { slug, title: stored.lesson.title, audioUrl: lessonMediaUrl(media.audio), durationMs: stored.lesson.duration_ms, ...segments }; } catch { /* Media không hợp lệ → không có audio. */ }
       }
     }

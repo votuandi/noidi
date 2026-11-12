@@ -1,13 +1,14 @@
 import { beforeEach, expect, it, vi } from "vitest";
 const mock = vi.hoisted(() => ({ requireAdmin: vi.fn(), refresh: vi.fn(), redirect: vi.fn(),
-  readLesson: vi.fn(), runPipeline: vi.fn(), startScriptRun: vi.fn(), getPipelineOptions: vi.fn(), startAudioRun: vi.fn(), startAnnotateRun: vi.fn(), getVoiceOptions: vi.fn() }));
+  readLesson: vi.fn(), runPipeline: vi.fn(), startScriptRun: vi.fn(), getPipelineOptions: vi.fn(), startAudioRun: vi.fn(), startAnnotateRun: vi.fn(), startTestsRun: vi.fn(), uploadLessonDraft: vi.fn(), getVoiceOptions: vi.fn() }));
 vi.mock("@/lib/auth/session", () => ({ requireAdmin: mock.requireAdmin }));
 vi.mock("next/cache", () => ({ refresh: mock.refresh }));
 vi.mock("next/navigation", () => ({ redirect: mock.redirect }));
 vi.mock("../../../features/admin/pipeline/run", async (original) => ({ ...await original<object>(), runPipeline: mock.runPipeline, getPipelineOptions: mock.getPipelineOptions, getVoiceOptions: mock.getVoiceOptions }));
 vi.mock("../../../features/admin/content-dir", async (original) => ({ ...await original<object>(), readLesson: mock.readLesson }));
-vi.mock("../../../features/admin/pipeline/runs", () => ({ startScriptRun: mock.startScriptRun, startAudioRun: mock.startAudioRun, startAnnotateRun: mock.startAnnotateRun }));
-import { startAnnotate, saveAnnotations, approveAnnotations, approveAudio, approveScript, previewVoice, saveBrief, saveScript, startAudio, startScript } from "./actions";
+vi.mock("../../../features/admin/pipeline/runs", () => ({ startScriptRun: mock.startScriptRun, startAudioRun: mock.startAudioRun, startAnnotateRun: mock.startAnnotateRun, startTestsRun: mock.startTestsRun }));
+vi.mock("../../../features/admin/publish", () => ({ uploadLessonDraft: mock.uploadLessonDraft }));
+import { uploadDraft, startTests, saveTests, startAnnotate, saveAnnotations, approveAnnotations, approveAudio, approveScript, previewVoice, saveBrief, saveScript, startAudio, startScript } from "./actions";
 const idle = { status: "idle" } as const;
 function form(extra: Record<string, string> = {}) {
   const data = new FormData();
@@ -127,4 +128,39 @@ it("duyệt chú thích cần ba mục và giữ issues từ CLI", async () => {
   const issues = [{ message: "Thiếu IPA" }]; mock.runPipeline.mockResolvedValueOnce({ ok: false, error: "Còn vấn đề", issues });
   expect(await approveAnnotations(idle, form({ check0: "1", check1: "1", check2: "1" }))).toMatchObject({ issues });
   expect(mock.runPipeline.mock.calls.at(-1)?.[0]).toEqual(expect.arrayContaining(["annotate-approve", "--by", "admin@example.com"]));
+});
+
+it("bài test kiểm admin, cờ và dữ liệu trước khi chạy", async () => {
+  for (const action of [startTests, saveTests]) {
+    mock.requireAdmin.mockRejectedValueOnce(new Error("redirect"));
+    await expect(action(idle, form())).rejects.toThrow("redirect");
+  }
+  vi.stubEnv("NOIDI_ADMIN_PIPELINE", "0");
+  for (const action of [startTests, saveTests]) expect(await action(idle, form())).toMatchObject({ status: "error" });
+  vi.stubEnv("NOIDI_ADMIN_PIPELINE", "1");
+  expect(await startTests(idle, form({ part: "unknown" }))).toMatchObject({ status: "error" });
+  expect(await saveTests(idle, form({ payload: "{" }))).toMatchObject({ error: "Dữ liệu bài test không hợp lệ." });
+  expect(await saveTests(idle, form({ payload: "x".repeat(102401) }))).toMatchObject({ status: "error" });
+  expect(mock.startTestsRun).not.toHaveBeenCalled(); expect(mock.runPipeline).not.toHaveBeenCalled();
+});
+it("bài test yêu cầu chú thích đã duyệt và chuyển đủ tham số", async () => {
+  expect(await startTests(idle, form())).toMatchObject({ error: "Duyệt chú thích trước khi sinh bài test." });
+  mock.readLesson.mockResolvedValueOnce({ kind: "ok", data: { captions: "approved" } });
+  mock.startTestsRun.mockResolvedValueOnce({ ok: true });
+  expect(await startTests(idle, form({ part: "gaps", overwrite: "1" }))).toEqual({ status: "saved" });
+  expect(mock.startTestsRun).toHaveBeenCalledWith(expect.any(String), "lesson", { provider: "gemini", model: "gemini-3.5-flash", effort: "medium", part: "gaps", overwriteManual: true });
+  expect(await saveTests(idle, form({ payload: JSON.stringify({ shadow: [] }) }))).toEqual({ status: "saved" });
+  expect(mock.runPipeline).toHaveBeenCalledWith(expect.arrayContaining(["tests-save", "--input", "-", "--json"]), { shadow: [] });
+});
+
+it("đưa lên bản nháp kiểm admin và cờ trước khi chạy CLI", async () => {
+  mock.requireAdmin.mockRejectedValueOnce(new Error("redirect"));
+  await expect(uploadDraft(idle, form())).rejects.toThrow("redirect");
+  vi.stubEnv("NOIDI_ADMIN_PIPELINE", "0");
+  expect(await uploadDraft(idle, form())).toMatchObject({ status: "error" });
+  expect(mock.runPipeline).not.toHaveBeenCalled(); expect(mock.uploadLessonDraft).not.toHaveBeenCalled();
+  vi.stubEnv("NOIDI_ADMIN_PIPELINE", "1");
+  mock.runPipeline.mockResolvedValueOnce({ ok: false, error: "Bài test còn 1 lỗi.", issues: [{ message: "x" }] });
+  expect(await uploadDraft(idle, form())).toMatchObject({ status: "error", error: "Bài test còn 1 lỗi.", issues: [{ message: "x" }] });
+  expect(mock.uploadLessonDraft).not.toHaveBeenCalled();
 });

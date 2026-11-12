@@ -5,7 +5,7 @@ import { LoaderCircle } from "lucide-react";
 import { startScript } from "@/app/admin/lessons/actions";
 import { Button } from "@/components/ui/button";
 import { adminCopy } from "@/content/admin";
-import type { ActionState, PipelineOptions, ScriptRunEntry, ScriptLock, AnnotateLock } from "../pipeline/types";
+import type { ActionState, PipelineOptions, ScriptRunEntry, ScriptLock, AnnotateLock, TestsLock } from "../pipeline/types";
 import { StateNotice } from "./state-notice";
 import { RunPoller } from "./run-poller";
 
@@ -13,7 +13,7 @@ const copy = adminCopy.pipeline;
 const input = "mt-1.5 min-h-11 w-full rounded-xl border border-ink/20 bg-white px-4 text-base text-ink";
 type PanelProps = { slug: string; hasScript: boolean; options: PipelineOptions; latest: ScriptRunEntry | null };
 
-export function RunningScript({ run, label }: { run: ScriptLock | AnnotateLock; label: string }) {
+export function RunningScript({ run, label }: { run: ScriptLock | AnnotateLock | TestsLock; label: string }) {
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
     const update = () => setElapsed(Math.max(0, Math.floor((Date.now() - Date.parse(run.startedAt)) / 1000)));
@@ -22,7 +22,7 @@ export function RunningScript({ run, label }: { run: ScriptLock | AnnotateLock; 
   }, [run.startedAt]);
   return <div role="status" className="flex gap-3 rounded-2xl border border-azure/30 bg-mist p-5">
     <LoaderCircle aria-hidden className="size-5 shrink-0 animate-spin text-azure motion-reduce:animate-none" />
-    <div><p className="font-semibold">{run.kind === "annotate" ? adminCopy.captionsTab.running : copy.running}</p><p className="text-sm text-ink-soft">{label}{adminCopy.separator}{run.model}{adminCopy.separator}<span aria-live="off">{copy.elapsed(Math.floor(elapsed / 60), String(elapsed % 60).padStart(2, "0"))}</span></p><p className="mt-1.5 text-sm text-ink-soft">{copy.canLeave}</p></div><RunPoller />
+    <div><p className="font-semibold">{run.kind === "annotate" ? adminCopy.captionsTab.running : run.kind === "tests" ? adminCopy.testsTab.running : copy.running}</p><p className="text-sm text-ink-soft">{label}{adminCopy.separator}{run.model}{adminCopy.separator}<span aria-live="off">{copy.elapsed(Math.floor(elapsed / 60), String(elapsed % 60).padStart(2, "0"))}</span></p><p className="mt-1.5 text-sm text-ink-soft">{copy.canLeave}</p></div><RunPoller />
   </div>;
 }
 

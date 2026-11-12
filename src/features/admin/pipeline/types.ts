@@ -1,3 +1,4 @@
+import type { TestsPart } from "../tests-state";
 export type ScriptLock = {
   runId: string; kind: "script"; source: "web" | "cli"; provider: string; model: string;
   effort: string; force: boolean; startedAt: string; heartbeatAt: string;
@@ -25,8 +26,18 @@ export type AnnotateRunEntry = Omit<AnnotateLock, "heartbeatAt"> & {
   finishedAt: string; result: "ok" | "failed" | "interrupted"; review: number | null;
   inputTokens: number | null; outputTokens: number | null; message: string | null; retryable: boolean;
 };
-export type RunLock = ScriptLock | AudioLock | AnnotateLock;
-export type RunEntry = ScriptRunEntry | AudioRunEntry | AnnotateRunEntry;
+export type TestsLock = {
+  runId: string; kind: "tests"; source: "web" | "cli"; provider: string; model: string;
+  effort: string; part: TestsPart | null; overwriteManual: boolean; startedAt: string; heartbeatAt: string;
+  force?: never;
+};
+export type TestsRunEntry = Omit<TestsLock, "heartbeatAt"> & {
+  finishedAt: string; result: "ok" | "failed" | "interrupted";
+  errors: number | null; warnings: number | null; firstPass: boolean | null;
+  inputTokens: number | null; outputTokens: number | null; message: string | null; retryable: boolean;
+};
+export type RunLock = ScriptLock | AudioLock | AnnotateLock | TestsLock;
+export type RunEntry = ScriptRunEntry | AudioRunEntry | AnnotateRunEntry | TestsRunEntry;
 export type VoiceOptions = {
   defaultProvider: string;
   providers: { name: string; label: string; hasKey: boolean }[];

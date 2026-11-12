@@ -69,3 +69,14 @@ it("lọc annotate và truyền overwrite-manual", async () => {
   expect((await readRunState(root, "test", "annotate")).history[0].kind).toBe("annotate");
   expect((await readRunState(root, "test", "script")).history).toEqual([]);
 });
+
+it("tests chuyển đủ part, overwrite và giữ kind lịch sử", async () => {
+  const { startTestsRun } = await import("./runs");
+  mock.spawn.mockImplementation(() => { const child = Object.assign(new EventEmitter(), { unref: vi.fn() }); queueMicrotask(() => child.emit("spawn")); return child; });
+  expect(await startTestsRun(root, "test", { provider: "fake", model: "fake", effort: "medium", part: "gaps", overwriteManual: true })).toEqual({ ok: true });
+  expect(mock.spawn.mock.calls[0][1].slice(4, -2)).toEqual(["tests", "test", "--root", root, "--provider", "fake", "--model", "fake", "--effort", "medium", "--part", "gaps", "--overwrite-manual"]);
+  const folder = path.join(root, "test", ".pipeline");
+  await writeFile(path.join(folder, "runs.jsonl"), JSON.stringify({ ...params, kind: "tests", runId: "tests", result: "ok", startedAt: new Date().toISOString() }));
+  expect((await readRunState(root, "test", "tests")).history[0].kind).toBe("tests");
+  expect((await readRunState(root, "test", "script")).history).toEqual([]);
+});

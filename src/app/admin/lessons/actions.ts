@@ -1,14 +1,19 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { lstat, readFile } from "node:fs/promises";
+import path from "node:path";
+import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth/session";
 import { isValidSlug, readLesson } from "../../../features/admin/content-dir";
 import { adminCopy } from "../../../content/admin";
 import { pipelineEnabled } from "../../../features/admin/pipeline/flag";
 import { contentRoot, EFFORTS, getPipelineOptions, getVoiceOptions, isCreatableSlug, MODEL_PATTERN, VOICE_PATTERN, runPipeline } from "../../../features/admin/pipeline/run";
-import { startScriptRun, startAudioRun, startAnnotateRun } from "../../../features/admin/pipeline/runs";
+import { startScriptRun, startAudioRun, startAnnotateRun, startTestsRun } from "../../../features/admin/pipeline/runs";
 import type { ActionState, BriefInput, Report, ScriptEdits } from "../../../features/admin/pipeline/types";
+
+import { uploadLessonDraft } from "../../../features/admin/publish";
+import { TESTS_PARTS, type TestsPart } from "../../../features/admin/tests-state";
 
 const text = (form: FormData, key: string) => typeof form.get(key) === "string" ? form.get(key) as string : "";
 const texts = (form: FormData, key: string) => form.getAll(key).filter((v): v is string => typeof v === "string");
@@ -218,5 +223,61 @@ export async function approveAnnotations(_prev: ActionState, form: FormData): Pr
     if (!result.ok) return { status: "error", error: result.error, issues: result.issues };
     refresh();
     return { status: "saved" };
+  } catch { return unexpected(); }
+}
+
+export async function startTests(_prev: ActionState, form: FormData): Promise<ActionState> {
+  await requireAdmin("/admin/lessons");
+  const slug = text(form, "slug"), blocked = gate(slug);
+  if (blocked) return blocked;
+  const provider = text(form, "provider"), model = text(form, "model"), effort = text(form, "effort"), part = text(form, "part");
+  if (part && !TESTS_PARTS.some((p) => p === part)) return errorState("Phần bài test không hợp lệ.");
+  if (!MODEL_PATTERN.test(model)) return errorState("Model không hợp lệ.");
+  if (!EFFORTS.some((p) => p === effort)) return errorState("Mức effort không hợp lệ.");
+  try {
+    const options = await getPipelineOptions();
+    if (!options.ok) return errorState(options.error);
+    if (!options.providers.some((p) => p.name === provider && p.hasKey)) return errorState("Nhà cung cấp không hợp lệ hoặc chưa có khóa.");
+    const lesson = await readLesson(contentRoot(), slug);
+    if (lesson.kind !== "ok" || lesson.data.captions !== "approved") return errorState("Duyệt chú thích trước khi sinh bài test.");
+    const result = await startTestsRun(contentRoot(), slug, { provider, model, effort, part: part ? part as TestsPart : null, overwriteManual: text(form, "overwrite") === "1" });
+    if (!result.ok) return errorState(result.error);
+  } catch { return unexpected(); }
+  refresh();
+  return { status: "saved" };
+}
+
+export async function saveTests(_prev: ActionState, form: FormData): Promise<ActionState> {
+  await requireAdmin("/admin/lessons");
+  const slug = text(form, "slug"), blocked = gate(slug);
+  if (blocked) return blocked;
+  let edits: unknown;
+  try {
+    const payload = text(form, "payload");
+    if (Buffer.byteLength(payload, "utf8") > 100 * 1024) return errorState("Dữ liệu bài test không hợp lệ.");
+    edits = JSON.parse(payload);
+  } catch { return errorState("Dữ liệu bài test không hợp lệ."); }
+  try {
+    const result = await runPipeline<object>(["tests-save", slug, "--input", "-", "--json", "--root", contentRoot()], edits);
+    if (!result.ok) return errorState(result.error);
+  } catch { return unexpected(); }
+  refresh();
+  return { status: "saved" };
+}
+
+export async function uploadDraft(_prev: ActionState, form: FormData): Promise<ActionState & { version?: number }> {
+  const user = await requireAdmin("/admin/lessons");
+  const slug = text(form, "slug"), blocked = gate(slug);
+  if (blocked) return blocked;
+  try {
+    const packaged = await runPipeline<{ lesson: unknown }>(["package", slug, "--json", "--root", contentRoot()]);
+    if (!packaged.ok) return { status: "error", error: packaged.error, issues: packaged.issues };
+    const file = path.join(contentRoot(), slug, "audio", "audio.m4a");
+    if (!(await lstat(file).catch(() => null))?.isFile()) return errorState("File audio không hợp lệ.");
+    const result = await uploadLessonDraft(slug, packaged.lesson, new Uint8Array(await readFile(file)), { id: user.id, email: user.email ?? "" });
+    if (!result.ok) return errorState(result.error);
+    revalidatePath("/admin/lessons");
+    refresh();
+    return { status: "saved", version: result.version };
   } catch { return unexpected(); }
 }
