@@ -1,13 +1,13 @@
 ---
 id: E01-US04
-status: approved
+status: implemented
 implementer: codex
 updated: 2026-11-12
 ---
 
 # Cooking · E01-US04 · Sinh bài test và đưa bài lên (tab Bài test)
 
-> Người implement: chỉ đọc file này và các file nó nêu. Làm lần lượt từng bước, đánh dấu `[x]` khi bước đạt kiểm tra. Lệch nhỏ so với spec → tự quyết và ghi `Ruling: <quyết định> — <lý do> — <cái giá nếu sai>` trong báo cáo. Dừng và báo ở mục **Chặn** chỉ khi: đụng bảo mật/phân quyền, phải đổi schema DB hoặc hợp đồng API ngoài spec này, cần thư viện mới, thao tác phá hủy dữ liệu, hoặc spec sai đến mức mọi cách làm đều là đoán. Không commit.
+> Người implement: chỉ đọc file này và các file nó nêu. Làm lần lượt từng bước, đánh dấu `[x]` khi bước đạt kiểm tra. Lệch nhỏ so với spec, kể cả ví dụ kiểm thử không khớp luật, ngưỡng, chi tiết thuật toán → tự quyết và ghi `Ruling: <quyết định> — <lý do> — <cái giá nếu sai>` trong báo cáo. Dừng và báo ở mục **Chặn** chỉ khi: đụng bảo mật/phân quyền, phải đổi schema DB hoặc hợp đồng API ngoài spec này, cần thư viện mới, thao tác phá hủy dữ liệu, hoặc spec sai đến mức mọi cách làm đều là đoán. Mọi trường hợp khác: Ruling và làm tiếp tới hết bước 10. Không commit.
 
 ## 1. Phạm vi
 
@@ -18,6 +18,16 @@ updated: 2026-11-12
 ## 2. Chuẩn bị
 
 Không gói npm/pip mới, không biến môi trường mới. Dùng sẵn: `NOIDI_ADMIN_PIPELINE`, `NOIDI_LLM_FAKE`, `NOIDI_TTS_FAKE`, `DATABASE_URL`, `STORAGE_DIR`.
+
+### Đã chuẩn bị (điều phối viên, không sửa)
+
+| Đường dẫn | Nội dung |
+| --- | --- |
+| `db/migrations/20261112120000_lesson_published_version.sql` | Đúng mục 4: cột `published_version`, `lesson_content.media`, `ingest_lesson_draft` (không grant `noidi_app`), `publish_lesson`/`save_lesson_content` mới. Trường payload thiếu khi publish → giữ giá trị cột đang có (`coalesce`) |
+| `db/tests/11_lesson_ingest.test.sql` | pgTAP (a)–(h), 28 ca, đạt cùng 11 file cũ (`npm run db:reset && npm run db:test`) |
+| `src/lib/db/types.ts` | Đã sinh lại (`published_version`, `media`) |
+
+Bước 1 đã xong. Bước 2: code đã viết, `src/app/api/vocab/route.test.ts` đã cập nhật (điều phối viên) — kiểm lại rồi đánh [x], làm tiếp bước 3. **Được sửa test hiện có** (`*.test.ts`, pytest) khi assertion so nguyên văn SQL/đối số đổi đúng theo spec này; không được nới assertion về hành vi. Sai thì báo Chặn, không sửa các file trên.
 
 ### Sự thật đã kiểm
 
@@ -192,7 +202,7 @@ Props `{ issues: Issue[] }`. Không có issue → `CircleCheck` `text-good` + "�
 
 ### Bước 1 — Migration + pgTAP
 
-- [ ] Xong
+- [x] Xong (điều phối viên, xem Đã chuẩn bị)
 - **File:** migration mục 4; `db/tests/11_lesson_ingest.test.sql` (mẫu `09_lesson_content_edit.test.sql`).
 - **pgTAP tối thiểu:** (a) `noidi_app` không execute được `ingest_lesson_draft` (`throws_ok … '42501'`); (b) ingest bài mới → `status draft`, `version 1`, `published_version null`, `lesson_content.media` đúng; (c) ingest sai `p_version` → `stale_version`; media không khớp `<slug>/v<N>/` → `invalid_payload`; (d) bài published v1 (published_version 1) ingest v2 → `status published`, `version 2`, `published_version 1`, `lesson.title`/`media` giữ của v1; (e) admin `publish_lesson(id, 2)` sau khi `save_lesson_review` đủ ô → `published_version 2`, `media` = media v2, title từ payload v2, event `published → published`; (f) bài published không có bản chờ → `publish_lesson` `invalid_transition`; (g) `save_lesson_content` trên bài published không có bản chờ → `published_version = version` mới; trên bài có bản chờ → `published_version` giữ nguyên; bản mới có `media` của bản cũ; (h) ingest bài archived → `draft` + một event `archived → draft`.
 - **Kiểm tra xong bước:** chưa xác minh được trong sandbox (cần Docker) — ghi vào báo cáo; điều phối viên chạy `npm run db:reset && npm run db:types && npm run db:test`.
@@ -200,7 +210,7 @@ Props `{ issues: Issue[] }`. Không có issue → `CircleCheck` `text-good` + "�
 
 ### Bước 2 — Người học đọc phiên bản xuất bản; media theo phiên bản
 
-- [ ] Xong
+- [x] Xong
 - `src/features/player/data.ts:13-25`: chọn `coalesce(published_version, version) as version`; phiên bản ghim dùng khi `content_version <= version xuất bản` (lớn hơn → bỏ ghim, dùng bản xuất bản); truy vấn nội dung lấy thêm `coalesce(c.media, l.media)` (join `lesson l`); `audioUrl` từ media đó thay cho `lesson.media`.
 - `src/app/api/progress/route.ts:28-33`, `src/app/api/vocab/route.ts:26-28`: lấy thêm `coalesce(published_version, version) as published`; `body.version > published` → xử lý như phiên bản không tồn tại (cùng mã lỗi hiện có của nhánh `content` null).
 - `src/features/library/data.ts`: không đổi truy vấn (metadata cột `lesson` đã là của bản xuất bản); thêm comment một dòng nêu lý do.
@@ -211,10 +221,10 @@ Props `{ issues: Issue[] }`. Không có issue → `CircleCheck` `text-good` + "�
 
 ### Bước 3 — Luật kiểm tra (`tests_rules.py`)
 
-- [ ] Xong
+- [x] Xong
 - **Tạo ra:** `check_tests(tests: dict, transcript: dict, annotations: dict, cefr: str, focus: list[str]) -> list[dict]` trả `Issue` (mục 5), thông điệp tiếng Việt, thứ tự theo phần rồi theo mục. Chuẩn hóa chữ: `normalize` từng token, nối bằng dấu cách. "Số từ" của câu = `len(line["words"])`.
 - **Lỗi (`error`):**
-  - `mcq-count` 3–5; `mcq-kinds`: đúng 1 `main-idea`, 2–3 `detail`, `inference` đúng 1 khi `cefr != "A2"` và 0 khi A2; `mcq-segment` id không có; `mcq-evidence`: `evidence` chuẩn hóa ≥ 3 từ và là chuỗi con của câu `segmentId` chuẩn hóa; `mcq-options`: hai phương án trùng sau chuẩn hóa hoặc Jaccard tập token ≥ 0.8; `mcq-empty` câu hỏi/phương án rỗng.
+  - `mcq-count` 3–5; `mcq-kinds`: đúng 1 `main-idea`, 2–3 `detail`, `inference` đúng 1 khi `cefr != "A2"` và 0 khi A2; `mcq-segment` id không có; `mcq-evidence`: `evidence` chuẩn hóa ≥ 3 từ và là chuỗi con của câu `segmentId` chuẩn hóa; `mcq-options`: hai phương án trùng sau chuẩn hóa hoặc Jaccard tập token ≥ 0.8, với token = `normalize` rồi bỏ một `s` cuối khi token dài > 3 ("pages" → "page"); `mcq-empty` câu hỏi/phương án rỗng.
   - `gap-count` 6–10; `gap-segment`; `gap-range` `wordStart + wordCount > len(words)`; `gap-answer`: `answers` rỗng, có đáp án rỗng, hoặc `normalize(answers[0])` ≠ các từ transcript của khoảng; `gap-overlap` hai khoảng chồng nhau trong một câu; `gap-kind`: `final-s` từ cuối khoảng kết thúc bằng `s` và dài > 2; `final-ed` kết thúc `ed` hoặc `d`; `weak-form` có từ trong `weak_forms.yaml` hoặc chú thích `weak: true`; `linking` có từ (trừ từ cuối khoảng) chú thích `linkNext: true`; `number` có từ toàn chữ số hoặc thuộc tập số đếm/thứ tự tiếng Anh 0–20, chục, `hundred`, `thousand`, `first`–`tenth`; `proper-noun` có từ viết hoa chữ đầu mà không phải từ đầu câu, hoặc trùng tên người nói.
   - `dictation-count` 3–5; `dictation-segment`; `dictation-duplicate`; `dictation-length` < 8 hoặc > 20 từ.
   - `summary-keypoints` 3–5; `summary-weight` ngoài 1–3; `summary-segments` ý chính không có id câu hợp lệ; `summary-coverage`: chia danh sách câu thành 3 đoạn bằng nhau theo chỉ số (`i * 3 // n`), hợp các `segmentIds` phải chạm cả 3 đoạn; `summary-sample` bài mẫu ngoài 40–60 từ (đếm bằng `split()`); `summary-lang` khác `"vi"` cho A2 / `"en"` cho B1, B2; `summary-empty` đề hoặc ý chính rỗng.
@@ -227,7 +237,7 @@ Props `{ issues: Issue[] }`. Không có issue → `CircleCheck` `text-good` + "�
 
 ### Bước 4 — Sinh bài test + CLI `tests`, `tests-check`, `tests-save`, `tests-report`
 
-- [ ] Xong
+- [x] Xong
 - **Dùng:** `check_tests` (bước 3); `pipeline_run`, `make_generator`, `annotate_gate_or_exit`, `transcript_hash`, `write_json_atomic`, `_emit`, `_json_folder`, `_unlocked` (mẫu `annotate`/`annotate-save` ở `cli.py:461-555`).
 - **`data/tests.schema.json`** (đầu ra LLM, draft-07, `additionalProperties: false` mọi cấp): `mcq[]{kind, question, options[4], answer 0–3, segmentId, evidence}`, `gaps[]{segmentId, phrase, answers[1..10], kind}`, `dictation[]{segmentId}`, `summary{prompt, keyPoints[3..5]{text, weight 1–3, segmentIds[1..]}, sample}`, `shadow[segmentId]` (5–8). Sinh một phần: schema con `{type: object, required: [part], properties: {part: full.properties[part]}, additionalProperties: false}`.
 - **`prompts/tests.md`** (tiếng Anh, như `annotate.md`): mục tiêu đo nghe, bảng luật mục 5 Kế hoạch nội dung (đã chép ở bước 3), yêu cầu `evidence` trích nguyên văn ≥ 3 từ từ câu `segmentId`, nhiễu dùng từ âm gần hoặc có trong bài nhưng sai nghĩa, `phrase` = 1–4 từ liên tiếp nguyên văn, chỗ trống trải nhiều câu, ý chính dựa `keyPoints` của kịch bản và có `segmentIds`, đề tóm tắt bằng tiếng Việt, bài mẫu 40–60 từ bằng ngôn ngữ `lang`, shadow chọn câu chứa `focus`.
@@ -246,7 +256,7 @@ Props `{ issues: Issue[] }`. Không có issue → `CircleCheck` `text-good` + "�
 
 ### Bước 5 — `package` + `publish --draft`
 
-- [ ] Xong
+- [x] Xong
 - **`package.py`:** `class PackageError(Exception)` có `issues: list[str]`; `build_lesson(folder: Path, brief, script, transcript, annotations, tests, issues) -> dict`. Lỗi luật (`severity=="error"`) → `PackageError("Bài test còn n lỗi; sửa trước khi đóng gói.")`; state ≠ `ok` → `PackageError("Chưa có bài test hợp lệ cho audio hiện tại.")`. Trường: `id` slug; `title` brief; **không** đặt `situation`; `topic`, `focus` brief; `cefr` script; `accent` = giọng người nói có nhiều từ nhất trong transcript (hòa → người xuất hiện trước); `durationMs`, `wpm` transcript; `source "original-tts"`, `license "owned"`; `media {audio: "audio.m4a", video: null}`; `speakers [{id, name}]` từ script; `segments` từ transcript + chú thích (`vi`, `words[{t,s,e,ipa, weak nếu true, linkNext nếu true}]`, `shadow` = id có trong `tests.shadow`); `vocab` từ chú thích (6 khóa schema); `tests`: mcq bỏ `evidence`, thêm `startMs/endMs` của câu; gaps/dictation giữ khóa schema; summary bỏ `segmentIds` của keyPoints. Sau cùng `validate_lesson` — có lỗi → `PackageError("Gói bài không đạt JSON Schema.", [f"{path}: {message}"…])`.
 - **CLI `package`:** `annotate_gate_or_exit` → đọc dữ liệu → `build_lesson` → ghi `.pipeline/package/lesson.json` (trừ `--no-write`) → `--json` in `{ok:true, lesson}`; lỗi `{ok:false, error, issues:[{message}]}` mã 1. Không `--json` in tóm tắt.
 - **CLI `publish`:** như mục 5; tìm `node` bằng `shutil.which("node")`, không có → `Không chạy được node: kiểm tra Node.js đã cài và có trong PATH.` mã 2.
@@ -257,7 +267,7 @@ Props `{ issues: Issue[] }`. Không có issue → `CircleCheck` `text-good` + "�
 
 ### Bước 6 — Lớp pipeline phía web
 
-- [ ] Xong
+- [x] Xong
 - `types.ts`: `TestsLock = { runId; kind: "tests"; source; provider; model; effort; part: TestsPart | null; overwriteManual: boolean; startedAt; heartbeatAt }`, `TestsRunEntry` (như `AnnotateRunEntry`, thay `review` bằng `errors, warnings: number | null; firstPass: boolean | null`); thêm vào `RunLock`/`RunEntry`. Parser của `runs.ts` (`readRunState`) chấp nhận `kind:"tests"`.
 - `runs.ts`: `startTestsRun(root, slug, p: { provider; model; effort; part: TestsPart | null; overwriteManual: boolean })` → args `["tests", slug, "--root", root, "--provider", …, "--model", …, "--effort", …, …(part ? ["--part", part] : []), …(overwriteManual ? ["--overwrite-manual"] : [])]`.
 - `src/features/admin/tests-state.ts`: kiểu mục 5 + `parseTestsCheck(value: unknown): { state; tests: TestsFile | null; issues: Issue[] } | null` (thu hẹp từ `unknown`, không `any`), `issuesFor(issues, part, itemId)`, `TESTS_PARTS`.
@@ -267,7 +277,7 @@ Props `{ issues: Issue[] }`. Không có issue → `CircleCheck` `text-good` + "�
 
 ### Bước 7 — Tab Bài test
 
-- [ ] Xong
+- [x] Xong
 - `src/features/admin/data.ts`: `getTestsTab(slug)` (mẫu `getCaptionsTab`): `requireAdmin`; `Promise.all` [`getProductionLesson`, `readRunState(root, slug, "tests")`, transcript, options khi enabled]; khi enabled và không có run đang chạy → `runPipeline(["tests-check", slug, "--json", "--root", root])` qua `parseTestsCheck`; trả `{ lesson, active, history (kind tests), audio, captionsState, check, options, enabled }`.
 - Trang `src/app/admin/lessons/[slug]/tests/page.tsx` theo mẫu `captions/page.tsx` (Suspense + `metadata`), `LessonHeader current="tests"`. Components `tests-run-panel.tsx`, `tests-editor.tsx` (client), `rule-badge.tsx` theo mục 6. `editable = enabled && !active && captionsState==="approved" && check.state==="ok"`.
 - `lesson-header.tsx` / `lesson-steps.tsx`: union `current` thêm `"tests" | "publish"`, hai bước thành link.
@@ -278,7 +288,7 @@ Props `{ issues: Issue[] }`. Không có issue → `CircleCheck` `text-good` + "�
 
 ### Bước 8 — Tab Đưa lên + `uploadLessonDraft`
 
-- [ ] Xong
+- [x] Xong
 - `src/features/admin/publish.ts` (`import "server-only"`): `uploadLessonDraft(slug: string, lesson: unknown, audio: Uint8Array, actor: { id: string; email: string }): Promise<{ ok: true; version: number } | { ok: false; error: string }>`: `validateLesson(lesson)` sai hoặc `lesson.id !== slug` → "Gói bài không đạt JSON Schema."; audio rỗng hoặc > `MAX_OBJECT_BYTES.lessons` → "File audio không hợp lệ."; trong `system(db => …)`: `select version from public.lesson where slug = $1 for update` → `next`; path `${slug}/v${next}/audio.m4a` (kiểm `isValidObjectPath`); `putObject("lessons", path, audio, { overwrite: true })` (an toàn: `next` chưa có trong `lesson_content` và đang giữ khóa dòng); `select public.ingest_lesson_draft($1::jsonb, $2::jsonb, $3, $4, $5)`. Lỗi Postgres `stale_version` → "Bài vừa được đưa lên ở nơi khác. Tải lại trang rồi thử lại."; `invalid_payload` → "Gói bài không hợp lệ."; khác → "Không đưa lên được. Thử lại sau.". Bài chưa có dòng: khóa bằng `select pg_advisory_xact_lock(hashtext($1))` trước truy vấn trên để hai lần đưa lên đồng thời không cùng tạo v1.
 - `actions.ts` `uploadDraft`: `requireAdmin` → `gate(slug)` → `runPipeline(["package", slug, "--json", "--root", root])` (lỗi → trả `error` + `issues`) → đọc `<root>/<slug>/audio/audio.m4a` (dùng đường dẫn từ `contentRoot()` + `isValidSlug`, `lstat` phải là file) → `uploadLessonDraft` → `{ status: "saved", version }`; `revalidatePath("/admin/lessons")`.
 - `getPublishTab(slug)`: `requireAdmin`; local `captions` state; khi enabled → `runPipeline(["package", slug, "--json", "--no-write", "--root", root])`; DB `withUser(admin)`: `select version, published_version, status from public.lesson where slug = $1`. Trang `publish/page.tsx` + `publish-panel.tsx` (client, `useActionState(uploadDraft)`) theo mục 6.
@@ -288,7 +298,7 @@ Props `{ issues: Issue[] }`. Không có issue → `CircleCheck` `text-good` + "�
 
 ### Bước 9 — Trang bài trên hệ thống
 
-- [ ] Xong
+- [x] Xong
 - `system/[slug]/page.tsx`: truyền `publishedVersion` từ `getSystemLesson`; khi published và `version > publishedVersion` hiện dòng "Người học đang dùng v`p`. Phiên bản v`n` chờ kiểm duyệt." dưới tiêu đề kiểm duyệt.
 - `status-actions.tsx`: props thêm `publishedVersion: number | null`; `status === "published" && publishedVersion !== null && version > publishedVersion` → hiện **cả** form "Xuất bản" (phiên bản mới, giữ blockers) và nút "Gỡ bài"; còn lại giữ nguyên.
 - **Test:** cập nhật `system/actions.test.ts` nếu chữ ký đổi; e2e bước 10 phủ luồng.
@@ -296,7 +306,7 @@ Props `{ issues: Issue[] }`. Không có issue → `CircleCheck` `text-good` + "�
 
 ### Bước 10 — E2E + tài liệu
 
-- [ ] Xong
+- [x] Xong
 - `tests/e2e/e01-us04-tests-publish.spec.ts` (mẫu `e01-us03-annotate.spec.ts` + `e01-us05-review-publish.spec.ts`; skip khi thiếu `NOIDI_ADMIN_PIPELINE`/`NOIDI_TTS_FAKE`/`NOIDI_LLM_FAKE` = `1`): tạo bài từ `script-b1-tests.json` (slug duy nhất), CLI approve → audio fake → audio-approve → annotate fake → annotate-approve; UI tab Bài test chọn "fake", "Sinh bài test" → thấy 5 heading phần và "Đạt mọi luật"; sửa đáp án chấp nhận chỗ trống đầu → "Lưu thay đổi" → "Đã lưu."; bỏ chọn shadowing tới 4 câu → lưu → thấy lỗi số câu; chọn lại → lưu; tab Đưa lên → "Đưa lên bản nháp" → "Đã đưa lên phiên bản v1"; trang hệ thống: đánh dấu checklist + Xuất bản; đăng nhập người học → `/library` thấy bài → `/lesson/<slug>/learn` thấy phụ đề câu s1; quay lại admin đưa lên lần 2 → người học vẫn thấy v1 (kiểm qua DB helper: `published_version = 1`, `version = 2`). Dọn thư mục bài và dòng DB ở `finally`.
 - `docs/context/architecture.md`: dòng "Bài test/Đưa lên còn nhãn Sắp có" → mô tả tab mới, `tests.json`, CLI mới, `published_version`/`lesson_content.media`, `ingest_lesson_draft`; bảng thư mục thêm `content/lessons/<slug>/tests.json`.
 - **Kiểm tra xong bước:** `node scripts/agents/verify.mjs lint types` → đạt; e2e: điều phối viên chạy.
@@ -337,3 +347,4 @@ Ngoài sandbox (điều phối viên): `npm run db:start`, `npm run db:reset`, `
 ## 11. Câu hỏi còn mở
 
 (không có)
+
