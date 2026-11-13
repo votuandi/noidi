@@ -1,6 +1,6 @@
 ---
 id: E03-US02
-status: approved
+status: implemented
 implementer: codex
 updated: 2026-11-12
 ---
@@ -147,7 +147,7 @@ Section mới sau "Trên hệ thống": h2 `adminCopy.learners` = "Người họ
 
 ### Bước 1 — Logic thuần và chuỗi
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/listening/passes.ts`, `passes.test.ts`, `src/content/listening.ts`
 - **Tạo ra:**
   - `currentPass(p: ListenProgress): PassNumber | null` — `step==='listen'` → `min(listenPasses+1, 3)`, ngược lại `null`.
@@ -161,7 +161,7 @@ Section mới sau "Trên hệ thống": h2 `adminCopy.learners` = "Người họ
 
 ### Bước 2 — `/api/progress` chỉ ghi cho lượt hiện hành
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/player/progress.ts`, `src/app/api/progress/route.ts`, test cạnh file.
 - **Làm gì:** body thêm khóa bắt buộc `pass` (1–3), đúng 4 khóa. Route: `pass === 1` → câu insert hiện tại (`step='listen'`) với `on conflict … do update … where public.lesson_progress.step = 'listen' and public.lesson_progress.listen_passes = 0`; `pass > 1` → `update public.lesson_progress set position_ms = $3, content_version = coalesce(content_version, $4) where user_id = $1 and lesson_id = $2 and step = 'listen' and listen_passes = $5 - 1`. Cả hai trả 204.
 - **Lý do:** flush vị trí lúc unmount player lượt cũ tới sau `complete` sẽ đè `position_ms = 0` của lượt mới.
@@ -169,7 +169,7 @@ Section mới sau "Trên hệ thống": h2 `adminCopy.learners` = "Người họ
 
 ### Bước 3 — `POST /api/listen-pass` + dữ liệu trang học
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/api/listen-pass/route.ts`, `route.test.ts`; `src/features/player/data.ts`.
 - **Dùng:** `parseListenPassBody`, `mainIdeaFrom` (bước 1).
 - **Làm gì (một `withUser`):** tra bài + kiểm version như `/api/progress`. Đọc `payload` của `lesson_content (lesson_id, version)` để có câu ý chính khi cần.
@@ -182,7 +182,7 @@ Section mới sau "Trên hệ thống": h2 `adminCopy.learners` = "Người họ
 
 ### Bước 4 — Prop mới cho player
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/player/components/lesson-player.tsx`, `learner-player.tsx`.
 - **Tạo ra (đều tùy chọn, mặc định giữ hành vi cũ):** `persistCaptions = true` (false → không đọc/ghi localStorage chế độ phụ đề, luôn bắt đầu ở `defaultCaptionMode`); `showLoops = true` (false → không render nút Lặp câu, A–B; phím R không làm gì); `onReachedEnd?: () => void` (gọi đầu hàm `ended`, và trong `seek` khi `value >= durationMs - 500`); `onCaptionsChange?: (mode: CaptionMode) => void` (gọi trong `setCaptionMode`).
 - `LearnerPlayer` thêm prop `pass: PassNumber | null` (null = không gửi vị trí) gửi kèm vào body `/api/progress`, và chuyển tiếp 4 prop trên.
@@ -192,7 +192,7 @@ Section mới sau "Trên hệ thống": h2 `adminCopy.learners` = "Người họ
 
 ### Bước 5 — `LessonFlow` và các phần UI
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/vocab/use-vocab-save.ts` (chuyển nguyên logic `toggleSaved` + 3 state + `pending` từ `lesson-steps.tsx`, trả `VocabSaveState`), xóa `lesson-steps.tsx`, tạo các component ở mục 3.
 - **Props `LessonFlow` ("use client"):** `{ mode: "learner"|"preview"; lesson: PlayerLesson; version: number | null; vocab: VocabStepData | null; progress: ListenProgress; hasProgress: boolean; wantsVocab: boolean; positionMs: number; mainIdea: MainIdeaQuestion | null; previewAnswer?: number | null; firstRating: number | null; shadowing: ReactNode; pass2Player?: ReactNode }`.
 - **Hành vi:** state `view: LessonStepId` (khởi tạo `initialView`) và `progress` (cập nhật lạc quan sau 204/409). Vocab: `VocabStep` như cũ, `onDone` → view lượt hiện hành (hoặc `listen-1`). Không có từ vựng → bước Từ vựng vẫn hiện, view đầu là lượt hiện hành. Lượt N: `key={view}`; `initialMs = positionMs` chỉ khi N là lượt hiện hành lúc tải trang, còn lại 0; learner chỉ truyền `pass` cho lượt hiện hành; `reachedEnd` reset mỗi lần vào lượt. Preview: không `fetch`, chấm bằng `previewAnswer`, "xong" chỉ đổi view; `pass2Player` (TranscriptEditor) thay player ở lượt 2.
@@ -210,7 +210,7 @@ Section mới sau "Trên hệ thống": h2 `adminCopy.learners` = "Người họ
 
 ### Bước 7 — Admin
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/admin/data.ts`: `getListenPassCount(): Promise<{ kind: "ok"; count: number } | { kind: "error" }>` (`requireAdmin("/admin/dashboard")`, `withUser` → `select public.admin_listen_pass_count(7) as count`). `PreviewResult.ok` thêm `mainIdea: (MainIdeaQuestion & { answer: number }) | null`: local đọc `path.join(contentRoot(), slug, "tests.json")` (JSON lỗi/thiếu → null), DB từ `payload.tests`. Dashboard + chuỗi `learners`, `listenPasses7d` trong `src/content/admin.ts`.
 - **Kiểm tra:** `verify.mjs types test` → đạt.
 - **AC:** ô dashboard, xem trước đủ bước.
