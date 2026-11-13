@@ -1,0 +1,33 @@
+import { expect, it } from "vitest";
+import { currentPass, initialView, mainIdeaFrom, parseListenPassBody, passConfig, stepStates } from "./passes";
+it("derives steps from progress and opens every preview step", () => {
+  for (const listenPasses of [0, 1, 3] as const) {
+    const p = { step: "listen" as const, listenPasses };
+    const states = stepStates(p, "learner");
+    for (const n of [1, 2, 3] as const) expect(states[`listen-${n}`].status).toBe(n <= listenPasses ? "done" : n === currentPass(p) ? "current" : "locked");
+    expect(states.test.enabled).toBe(listenPasses >= 1);
+    expect(states.summary.enabled).toBe(false);
+    expect(Object.values(stepStates(p, "preview")).every(s => s.enabled)).toBe(true);
+  }
+  expect(currentPass({ step: "test", listenPasses: 1 })).toBeNull();
+  expect(stepStates({ step: "test", listenPasses: 1 }, "learner")["listen-2"].status).toBe("locked");
+  expect(initialView({ step: "test", listenPasses: 1 }, { hasProgress: true, wantsVocab: false })).toBe("test");
+  expect(initialView({ step: "listen", listenPasses: 1 }, { hasProgress: false, wantsVocab: false })).toBe("vocab");
+});
+it("sets captions and loops per pass", () => {
+  expect(passConfig(1)).toMatchObject({ defaultCaptionMode: "off", persistCaptions: false, showLoops: false, asksRating: true });
+  expect(passConfig(2)).toMatchObject({ defaultCaptionMode: "en", showLoops: true, asksRating: false });
+  expect(passConfig(3)).toMatchObject({ defaultCaptionMode: "off", showLoops: false });
+});
+it("extracts only a valid main idea", () => {
+  const q = { kind: "main-idea", question: "Why?", options: ["a", "b", "c", "d"], answer: 2 };
+  expect(mainIdeaFrom(undefined)).toBeNull();
+  expect(mainIdeaFrom({ mcq: [{ kind: "detail" }, q] })).toEqual({ question: q.question, options: q.options, answer: 2 });
+  expect(mainIdeaFrom({ mcq: [{ ...q, answer: 4 }] })).toBeNull();
+});
+it("rejects invalid action contracts", () => {
+  const b = { action: "complete", slug: "a", version: 1, pass: 1, captionsUsed: false, answer: 0, rating: 50 };
+  expect(parseListenPassBody(JSON.stringify(b))).toEqual(b);
+  for (const change of [{ extra: 1 }, { rating: 30 }, { pass: 2 }, { pass: 3 }, { version: 0 }, { slug: "../bad" }]) expect(parseListenPassBody(JSON.stringify({ ...b, ...change }))).toBeNull();
+  expect(parseListenPassBody(JSON.stringify({ action: "complete", slug: "a", version: 1 }))).toBeNull();
+});
