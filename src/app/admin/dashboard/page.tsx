@@ -4,7 +4,7 @@ import { ArrowUpRight } from "lucide-react";
 import { ButtonLink } from "@/components/button-link";
 import { buttonBase, buttonTones } from "@/components/ui/button-tones";
 import { adminCopy } from "@/content/admin";
-import { getLessonStatusCounts, getMonitoringLinks, listProductionLessons } from "@/features/admin/data";
+import { getListenPassCount, getLessonStatusCounts, getMonitoringLinks, listProductionLessons } from "@/features/admin/data";
 import { AdminPage } from "@/features/admin/components/admin-page";
 import { StateNotice } from "@/features/admin/components/state-notice";
 import { StepBadge } from "@/features/admin/components/script-badge";
@@ -33,6 +33,12 @@ async function SystemCounts() {
       {isEmptySystem(result.counts) ? <p className="mt-4 text-sm text-ink-soft">{adminCopy.emptySystem}</p> : null}
     </>
   );
+}
+
+async function ListenPassCount() {
+  const result = await getListenPassCount();
+  if (result.kind === "error") return <StateNotice tone="error" action={<ButtonLink tone="mist" href="/admin/dashboard">{adminCopy.reload}</ButtonLink>}>{adminCopy.databaseError}</StateNotice>;
+  return <ul className="grid gap-4 sm:grid-cols-3"><li className="rounded-2xl bg-mist p-5"><p className="text-sm text-ink-soft">{adminCopy.listenPasses7d}</p><p className="mt-1 font-display text-4xl font-extrabold text-ink">{result.count}</p></li></ul>;
 }
 
 async function ProductionLessons() {
@@ -68,6 +74,7 @@ export default function DashboardPage() {
   return (
     <AdminPage title={adminCopy.dashboard} breadcrumb={[{ label: adminCopy.admin }]}>
       <section><h2 className="font-display text-2xl font-bold text-ink">{adminCopy.system}</h2><div className="mt-4"><Suspense fallback={loading}><SystemCounts /></Suspense></div></section>
+      <section><h2 className="font-display text-2xl font-bold text-ink">{adminCopy.learners}</h2><div className="mt-4"><Suspense fallback={loading}><ListenPassCount /></Suspense></div></section>
       <section><h2 className="font-display text-2xl font-bold text-ink">{adminCopy.production}</h2><div className="mt-4"><Suspense fallback={loading}><ProductionLessons /></Suspense></div></section>
       <section><h2 className="font-display text-2xl font-bold text-ink">{adminCopy.monitoring}</h2><div className="mt-4"><Suspense fallback={loading}><MonitoringLinks /></Suspense></div></section>
     </AdminPage>

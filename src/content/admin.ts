@@ -176,6 +176,8 @@ export const adminCopy = {
   closeMenu: "Đóng menu",
   menuLabel: "Menu quản trị",
   breadcrumb: "Đường dẫn",
+  learners: "Người học",
+  listenPasses7d: "Lượt nghe hoàn thành (7 ngày)",
   system: "Trên hệ thống",
   statuses: { draft: "Nháp", published: "Đã xuất bản", archived: "Đã gỡ" },
   emptySystem: "Chưa có bài nào trên hệ thống.",
