@@ -43,11 +43,11 @@ Kiểm bằng ui-verifier trên build production ở 375/768/1280 px: learn, pre
 
 ### Trước khi merge
 
-- [ ] Review đạt (PR đã bỏ nháp) — không merge PR nháp
+- [x] Review đạt (PR đã bỏ nháp) — không merge PR nháp
 - [ ] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
 
 ### Review
 
-Chưa review.
+**approved** · 1 vòng (story-reviewer). 0 blocker, 0 major; minor #2, #5, #9 đã sửa; #1, #3 là chủ đích (câu ý chính tự kiểm; tua tới cuối tính là xong theo quyết định plan); còn lại hoãn — xem `docs/work/E03-US02/review.md`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
