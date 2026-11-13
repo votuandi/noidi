@@ -3,6 +3,7 @@ id: E03-US02
 status: implemented
 implementer: codex
 updated: 2026-11-12
+pr: https://github.com/votuandi/noidi/pull/25
 ---
 
 # Cooking · E03-US02 · Nghe 3 lượt có hướng dẫn
