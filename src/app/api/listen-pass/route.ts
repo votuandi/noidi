@@ -27,8 +27,13 @@ export async function POST(request: Request): Promise<Response> {
       if (!lesson) return reply(404);
       const content = await db.one<{ payload: { tests?: unknown } }>("select payload from public.lesson_content where lesson_id = $1 and version = $2", [lesson.id, body.version]);
       if (!content || body.version > lesson.published) return reply(400);
+      // Câu ý chính lượt 1 là câu tự kiểm, không phải điểm: chấm bao nhiêu lần cũng được, main_idea_correct là tín hiệu tự khai.
+      // Chấm theo phiên bản đã ghim (giống complete) để phản hồi trên UI khớp với giá trị ghi vào DB.
       if (body.action === "check-main-idea") {
-        const q = mainIdeaFrom(content.payload?.tests);
+        const pin = await db.one<{ content_version: number | null }>("select content_version from public.lesson_progress where user_id = $1 and lesson_id = $2", [user.id, lesson.id]);
+        const pinnedVersion = pin?.content_version ?? body.version;
+        const source = pinnedVersion === body.version ? content : await db.one<{ payload: { tests?: unknown } }>("select payload from public.lesson_content where lesson_id = $1 and version = $2", [lesson.id, pinnedVersion]);
+        const q = mainIdeaFrom(source?.payload?.tests);
         return q ? Response.json({ correct: body.answer === q.answer }, { headers }) : reply(404);
       }
       if (body.action === "complete") await db.query("insert into public.lesson_progress (user_id, lesson_id, step, content_version) values ($1,$2,'listen',$3) on conflict do nothing", [user.id, lesson.id, body.version]);

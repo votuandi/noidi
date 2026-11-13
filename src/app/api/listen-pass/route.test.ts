@@ -56,6 +56,17 @@ it("grades checks without writing", async () => {
   expect(mock.query).not.toHaveBeenCalled();
   setup(0, null); expect((await POST(request({ ...base, action: "check-main-idea", answer: 0 }))).status).toBe(404);
 });
+it("grades checks against the pinned content version", async () => {
+  setup(0, { mcq: [q] }, 2); mock.one.mockResolvedValueOnce({ payload: { tests: { mcq: [{ ...q, answer: 1 }] } } });
+  const r = await POST(request({ ...base, action: "check-main-idea", answer: 1 }));
+  expect(r.status).toBe(200); expect(await r.json()).toEqual({ correct: true });
+  expect(mock.one).toHaveBeenLastCalledWith(expect.stringContaining("from public.lesson_content"), ["lesson", 2]);
+});
+it("rejects completing when the listening step is over", async () => {
+  mock.one.mockReset().mockResolvedValueOnce({ id: "lesson", published: 2 }).mockResolvedValueOnce({ payload: { tests: { mcq: [q] } } }).mockResolvedValueOnce({ step: "test", listen_passes: 1, content_version: 1 });
+  expect((await POST(request({ ...complete, pass: 2, answer: null, rating: null, captionsUsed: false }))).status).toBe(409);
+  expect(mock.query).not.toHaveBeenCalledWith(expect.stringContaining("insert into public.listen_pass"), expect.anything());
+});
 it("allows skipping only after pass one", async () => {
   expect((await POST(request({ ...base, action: "skip-to-test" }))).status).toBe(409);
   setup(1); expect((await POST(request({ ...base, action: "skip-to-test" }))).status).toBe(204);
