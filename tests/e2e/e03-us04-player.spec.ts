@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { Pool, type PoolClient } from "pg";
 import { loginWithCode, uniqueEmail } from "./helpers/auth";
+import { seekToEnd } from "./helpers/listening";
 
 test.use({ viewport: { width: 375, height: 800 } });
 test.setTimeout(90_000);
@@ -33,6 +34,13 @@ test("điều khiển, phím tắt, vùng chạm và tiếp tục đúng câu", 
   await page.getByRole("link", { name: "Bắt đầu", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/lesson/${slug}/learn$`));
   await page.getByRole("button", { name: "Bỏ qua", exact: true }).click();
+  // Các điều khiển lặp thuộc lượt nghe chi tiết.
+  await seekToEnd(page);
+  await page.getByRole("button", { name: "Xong lượt 1", exact: true }).click();
+  const questionRadios = page.locator('fieldset').filter({ has: page.locator('legend[lang="en"]') }).getByRole("radio");
+  if (await questionRadios.count()) await questionRadios.first().locator("..").click();
+  await page.getByRole("radio", { name: "50%", exact: true }).locator("..").click();
+  await page.getByRole("button", { name: "Sang lượt 2", exact: true }).click();
   const player = page.getByRole("region", { name: "Trình phát bài nghe" });
   const audio = player.locator("audio");
   await player.getByRole("button", { name: "Phát", exact: true }).click();
@@ -142,7 +150,7 @@ test("người học bị chặn preview; API từ chối Origin sai và bài nh
   await page.goto(`/admin/lessons/${slug}/preview`);
   await expect(page.getByRole("region", { name: "Trình phát bài nghe" })).toHaveCount(0);
   const origin = new URL(page.url()).origin;
-  const body = JSON.stringify({ slug, positionMs: 0, version: 1 });
+  const body = JSON.stringify({ slug, positionMs: 0, version: 1, pass: 1 });
   expect((await page.request.post("/api/progress", { data: body })).status()).toBe(403);
   try {
     await setLessonStatus("draft");

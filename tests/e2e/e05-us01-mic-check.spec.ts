@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { Pool } from "pg";
 import { loginWithCode, uniqueEmail } from "./helpers/auth";
+import { openStep } from "./helpers/listening";
 import { shadowingCopy as copy } from "../../src/content/shadowing";
 import { STORAGE_KEY } from "../../src/features/shadowing/mic-check";
 
@@ -16,6 +17,7 @@ async function openLesson(page: Page) {
   await loginWithCode(page, uniqueEmail("mic-check"));
   await page.goto(`/lesson/${slug}/learn`);
   await page.getByRole("button", { name: "Bỏ qua", exact: true }).click();
+  await openStep(page, "Shadowing");
 }
 async function complete(page: Page) {
   await region(page).getByRole("button", { name: copy.start, exact: true }).click();
@@ -52,8 +54,9 @@ test("kiểm tra xong dưới 15 giây, xin micro có khử vang/khử ồn, t�
   expect(await page.evaluate(() => window.__streams.length)).toBe(2);
   expect(await page.evaluate(() => window.__streams.every(s => s.getTracks().every(t => t.readyState === "ended")))).toBe(true);
   await page.reload();
-  await page.getByRole("heading", { name: "Từ vựng trước khi nghe", exact: true }).or(region(page)).waitFor();
+  await page.getByRole("heading", { name: "Từ vựng trước khi nghe", exact: true }).waitFor();
   if (await page.getByRole("button", { name: "Bỏ qua", exact: true }).isVisible()) await page.getByRole("button", { name: "Bỏ qua", exact: true }).click();
+  await openStep(page, "Shadowing");
   await expect(region(page).getByText(labels)).toBeVisible();
   await expect(region(page).getByRole("button", { name: copy.recheck, exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.__gum)).toEqual([]);
@@ -78,8 +81,9 @@ test("đang dùng loa thì khóa shadow đồng thời, Nghe – nhắc lại v�
     sessionStorage.setItem(key, JSON.stringify(saved));
   }, STORAGE_KEY);
   await page.reload();
-  await page.getByRole("heading", { name: "Từ vựng trước khi nghe", exact: true }).or(region(page)).waitFor();
+  await page.getByRole("heading", { name: "Từ vựng trước khi nghe", exact: true }).waitFor();
   if (await page.getByRole("button", { name: "Bỏ qua", exact: true }).isVisible()) await page.getByRole("button", { name: "Bỏ qua", exact: true }).click();
+  await openStep(page, "Shadowing");
   await expect(region(page).getByText(copy.labels.speaker, { exact: true })).toBeVisible();
   for (const mode of ["shadowText", "shadowBlind", "shadowFull"] as const) {
     const item = region(page).getByRole("listitem").filter({ has: page.getByText(copy.modes[mode].title, { exact: true }) });
@@ -114,6 +118,7 @@ test("admin xem trước có bước kiểm tra micro", async ({ page }) => {
     await runAdminRole("grant", email);
     await page.goto(`/admin/lessons/${slug}/preview`);
     await page.getByRole("button", { name: "Bỏ qua", exact: true }).click();
+    await openStep(page, "Shadowing");
     await expect(region(page).getByRole("button", { name: copy.start, exact: true })).toBeVisible();
   } finally { await runAdminRole("revoke", email); }
 });

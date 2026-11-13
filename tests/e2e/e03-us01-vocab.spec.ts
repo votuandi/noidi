@@ -43,7 +43,7 @@ test("lưu, đã biết và bỏ lưu qua tải lại", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Đã lưu vào sổ", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => savedCount(email)).toBe(1);
   await page.getByRole("button", { name: "Bỏ qua", exact: true }).click();
-  await page.getByRole("button", { name: "Xem lại từ vựng", exact: true }).click();
+  await page.getByRole("button", { name: /Từ vựng/ }).click();
   await expect(page.getByRole("button", { name: "Đã lưu vào sổ", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Đã biết", exact: true }).click();
   await page.goto(`/lesson/${slug}/learn?step=vocab`);
@@ -65,8 +65,8 @@ test("đi hết thẻ, bắt đầu nghe và xem lại từ thẻ đầu", async
   }
   await page.getByRole("button", { name: "Bắt đầu nghe", exact: true }).click();
   await expect(player(page)).toBeVisible();
-  await expect(page.getByLabel("Phần nghe", { exact: true })).toBeFocused();
-  await page.getByRole("button", { name: "Xem lại từ vựng", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Nắm ý chính", exact: true })).toBeFocused();
+  await page.getByRole("button", { name: /Từ vựng/ }).click();
   await expect(heading(page)).toBeFocused();
   await expect(page.getByText("Thẻ 1/6", { exact: true })).toBeVisible();
 });
@@ -134,7 +134,7 @@ for (const initiallySaved of [false, true]) {
         await saveButton().click();
         await expect.poll(() => mutations.length).toBe(initiallySaved ? 2 : 1);
         await page.getByRole("button", { name: "Bỏ qua", exact: true }).click();
-        await page.getByRole("button", { name: "Xem lại từ vựng", exact: true }).click();
+        await page.getByRole("button", { name: /Từ vựng/ }).click();
         await expect(saveButton()).toHaveAttribute("aria-pressed", String(!initiallySaved));
         await expect(saveButton()).toBeDisabled();
         await expect(saveButton()).toHaveAttribute("aria-busy", "true");
