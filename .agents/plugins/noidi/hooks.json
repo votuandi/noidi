@@ -1,0 +1,16 @@
+{
+  "noidi-safety-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|read_file|view_file|edit_file|write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./scripts/safety-guard.mjs",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

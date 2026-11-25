@@ -5,6 +5,7 @@ Một lệnh đưa một user story từ kế hoạch đến Pull Request đã r
 ```
 /run-story e01-us02            # Claude Code
 $run-story e01-us02            # Codex, chỉ dự phòng khi không có Claude Code
+run-story-agy e01-us02         # Google Antigravity (plugin .agents/plugins/noidi/)
 ```
 
 ID nhận mọi cách viết: `e01-us02`, `E01-US02`, `US-102`, `102`. Danh sách story: [`docs/plan/04-epics.md`](../plan/04-epics.md).
@@ -55,6 +56,8 @@ Vì sao Codex chỉ là dự phòng: trong sandbox trên Windows, Codex không c
 
 Không có Codex trên máy, hoặc Codex lỗi do hạn mức/đăng nhập: pha 3 do một subagent của Claude Code làm, chỉ nhận `cooking.md` làm đầu vào.
 
+**Google Antigravity điều phối** (`.agents/plugins/noidi/`): dùng skill `run-story-agy` (ánh xạ 6 pha sang `ask_question`, `update_steps`, subagent `story-implementer` / `ui-verifier` / `story-reviewer` ngữ cảnh sạch, `run_workflow` cho vòng review/sửa, Playwright MCP qua `mcp_config.json`, và chặn cứng lệnh nguy hiểm qua `hooks.json`). Muốn review chéo khác họ model thì truyền `--cross-review` để dừng sau Pha 4 và chạy `/run-story <ID> --only review` trong Claude Code.
+
 ## Bàn giao giữa các agent
 
 Hai agent không dùng chung phiên: mọi ngữ cảnh đi qua file trong `docs/work/<ID>/`, mỗi lần khởi động lạnh là có chủ đích.
@@ -81,7 +84,7 @@ Hai agent không dùng chung phiên: mọi ngữ cảnh đi qua file trong `docs
 | 5b Sửa sau review | Skill `receiving-code-review` (cả Codex khi `--review`) | Kiểm chứng phát hiện trước khi sửa |
 | DB (từ E00-US03) | Postgres local qua `compose.yaml` (`npm run db:start`), `npm run db:check`; psql chỉ đọc khi trỏ vào staging | Không bao giờ chạy lệnh ghi lên production |
 
-Skill dùng chung nằm ở [`skills/`](skills/README.md) (nguồn chuẩn, đồng bộ sang `.claude/skills/` và `.agents/skills/` bằng `node scripts/agents/sync-skills.mjs`). `run-story` là skill riêng của từng agent. Skill ghi "nếu có" là skill cài theo người dùng, không nằm trong repo; thiếu thì playbook vẫn chạy nhờ checklist riêng.
+Skill dùng chung nằm ở [`skills/`](skills/README.md) (nguồn chuẩn, đồng bộ sang `.claude/skills/`, `.agents/skills/` và `.agents/plugins/noidi/skills/` bằng `node scripts/agents/sync-skills.mjs`). `run-story` và `run-story-agy` là skill riêng của từng agent. Skill ghi "nếu có" là skill cài theo người dùng, không nằm trong repo; thiếu thì playbook vẫn chạy nhờ checklist riêng.
 
 Cài đặt một lần: [`setup.md`](setup.md).
 

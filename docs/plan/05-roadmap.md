@@ -162,12 +162,11 @@ Một story chỉ xong khi bạn đã tự dùng nó trên điện thoại thậ
 
 ## Việc cần làm tuần này
 
-Tuần 2 (9–15/11/2026) khép lại S0 bằng Admin MVP: từ cuối tuần, mọi việc sản xuất bài làm trên giao diện.
+Đang ở **Sprint S3** (đã xong trọn S0–S2, E03-US02 và làm trước E05-US01; 18/46 story đã merge vào `main`).
 
-- [x] Tạo monorepo và CI, chạy toàn bộ ở local (E00-US01); deploy Vercel và Postgres/kho file staging/production chuyển sang E08 (Supabase bỏ ngày 2026-11-07, ADR 0003)
-- [x] Viết JSON Schema cho `lesson.json` trong `packages/lesson-schema`
-- [x] Viết 3 template prompt kịch bản (A2, B1, B2) và 3 kịch bản mẫu đầu tiên (E01-US01)
-- [ ] Làm E00-US02 → E01-US08 → E01-US09 (Admin MVP); dùng chính form brief trong admin để viết 2 brief còn lại: demo tính năng, small talk đầu buổi họp
-- [ ] Tìm một người duyệt kịch bản (giáo viên tự do hoặc đồng nghiệp tiếng Anh tốt)
-- [ ] Chọn dịch vụ TTS có gói miễn phí và sự kiện word boundary, tạo tài khoản, chọn giọng Mỹ, Anh, Ấn Độ, Singapore (đầu vào cho E01-US02)
-- [ ] Ghi tay nhật ký 3 cuộc họp tuần này: câu nào nghe không ra, vì sao — đây là đầu vào cho kịch bản và cho bảng lỗi tiếng Việt
+- [x] S0 Admin MVP (E00-US01..04, E01-US01, E01-US08, E01-US09)
+- [x] S1 Xuất bản, thư viện, audio, trình phát và spike máy chấm (E01-US05, E02-US02, E01-US02, E03-US04, E00-US05)
+- [x] S2 Phụ đề chữ chạy, chú thích, từ vựng trước khi nghe, sinh bài test (E03-US03, E01-US03, E03-US01, E01-US04) và E05-US01 (Kiểm tra micro)
+- [x] E03-US02 Nghe 3 lượt có hướng dẫn (PR #25 đã merge)
+- [ ] Làm tiếp Sprint S3: E03-US05 (Chạm từ để tra và lưu) → E04-US01, E04-US02, E04-US03 (Trắc nghiệm, điền từ, chép chính tả) — có thể kéo E08-US01 (Staging) lên sớm để test trên iPhone thật
+- [ ] Duy trì kiểm duyệt nội dung với người duyệt thứ hai và ghi nhật ký lỗi nghe thực tế từ các cuộc họp cho bảng lỗi tiếng Việt (S5)

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Đồng bộ skill dùng chung từ docs/agents/skills/ (nguồn chuẩn) sang thư mục skill của từng agent.
-//   claude → .claude/skills/<tên>/   ·   codex → .agents/skills/<tên>/
-// Danh sách và đích nằm trong docs/agents/skills/skills.json. Skill trong "local" (run-story) là riêng từng agent.
+//   claude → .claude/skills/<tên>/   ·   codex → .agents/skills/<tên>/   ·   antigravity → .agents/plugins/noidi/skills/<tên>/
+// Danh sách và đích nằm trong docs/agents/skills/skills.json. Skill trong "local" (run-story, run-story-agy) là riêng từng agent.
 //
 //   node scripts/agents/sync-skills.mjs           -> chép đè các bản sao cho khớp nguồn, xóa skill thừa
 //   node scripts/agents/sync-skills.mjs --check   -> chỉ kiểm tra; lệch thì thoát 1 (chạy trong npm run check)
@@ -12,7 +12,11 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const SOURCE = path.join(ROOT, "docs/agents/skills");
-const TARGETS = { claude: path.join(ROOT, ".claude/skills"), codex: path.join(ROOT, ".agents/skills") };
+const TARGETS = {
+  claude: path.join(ROOT, ".claude/skills"),
+  codex: path.join(ROOT, ".agents/skills"),
+  antigravity: path.join(ROOT, ".agents/plugins/noidi/skills"),
+};
 const check = process.argv.includes("--check");
 const rel = (p) => path.relative(ROOT, p).split(path.sep).join("/");
 
@@ -37,7 +41,7 @@ for (const [name, { targets }] of Object.entries(manifest.skills)) {
   if (!srcFiles.includes("SKILL.md")) problems.push(`${name}: nguồn thiếu SKILL.md`);
   for (const agent of targets) {
     if (!TARGETS[agent]) {
-      problems.push(`${name}: đích không hợp lệ "${agent}" (chỉ claude, codex)`);
+      problems.push(`${name}: đích không hợp lệ "${agent}" (chỉ ${Object.keys(TARGETS).join(", ")})`);
       continue;
     }
     const dst = path.join(TARGETS[agent], name);

@@ -20,6 +20,7 @@ const eslintConfig = defineConfig([
     "docs/agents/skills/**",
     ".claude/skills/**",
     ".agents/skills/**",
+    ".agents/plugins/*/skills/**",
     "packages/lesson-schema/src/lesson.generated.ts",
     "src/lib/db/types.ts",
   ]),

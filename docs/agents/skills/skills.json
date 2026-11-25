@@ -1,6 +1,6 @@
 {
-  "$comment": "Nguồn chuẩn của skill dùng chung. Sửa skill ở docs/agents/skills/<tên>/ rồi chạy: node scripts/agents/sync-skills.mjs. claude → .claude/skills/, codex → .agents/skills/. Skill trong 'local' là riêng từng agent (không đồng bộ).",
-  "local": ["run-story"],
+  "$comment": "Nguồn chuẩn của skill dùng chung. Sửa skill ở docs/agents/skills/<tên>/ rồi chạy: node scripts/agents/sync-skills.mjs. claude → .claude/skills/, codex → .agents/skills/, antigravity → .agents/plugins/noidi/skills/. Skill trong 'local' là riêng từng agent (không đồng bộ).",
+  "local": ["run-story", "run-story-agy"],
   "skills": {
     "apple-design": {
       "targets": ["claude", "codex"],
@@ -33,7 +33,7 @@
       "omitted": ["AGENTS.md (bản gộp của rules/)"]
     },
     "web-design-guidelines": {
-      "targets": ["claude"],
+      "targets": ["claude", "antigravity"],
       "use": "Kiểm tra UI (ui-verifier, story-reviewer) story có giao diện. Cần mạng để tải quy tắc nên không cài cho Codex",
       "source": "https://github.com/vercel-labs/agent-skills/tree/1a2c79d4e6c4a2283dc2c614b6538cbe1ed5ca62/skills/web-design-guidelines",
       "license": "MIT"
