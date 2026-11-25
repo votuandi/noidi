@@ -1,0 +1,57 @@
+"use client";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { motion, useReducedMotion } from "motion/react";
+import { listeningCopy as copy } from "@/content/listening";
+import type { PlayerLesson } from "@/features/player/controls";
+import { VocabStep, type VocabStepData } from "@/features/vocab/components/vocab-step";
+import { useVocabSave } from "@/features/vocab/use-vocab-save";
+import { track } from "@/lib/analytics/track";
+import { createActiveTimer } from "@/lib/analytics/active-timer";
+import { currentPass, initialView, type LessonStepId, type ListenProgress, type MainIdeaQuestion, type PassNumber, type SelfRating } from "../passes";
+import { StepBar } from "./step-bar";
+import { ListenPassView } from "./listen-pass-view";
+import { SoonStep } from "./soon-step";
+export function LessonFlow({ mode, lesson, version, vocab, progress: initialProgress, hasProgress, wantsVocab, positionMs, mainIdea, previewAnswer = null, firstRating: initialRating, shadowing, pass2Player }: {
+  mode: "learner" | "preview"; lesson: PlayerLesson; version: number | null; vocab: VocabStepData | null; progress: ListenProgress; hasProgress: boolean; wantsVocab: boolean; positionMs: number; mainIdea: MainIdeaQuestion | null; previewAnswer?: number | null; firstRating: number | null; shadowing: ReactNode; pass2Player?: ReactNode;
+}) {
+  const hasVocab = vocab !== null && vocab.cards.length > 0;
+  const [progress, setProgress] = useState(initialProgress);
+  const [view, setView] = useState<LessonStepId>(() => { const v = initialView(initialProgress, { hasProgress, wantsVocab }); return v === "vocab" && !hasVocab ? initialProgress.step === "test" ? "test" : `listen-${currentPass(initialProgress) ?? 1}` : v; });
+  const [firstRating, setFirstRating] = useState(initialRating);
+  const [resumable, setResumable] = useState(true);
+  const region = useRef<HTMLDivElement>(null), previous = useRef(view);
+  const timer = useRef<ReturnType<typeof createActiveTimer> | null>(null);
+  const reduced = useReducedMotion();
+  const saveState = useVocabSave(vocab, mode);
+  useEffect(() => { timer.current = createActiveTimer(); return () => { timer.current?.stop(); }; }, []);
+  useEffect(() => { if (previous.current !== view) { previous.current = view; region.current?.querySelector<HTMLElement>("h2")?.focus(); } }, [view]);
+  function goCurrent() { setView(progress.step === "test" ? "test" : `listen-${currentPass(progress) ?? 1}`); }
+  async function complete(data: { pass: PassNumber; captionsUsed: boolean; answer: number | null; rating: SelfRating | null }) {
+    if (mode === "learner") {
+      const response = await fetch("/api/listen-pass", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "complete", slug: lesson.slug, version, ...data }) });
+      if (response.status !== 204 && response.status !== 409) throw new Error("save failed");
+      if (response.status === 204) {
+        try { sessionStorage.removeItem(`noidi.listen.captions.${lesson.slug}.${data.pass}`); } catch { /* Storage may be unavailable. */ }
+        if (version !== null) {
+          track("listen_pass_completed", { lesson_slug: lesson.slug, lesson_version: version, pass: data.pass });
+          if (data.pass === 3) track("step_completed", { lesson_slug: lesson.slug, lesson_version: version, step: "listen", active_ms: timer.current?.stop() ?? 0 });
+        }
+      }
+    }
+    if (data.pass === 1) setFirstRating(data.rating);
+    setResumable(false);
+    setProgress({ step: data.pass === 3 ? "test" : "listen", listenPasses: data.pass });
+    setView(data.pass === 3 ? "test" : `listen-${(data.pass + 1) as PassNumber}`);
+  }
+  async function skip() {
+    if (mode === "learner") {
+      const response = await fetch("/api/listen-pass", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "skip-to-test", slug: lesson.slug, version }) });
+      if (response.status !== 204 && response.status !== 409) throw new Error("save failed");
+    }
+    setProgress(p => ({ ...p, step: "test" })); setView("test");
+  }
+  const pass = view.startsWith("listen-") ? Number(view.slice(-1)) as PassNumber : null;
+  return <div className="flex flex-col gap-6"><StepBar progress={progress} mode={mode} view={view} onView={setView} />{mode === "preview" ? <p className="text-sm text-ink-soft">{copy.preview}</p> : null}<motion.div ref={region} key={view} initial={{ opacity: 0, y: reduced ? 0 : 8 }} animate={{ opacity: 1, y: 0 }} transition={reduced ? { duration: 0.2 } : { type: "spring", bounce: 0, duration: 0.4 }}>
+    {view === "vocab" ? hasVocab && vocab ? <VocabStep data={vocab} mode={mode} onDone={goCurrent} saveState={saveState} /> : <section><h2 tabIndex={-1} className="font-display text-2xl font-bold text-ink">{copy.steps.vocab}</h2></section> : pass ? <ListenPassView key={view} pass={pass} mode={mode} lesson={lesson} version={version} initialMs={resumable && pass === currentPass(initialProgress) ? positionMs : 0} current={pass === currentPass(progress)} firstRating={firstRating} mainIdea={mainIdea} previewAnswer={previewAnswer} player={pass === 2 ? pass2Player : undefined} onComplete={complete} onSkip={skip} onBack={goCurrent} /> : view === "shadowing" ? shadowing : <SoonStep step={view as "test" | "summary"} />}
+  </motion.div></div>;
+}

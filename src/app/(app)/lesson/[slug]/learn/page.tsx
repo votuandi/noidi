@@ -1,4 +1,4 @@
-import { LessonSteps } from "@/features/vocab/components/lesson-steps";
+import { LessonFlow } from "@/features/listening/components/lesson-flow";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,8 +7,6 @@ import { playerCopy } from "@/content/player";
 import { libraryCopy } from "@/content/library";
 import { requireUser } from "@/lib/auth/session";
 import { getLearnLesson } from "@/features/player/data";
-import { segmentIndexAt } from "@/features/player/controls";
-import { LearnerPlayer } from "@/features/player/components/learner-player";
 import { ShadowingStep } from "@/features/shadowing/components/shadowing-step";
 import { StateNotice } from "@/features/admin/components/state-notice";
 import { ButtonLink } from "@/features/admin/components/button-link";
@@ -23,11 +21,7 @@ async function LearnLesson({ params, searchParams }: PageProps<"/lesson/[slug]/l
   return <div className="flex max-w-3xl flex-col gap-6">
     <Link href={`/lesson/${slug}`} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-azure"><ArrowLeft className="size-4" aria-hidden />{playerCopy.backToIntro}</Link>
     <h1 className="font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">{result.lesson.title}</h1>
-    <LessonSteps mode="learner" initialStep={query.step === "vocab" || !result.hasProgress ? "vocab" : "listen"} vocab={{ slug, version: result.version, audioUrl: result.lesson.audioUrl, durationMs: result.lesson.durationMs, cards: result.vocab, segments: result.lesson.segments, savedTerms: result.savedTerms }}>
-    {result.positionMs > 0 ? <p role="status" className="text-sm text-ink-soft">{playerCopy.resumed(segmentIndexAt(result.lesson.segments, result.positionMs) + 1)}</p> : null}
-    <LearnerPlayer lesson={result.lesson} initialMs={result.positionMs} version={result.version} />
-    <ShadowingStep />
-    </LessonSteps>
+    <LessonFlow mode="learner" lesson={result.lesson} version={result.version} progress={result.progress} hasProgress={result.hasProgress} wantsVocab={query.step === "vocab"} positionMs={result.positionMs} mainIdea={result.mainIdea} firstRating={result.firstRating} shadowing={<ShadowingStep />} vocab={{ slug, version: result.version, audioUrl: result.lesson.audioUrl, durationMs: result.lesson.durationMs, cards: result.vocab, segments: result.lesson.segments, savedTerms: result.savedTerms }} />
   </div>;
 }
 export default function LearnPage(props: PageProps<"/lesson/[slug]/learn">) {

@@ -30,7 +30,8 @@ export async function POST(request: Request): Promise<Response> {
       if (body.positionMs > lesson.duration_ms) return reply(400);
       const content = await db.one("select 1 from public.lesson_content where lesson_id = $1 and version = $2", [lesson.id, body.version]);
       if (!content || body.version > lesson.published) return reply(400);
-      await db.query("insert into public.lesson_progress (user_id, lesson_id, step, position_ms, content_version) values ($1, $2, 'listen', $3, $4) on conflict (user_id, lesson_id) do update set position_ms = excluded.position_ms, content_version = coalesce(public.lesson_progress.content_version, excluded.content_version)", [user.id, lesson.id, body.positionMs, body.version]);
+      if (body.pass === 1) await db.query("insert into public.lesson_progress (user_id, lesson_id, step, position_ms, content_version) values ($1, $2, 'listen', $3, $4) on conflict (user_id, lesson_id) do update set position_ms = excluded.position_ms, content_version = coalesce(public.lesson_progress.content_version, excluded.content_version) where public.lesson_progress.step = 'listen' and public.lesson_progress.listen_passes = 0", [user.id, lesson.id, body.positionMs, body.version]);
+      else await db.query("update public.lesson_progress set position_ms = $3, content_version = coalesce(content_version, $4) where user_id = $1 and lesson_id = $2 and step = 'listen' and listen_passes = $5 - 1", [user.id, lesson.id, body.positionMs, body.version, body.pass]);
       return reply(204);
     });
   } catch { return reply(500); }

@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { loginWithCode, uniqueEmail } from "./helpers/auth";
 import { withDb, userIdByEmail } from "./helpers/db";
+import { openStep, setListenPasses } from "./helpers/listening";
 
 test.use({ viewport: { width: 375, height: 800 } });
 test.setTimeout(90_000);
@@ -32,9 +33,11 @@ test.afterAll(async () => {
 });
 
 test("CC, song ngữ, nhớ chế độ, chú thích và tua câu", async ({page}) => {
-  await loginWithCode(page,uniqueEmail("captions"));
+  const email=uniqueEmail("captions");
+  await loginWithCode(page,email);
+  // Phụ đề mặc định Tiếng Anh chỉ ở lượt 2: ghi sẵn "đã xong lượt 1".
+  await setListenPasses(email, slug, 1);
   await page.goto(`/lesson/${slug}/learn`);
-  await page.getByRole("button", { name: "Bỏ qua", exact: true }).click();
   const player = page.getByRole("region",{name:"Trình phát bài nghe"});
   await expect(player.getByRole("button",{name:"Phụ đề: Tiếng Anh",exact:true})).toBeVisible();
   await expect(player.getByText("Linh",{exact:true}).first()).toBeVisible();
@@ -58,9 +61,11 @@ test("CC, song ngữ, nhớ chế độ, chú thích và tua câu", async ({page
 
 test("từ sáng bám audio ở 0.5 và 1.25 lần",async({page})=>{
   page.on("console",m=>{if(m.text().startsWith("BAD"))console.log(m.text());});
-  await loginWithCode(page,uniqueEmail("captions-sync"));
+  const email=uniqueEmail("captions-sync");
+  await loginWithCode(page,email);
+  // Phụ đề mặc định Tiếng Anh chỉ ở lượt 2: ghi sẵn "đã xong lượt 1".
+  await setListenPasses(email, slug, 1);
   await page.goto(`/lesson/${slug}/learn`);
-  await page.getByRole("button", { name: "Bỏ qua", exact: true }).click();
   const player=page.getByRole("region",{name:"Trình phát bài nghe"});
   for(const speed of [0.5,1.25]) {
     await player.getByRole("button",{name:`${speed}×`,exact:true}).click();
@@ -86,9 +91,11 @@ test("từ sáng bám audio ở 0.5 và 1.25 lần",async({page})=>{
 });
 
 test("đổi tới câu cuối chỉ cuộn khung phụ đề",async({page})=>{
-  await loginWithCode(page,uniqueEmail("captions-scroll"));
+  const email=uniqueEmail("captions-scroll");
+  await loginWithCode(page,email);
+  // Phụ đề mặc định Tiếng Anh chỉ ở lượt 2: ghi sẵn "đã xong lượt 1".
+  await setListenPasses(email, slug, 1);
   await page.goto(`/lesson/${slug}/learn`);
-  await page.getByRole("button", { name: "Bỏ qua", exact: true }).click();
   const player=page.getByRole("region",{name:"Trình phát bài nghe"});
   await player.getByRole("button",{name:"Phụ đề: Tiếng Anh",exact:true}).focus();
   for(let i=1;i<seed.segments.length;i++)await page.keyboard.press("ArrowRight");
@@ -107,12 +114,13 @@ test("admin tạo phiên bản, chặn chồng từ và giữ bản người h�
   try {
     await loginWithCode(learner,learnerEmail);
     const learnerId=await userIdByEmail(learnerEmail);
-    await withDb(db=>db.query("insert into public.lesson_progress(user_id,lesson_id,step,position_ms,content_version) values($1,$2,'listen',0,1)",[learnerId,lessonId]));
+    await withDb(db=>db.query("insert into public.lesson_progress(user_id,lesson_id,step,position_ms,listen_passes,content_version) values($1,$2,'listen',0,1,1)",[learnerId,lessonId]));
     await loginWithCode(page,adminEmail);
     await withDb(db=>db.query("insert into public.admin_user(user_id) select id from auth.users where email=$1",[adminEmail]));
     await page.goto(`/admin/lessons/${slug}/preview`);
     await page.getByRole("button", { name: "Bỏ qua", exact: true }).click();
     await expect(page.getByText(/Bản trong DB.*phiên\sbản\s1/)).toBeVisible();
+    await openStep(page,"Nghe 2");
     await page.getByRole("button",{name:"Sửa timestamp",exact:true}).click();
     await page.getByRole("button",{name:"Yesterday",exact:true}).click();
     await page.getByRole("button",{name:"Cuối từ tiến 10 ms",exact:true}).click();
@@ -138,6 +146,7 @@ test("admin tạo phiên bản, chặn chồng từ và giữ bản người h�
       const fresh=await freshContext.newPage();await loginWithCode(fresh,uniqueEmail("captions-fresh"));
       await fresh.goto(`/lesson/${slug}/learn`);
       await fresh.getByRole("button", { name: "Bỏ qua", exact: true }).click();
+      await fresh.getByRole("button",{name:"Phụ đề: Tắt",exact:true}).click();
       await expect(fresh.locator('[data-caption-row="0"] span[data-s]').first()).toHaveAttribute("data-e","730");
     } finally {await freshContext.close();}
   } finally {

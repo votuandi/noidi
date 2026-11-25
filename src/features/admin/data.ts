@@ -1,3 +1,4 @@
+import { mainIdeaFrom, type MainIdeaQuestion } from "../listening/passes";
 import { sortCards, vocabFromPayload, type VocabCard } from "../vocab/cards";
 import { playerCopy } from "../../content/player";
 import "server-only";
@@ -30,6 +31,14 @@ export async function getLessonStatusCounts(): Promise<LessonStatusResult> {
   try {
     const data = await withUser(user, (db) => db.query<{ status: string }>("select status from public.lesson"));
     return summarizeLessonStatuses({ data, error: null });
+  } catch { return { kind: "error" }; }
+}
+
+export async function getListenPassCount(): Promise<{ kind: "ok"; count: number } | { kind: "error" }> {
+  const user = await requireAdmin("/admin/dashboard");
+  try {
+    const result = await withUser(user, db => db.one<{ count: number }>("select public.admin_listen_pass_count(7) as count"));
+    return result ? { kind: "ok", count: result.count } : { kind: "error" };
   } catch { return { kind: "error" }; }
 }
 
@@ -248,7 +257,7 @@ export async function getPublishTab(slug: string) {
     system: system.row, dbError: system.error };
 }
 
-export type PreviewResult = { kind: "ok"; source: "local" | "db"; dbStatus: LessonStatus | null; hasOther: boolean; lesson: PlayerLesson | null; vocab: VocabCard[]; base: string; version: number | null; edit: { canSave: boolean; reason: string | null } } | { kind: "not-found" } | { kind: "error" };
+export type PreviewResult = { kind: "ok"; mainIdea: (MainIdeaQuestion & { answer: number }) | null; source: "local" | "db"; dbStatus: LessonStatus | null; hasOther: boolean; lesson: PlayerLesson | null; vocab: VocabCard[]; base: string; version: number | null; edit: { canSave: boolean; reason: string | null } } | { kind: "not-found" } | { kind: "error" };
 export async function getPreviewLesson(slug: string, requested: "db" | null): Promise<PreviewResult> {
   const admin = await requireAdmin(isValidSlug(slug) ? `/admin/lessons/${slug}/preview` : "/admin/lessons");
   if (!isValidSlug(slug)) return { kind: "not-found" };
@@ -266,9 +275,11 @@ export async function getPreviewLesson(slug: string, requested: "db" | null): Pr
     const dbStatus = stored.lesson ? parseStatusFilter(stored.lesson.status) : null;
     let lesson: PlayerLesson | null = null;
     let vocab: VocabCard[] = [];
+    let mainIdea: (MainIdeaQuestion & { answer: number }) | null = null;
     let base = String(stored.lesson?.version ?? "");
     let edit = { canSave: true, reason: null as string | null };
     if (source === "local" && local.kind === "ok") {
+      try { mainIdea = mainIdeaFrom(JSON.parse(await readFile(path.join(contentRoot(), slug, "tests.json"), "utf8"))); } catch { /* Older local lessons may have no tests. */ }
       const tab = await getCaptionsTab(slug);
       base = tab.audio?.createdAt ?? "";
       edit = { canSave: tab.enabled && !tab.active, reason: !tab.enabled ? playerCopy.edit.errors.localOff : tab.active ? playerCopy.edit.errors.running : null };
@@ -280,6 +291,7 @@ export async function getPreviewLesson(slug: string, requested: "db" | null): Pr
         if (segments.length) lesson = { slug, title: local.data.title ?? slug, audioUrl: `/admin/lessons/${slug}/audio/file/audio.m4a?v=${encodeURIComponent(tab.audio.createdAt)}`, durationMs: tab.audio.durationMs, annotated, segments };
       }
     } else if (stored.lesson) {
+      mainIdea = mainIdeaFrom((stored.content?.payload as { tests?: unknown } | undefined)?.tests);
       const segments = segmentsFromPayload(stored.content?.payload);
       const media = stored.content?.media;
       if (segments && media && typeof media === "object" && !Array.isArray(media) && "audio" in media && typeof media.audio === "string") {
@@ -287,6 +299,6 @@ export async function getPreviewLesson(slug: string, requested: "db" | null): Pr
       }
     }
     if (source === "db" && lesson) vocab = sortCards(vocabFromPayload(stored.content?.payload), lesson.segments.map(s => s.id));
-    return { kind: "ok", source, dbStatus, hasOther: local.kind === "ok" && stored.lesson !== null, lesson, vocab, base, version: source === "db" ? stored.lesson!.version : null, edit };
+    return { kind: "ok", mainIdea, source, dbStatus, hasOther: local.kind === "ok" && stored.lesson !== null, lesson, vocab, base, version: source === "db" ? stored.lesson!.version : null, edit };
   } catch { return { kind: "error" }; }
 }
