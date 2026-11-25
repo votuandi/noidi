@@ -49,6 +49,24 @@ codex exec --help     # cần có -s/--sandbox, -o/--output-last-message và l�
   prefix_rule(pattern=["gh", "pr", "merge"], decision="forbidden")
   ```
 
+## 3b. Google Antigravity (CLI / App 2.0 / IDE)
+
+Mở repo trong Antigravity 2.0, IDE hoặc `agy` CLI. Những thứ đã được đóng gói sẵn qua workspace plugin `.agents/plugins/noidi/`:
+
+| Thứ | Vị trí | Ghi chú |
+| --- | --- | --- |
+| Skill điều phối `run-story-agy` | `.agents/plugins/noidi/skills/run-story-agy/SKILL.md` | Dùng `ask_question`, `update_steps`, subagent (`story-implementer`, `ui-verifier`, `story-reviewer`), và `run_workflow` |
+| Skill `web-design-guidelines` | `.agents/plugins/noidi/skills/web-design-guidelines/` | Đồng bộ tự động từ `docs/agents/skills/` qua `sync-skills.mjs` |
+| Playwright MCP | `.agents/plugins/noidi/mcp_config.json` | Chạy `@playwright/mcp@0.0.84` cho pha kiểm tra UI |
+| Hàng rào an toàn (`PreToolUse`) | `.agents/plugins/noidi/hooks.json` + `scripts/safety-guard.mjs` | Chặn cứng `git push --force`/`-f`, push lên `main`, `gh pr merge`, và đọc/sửa file bí mật `.env*` |
+| Hướng dẫn dự án + skill dùng chung | `AGENTS.md`, `.agents/skills/` | Antigravity tự động phát hiện khi mở workspace |
+
+Khuyến nghị cấu hình thêm ở **Project Settings** trong Antigravity 2.0 / CLI:
+
+- **Sandbox Mode:** giữ **bật** để `verify.mjs`, `vitest`, `eslint`, `tsc`, `next build` tự chạy không cần hỏi.
+- **Command Allowlist:** thêm các prefix an toàn (`node scripts/agents/story.mjs`, `node scripts/agents/verify.mjs`, `git status`, `git diff`, `git log`, `git add`, `git commit`, `git switch`).
+- **Chế độ tự động:** sau khi duyệt `plan.md`, bật `/goal` kèm yêu cầu chạy `run-story-agy <ID> --auto` để đi trọn Pha 2 → 5 đến PR `approved`. Với các story độc lập cùng sprint (không sửa chung DB migration), có thể chạy song song qua nhiều conversation trong Antigravity 2.0 hoặc `/teamwork` với `workspace: "share"`.
+
 ## 4. PostgreSQL local (từ story E00-US03)
 
 - Docker (Docker Desktop hoặc Docker Engine). `npm run db:start` dựng Postgres 17 + pgTAP (cổng 55432) và Mailpit (SMTP 55025, web http://127.0.0.1:55080) theo `compose.yaml`; `npm run db:reset` áp migration và seed.
