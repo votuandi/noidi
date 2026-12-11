@@ -14,6 +14,10 @@ export type License = "owned" | "consent" | "contract" | "public-domain" | "cc-b
 export type NonEmptyText = string;
 export type SegmentId = string;
 export type Ms = number;
+/**
+ * Giải thích ngắn bằng tiếng Việt
+ */
+export type NonEmptyText1 = string;
 
 /**
  * Gói bài học NóiĐi (lesson.json). Thời gian là số nguyên mili giây. Schema chỉ kiểm tra cấu trúc; luật kiểm tra chéo nội dung nằm ở pipeline. Trường: attribution: Ghi công tác giả, bắt buộc về mặt nội dung khi license là cc-by hoặc cc-by-sa.
@@ -181,6 +185,7 @@ export interface Mcq {
   segmentId: SegmentId;
   startMs: Ms;
   endMs: Ms;
+  explanation?: NonEmptyText1;
 }
 export interface Gap {
   id: string;
