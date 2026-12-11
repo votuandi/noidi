@@ -3,6 +3,7 @@ id: E03-US05
 status: implemented
 implementer: antigravity
 updated: 2026-12-11
+pr: https://github.com/votuandi/noidi/pull/27
 ---
 
 # Cooking · E03-US05 · Chạm từ để tra và lưu
