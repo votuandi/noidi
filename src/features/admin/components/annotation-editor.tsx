@@ -10,7 +10,9 @@ import { LessonPlayer } from "@/features/player/components/lesson-player";
 import { Captions } from "@/features/player/components/captions";
 import { usePlayer } from "@/features/player/components/player-context";
 import type { PlayerLesson } from "@/features/player/controls";
+import { normalizeTermKey } from "@/features/vocab/lookup";
 import type { AnnotationView, AnnotationWord } from "../annotation-state";
+import type { LessonLookupCount } from "../lookup-data";
 import type { ActionState } from "../pipeline/types";
 import { StateNotice } from "./state-notice";
 
@@ -43,13 +45,16 @@ function Sentence({ text, words }: { text: string; words: AnnotationWord[] }) {
 function IpaInput({ word, id, index }: { word: AnnotationWord; id: string; index: number }) {
   return <label className="block text-sm font-semibold"><span className="sr-only">{copy.ipaOf(word.t, id)}</span><input name={`ipa:${id}:${index}`} defaultValue={word.ipa} maxLength={80} className={`${input} font-mono`} /></label>;
 }
-export function AnnotationEditor({ slug, view, audioUrl, editable, player }: {
-  slug: string; view: AnnotationView; audioUrl: string; editable: boolean; player: PlayerLesson;
+export function AnnotationEditor({ slug, view, audioUrl, editable, player, lookupCounts = [] }: {
+  slug: string; view: AnnotationView; audioUrl: string; editable: boolean; player: PlayerLesson; lookupCounts?: LessonLookupCount[];
 }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(saveAnnotations, { status: "idle" });
   const [vocab, setVocab] = useState(() => view.vocab.map((v, i) => ({ ...v, key: `saved-${i}` })));
   const [open, setOpen] = useState(false);
   const reduced = useReducedMotion();
+  const lookupMap = new Map(lookupCounts.map((item) => [item.termKey, item.lookupCount]));
+  const vocabKeys = new Set(view.vocab.map((item) => normalizeTermKey(item.term)));
+  const outsideVocabCounts = lookupCounts.filter((item) => !vocabKeys.has(item.termKey));
   const preview = useRef<HTMLDivElement>(null);
   const audio = useRef<HTMLAudioElement>(null);
   const frame = useRef(0);
@@ -110,11 +115,37 @@ export function AnnotationEditor({ slug, view, audioUrl, editable, player }: {
           {([['term', 'vocabTerm', copy.term, 60], ['ipa', 'vocabIpa', copy.vocabIpa, 80], ['vi', 'vocabVi', copy.meaning, 120]] as const).map(([field, name, label, max]) => <label key={field} className="min-w-0 text-sm font-semibold">{label}<input name={name} value={item[field]} maxLength={max} className={`${input} ${field === "ipa" ? "font-mono" : ""}`} onChange={(e) => { const value = e.target.value; setVocab((old) => old.map((v) => v.key === item.key ? { ...v, [field]: value, startMs: field === "term" ? null : v.startMs, endMs: field === "term" ? null : v.endMs } : v)); }} /></label>)}
           <label className="text-sm font-semibold">{copy.sentence}<select name="vocabSegment" value={item.segmentId} className={input} onChange={(e) => { const segmentId = e.target.value; setVocab((old) => old.map((v) => v.key === item.key ? { ...v, segmentId, startMs: null, endMs: null } : v)); }}>{view.segments.map((s) => <option key={s.id}>{s.id}</option>)}</select></label>
           <div className="flex items-end gap-2"><button type="button" aria-label={copy.play(item.term)} disabled={savedVocab(item)?.startMs == null} onClick={() => play(item.key)} className="flex size-11 shrink-0 items-center justify-center rounded-full bg-white text-ink hover:bg-azure/10 disabled:opacity-50"><Play aria-hidden className="size-5" /></button>{editable ? <button type="button" aria-label={copy.remove(item.term)} onClick={() => setVocab((old) => old.filter((v) => v.key !== item.key))} className="flex size-11 shrink-0 items-center justify-center rounded-full bg-white text-ink hover:bg-azure/10"><Trash2 aria-hidden className="size-5" /></button> : null}</div>
+          <p className="text-sm font-semibold text-ink-soft tabular-nums md:col-span-5">{copy.lookupCountLine(lookupMap.get(normalizeTermKey(item.term)) ?? 0)}</p>
           {savedVocab(item)?.startMs == null ? <p className="text-sm text-bad md:col-span-5">{copy.notFound(item.term, item.segmentId)}</p> : null}
         </div>)}</div>
           {editable ? <div className="mt-4"><Button tone="mist" type="button" disabled={vocab.length >= 10} onClick={() => { const key = crypto.randomUUID(); setVocab((old) => [...old, { key, term: "", ipa: "", vi: "", segmentId: view.segments[0]?.id ?? "", startMs: null, endMs: null }]); }}>{copy.addVocab}</Button></div> : null}
         </section>
       </fieldset>
+      <section className="flex flex-col gap-4">
+        <h2 className={title}>{copy.outsideVocabTitle}</h2>
+        <div className="overflow-x-auto rounded-2xl border border-ink/10 bg-white">
+          {outsideVocabCounts.length === 0 ? (
+            <p className="p-4 text-sm text-ink-soft sm:p-5">{copy.outsideVocabEmpty}</p>
+          ) : (
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-ink/10 text-ink-soft">
+                <tr>
+                  <th scope="col" className="px-4 py-3 font-semibold">{copy.term}</th>
+                  <th scope="col" className="px-4 py-3 text-right font-semibold">{copy.lookupCountLabel}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-ink/10">
+                {outsideVocabCounts.map((item) => (
+                  <tr key={item.termKey}>
+                    <td lang="en" className="px-4 py-3 font-medium text-ink">{item.displayTerm}</td>
+                    <td className="px-4 py-3 text-right font-semibold text-ink-soft tabular-nums">{item.lookupCount}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </section>
       {state.error ? <StateNotice tone="error">{state.error}</StateNotice> : null}
       {state.status === "saved" ? <p role="status" className="text-good">{copy.saved}</p> : null}
       {editable ? <div><Button tone="blue" type="submit" disabled={pending}>{pending ? copy.saving : copy.save}</Button></div> : null}

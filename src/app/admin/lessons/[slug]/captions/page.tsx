@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { adminCopy } from "@/content/admin";
 import { getCaptionsTab } from "@/features/admin/data";
+import { getLessonLookupCounts } from "@/features/admin/lookup-data";
 import { annotatedSegments, manualCount } from "@/features/admin/annotation-state";
 import { LessonHeader } from "@/features/admin/components/lesson-header";
 import { StateNotice } from "@/features/admin/components/state-notice";
@@ -16,7 +17,7 @@ export const metadata = { title: adminCopy.lessonMetadataTitle };
 const copy = adminCopy.captionsTab;
 async function CaptionsTab({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const data = await getCaptionsTab(slug);
+  const [data, lookupCounts] = await Promise.all([getCaptionsTab(slug), getLessonLookupCounts(slug)]);
   const lesson = data.lesson.kind === "ok" ? data.lesson.data : null;
   if (!lesson) return <LessonHeader slug={slug} current="captions">{null}</LessonHeader>;
   const view = data.annotations, audio = data.audio, options = data.options?.ok ? data.options : null;
@@ -35,7 +36,7 @@ async function CaptionsTab({ params }: { params: Promise<{ slug: string }> }) {
     {data.annotationState === "stale" && !aligned ? <StateNotice>{copy.stale}</StateNotice> : null}
     {aligned && view && audio && data.annotationState !== "invalid" && data.active?.kind !== "annotate" ? <>
       {data.annotationState === "stale" ? <StateNotice>{copy.stale}</StateNotice> : null}
-      <AnnotationEditor key={view.generator.createdAt} slug={slug} view={view} audioUrl={audioUrl} editable={data.enabled && !data.active && !locked && data.annotationState !== "stale"} player={{ slug, title: lesson.title ?? slug, audioUrl, durationMs: audio.durationMs, annotated: true, segments: annotatedSegments(audio.lines, speakers, view) }} />
+      <AnnotationEditor key={view.generator.createdAt} slug={slug} view={view} audioUrl={audioUrl} editable={data.enabled && !data.active && !locked && data.annotationState !== "stale"} player={{ slug, title: lesson.title ?? slug, audioUrl, durationMs: audio.durationMs, annotated: true, segments: annotatedSegments(audio.lines, speakers, view) }} lookupCounts={lookupCounts} />
       {!data.active ? data.enabled && !locked ? <CaptionsApprovePanel slug={slug} state={data.annotationState} view={{ approval: view.approval }} /> : <CaptionsApprovalReadOnly slug={slug} state={data.annotationState} view={{ approval: view.approval }} /> : null}
     </> : null}
     <RunHistory history={data.history} />
