@@ -1,14 +1,35 @@
 "use client";
-import { useCallback, useEffect, useRef } from "react";
-import type { ComponentProps } from "react";
+import { useCallback, useEffect, useRef, type ComponentProps, type ReactNode } from "react";
 import type { PassNumber } from "../../listening/passes";
+import type { VocabCard } from "../../vocab/cards";
+import { LookupCaptions } from "../../vocab/components/word-lookup";
+import type { ExtendedVocabSaveState } from "../../vocab/use-vocab-save";
 import type { PlayerLesson } from "../controls";
 import { LessonPlayer } from "./lesson-player";
 
 // Kéo thanh tua phát ra hàng chục vị trí: chỉ gửi vị trí cuối sau khi dừng tay.
 const SETTLE_MS = 500;
+const EMPTY_VOCAB: VocabCard[] = [];
+const EMPTY_SAVED: ReadonlySet<string> = new Set();
 
-export function LearnerPlayer({ lesson, initialMs, version, pass, ...playerProps }: { lesson: PlayerLesson; initialMs: number; version: number; pass: PassNumber | null } & Pick<ComponentProps<typeof LessonPlayer>, "persistCaptions" | "showLoops" | "onReachedEnd" | "onCaptionsChange" | "captionScope" | "defaultCaptionMode">) {
+export function LearnerPlayer({
+  lesson,
+  initialMs,
+  version,
+  pass,
+  vocabCards = EMPTY_VOCAB,
+  saveState,
+  children,
+  ...playerProps
+}: {
+  lesson: PlayerLesson;
+  initialMs: number;
+  version: number;
+  pass: PassNumber | null;
+  vocabCards?: VocabCard[];
+  saveState?: ExtendedVocabSaveState;
+  children?: ReactNode;
+} & Pick<ComponentProps<typeof LessonPlayer>, "persistCaptions" | "showLoops" | "onReachedEnd" | "onCaptionsChange" | "captionScope" | "defaultCaptionMode">) {
   const lastSent = useRef<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const send = useCallback((value: number, flush: boolean) => {
@@ -30,5 +51,24 @@ export function LearnerPlayer({ lesson, initialMs, version, pass, ...playerProps
     else timer.current = setTimeout(() => { timer.current = null; send(value, false); }, SETTLE_MS);
   }, [lesson.durationMs, send]);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
-  return <LessonPlayer lesson={lesson} initialMs={initialMs} onPosition={onPosition} {...playerProps} />;
+  const handleSavedChange = useCallback(
+    (term: string, saved: boolean) => {
+      saveState?.markSaved(term, saved);
+    },
+    [saveState],
+  );
+  return (
+    <LessonPlayer lesson={lesson} initialMs={initialMs} onPosition={onPosition} {...playerProps}>
+      {children ?? (
+        <LookupCaptions
+          slug={lesson.slug}
+          version={version}
+          mode="learner"
+          approvedVocab={vocabCards}
+          savedTerms={saveState?.saved ?? EMPTY_SAVED}
+          onSavedChange={handleSavedChange}
+        />
+      )}
+    </LessonPlayer>
+  );
 }

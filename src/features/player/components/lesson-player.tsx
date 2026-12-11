@@ -96,8 +96,12 @@ export function LessonPlayer({ lesson, initialMs = 0, onPosition, captionScope =
       if (!(reason instanceof Error && reason.name === "AbortError")) setError(true);
     });
   }, []);
+  const pause = useCallback(() => {
+    stopAt.current = null;
+    audio.current?.pause();
+  }, []);
   const playSegment = useCallback((i: number) => { const segment = lesson.segments[i]; if (segment) { seek(segment.startMs); play(); } }, [lesson.segments, seek, play]);
-  const playRange = (start: number, end: number) => { seek(start); stopAt.current = end; play(); };
+  const playRange = useCallback((start: number, end: number) => { seek(start); stopAt.current = end; play(); }, [seek, play]);
   const ended = () => {
     onReachedEnd?.();
     if (stopAt.current !== null) { stopAt.current = null; setPlaying(false); notify(); return; }
@@ -121,6 +125,8 @@ export function LessonPlayer({ lesson, initialMs = 0, onPosition, captionScope =
     if (event.repeat) return;
     // Phím chỉ thuộc trình phát khi focus ở trong nó hoặc ở nền trang, không cướp Space/R/S của nút, link khác.
     const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest("[data-lookup-dialog]")) return;
+    if (event.shiftKey && (event.key === "ArrowLeft" || event.key === "ArrowRight") && target?.closest("[data-word-index]")) return;
     if (target && !section.current?.contains(target) && target.closest("a, button, summary, [role=button], [role=radio], [role=checkbox], [role=tab], [role=menuitem], [role=link], [tabindex]:not([tabindex='-1'])")) return;
     const action = keyAction({ key: event.key, ctrlKey: event.ctrlKey, metaKey: event.metaKey, altKey: event.altKey, target: event.target instanceof HTMLElement ? event.target : null });
     if (!action) return;
@@ -178,7 +184,7 @@ export function LessonPlayer({ lesson, initialMs = 0, onPosition, captionScope =
   }, []);
   const pill = "inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold";
   const minor = "flex size-12 items-center justify-center rounded-full bg-white text-ink transition-transform duration-100 hover:bg-white/70 active:scale-95 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:active:scale-100 motion-reduce:transform-none";
-  return <PlayerContext value={{ segments: lesson.segments, annotated: lesson.annotated, currentMs, index, captionMode, setCaptionMode, marks, setMarks, seek, playSegment, playRange }}><section ref={section} aria-label={copy.region} className="flex flex-col gap-4 rounded-3xl bg-mist p-5 sm:p-6">
+  return <PlayerContext value={{ segments: lesson.segments, annotated: lesson.annotated, currentMs, index, playing, captionMode, setCaptionMode, marks, setMarks, seek, play, pause, playSegment, playRange }}><section ref={section} aria-label={copy.region} className="flex flex-col gap-4 rounded-3xl bg-mist p-5 sm:p-6">
     <div className="flex flex-wrap items-center gap-2"><button type="button" className={`${pill} bg-white text-ink`} onKeyDown={blockSpace} onClick={() => setCaptionMode(nextCaptionMode(captionMode))}>{captionMode === "off" ? <CaptionsOff className="size-4" /> : <CaptionsIcon className="size-4" />}{copy.captions[captionMode]}</button>{captionMode !== "off" ? lesson.annotated ? <button type="button" aria-pressed={marks} className={`${pill} ${marks ? "bg-ink text-white" : "bg-white text-ink"}`} onKeyDown={blockSpace} onClick={() => setMarks(!marks)}><Link2 className="size-4" />{copy.marks}</button> : <span className="text-sm text-ink-soft">{copy.noMarks}</span> : null}</div>
     {captionMode !== "off" && marks ? <p className="text-sm text-ink-soft">{copy.legend}</p> : null}
     {children ?? <Captions />}
