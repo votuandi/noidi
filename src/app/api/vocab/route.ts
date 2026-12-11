@@ -5,10 +5,13 @@ import { readLimited } from "../../../lib/http/read-limited";
 import { parseVocabBody } from "../../../features/vocab/save";
 import { vocabFromPayload } from "../../../features/vocab/cards";
 import { segmentsFromPayload } from "../../../features/player/controls";
-import { resolveTranscriptSelection } from "../../../features/vocab/lookup";
+import { normalizeTermKey, resolveTranscriptSelection } from "../../../features/vocab/lookup";
 import { resolvePinnedLessonPayload } from "../../../features/vocab/lookup-data";
 
 const reply = (status: number) => new Response(null, { status, headers: { "Cache-Control": "no-store" } });
+
+const DEDUP_CASE_SQL =
+  "delete from public.vocab_item where user_id = $1 and lesson_id = $2 and lower(term) = lower($3) and term <> $3";
 
 const UPSERT_SQL = `insert into public.vocab_item (
   user_id, term, lesson_id, segment_id, content_version, context_text,
@@ -70,6 +73,9 @@ export async function POST(request: Request): Promise<Response> {
         if (body.saved) {
           const seg = segmentsFromPayload(content?.payload)?.segments.find((s) => s.id === card.segmentId);
           const contextText = seg ? seg.text.trim().slice(0, 500) : null;
+          const startMs = seg ? seg.startMs : card.startMs;
+          const endMs = seg ? seg.endMs : card.endMs;
+          await db.query(DEDUP_CASE_SQL, [user.id, lesson.id, body.term]);
           await db.query(UPSERT_SQL, [
             user.id,
             body.term,
@@ -77,15 +83,15 @@ export async function POST(request: Request): Promise<Response> {
             card.segmentId,
             body.version,
             contextText,
-            card.startMs,
-            card.endMs,
+            startMs,
+            endMs,
             card.ipa,
             card.vi,
             "approved",
           ]);
         } else {
           await db.query(
-            "delete from public.vocab_item where user_id = $1 and lesson_id = $2 and term = $3",
+            "delete from public.vocab_item where user_id = $1 and lesson_id = $2 and lower(term) = lower($3)",
             [user.id, lesson.id, body.term],
           );
         }
@@ -112,11 +118,22 @@ export async function POST(request: Request): Promise<Response> {
         return reply(204);
       }
 
+      let saveTerm = selection.term;
       let ipa: string;
       let meaningVi: string;
       let meaningSource: "approved" | "auto_dict" | "auto_ai";
 
       if (selection.approved) {
+        const candidates = vocabFromPayload(pinned.payload).filter(
+          (c) => c.segmentId === selection.segmentId && normalizeTermKey(c.term) === selection.termKey,
+        );
+        let matched = candidates[0] ?? null;
+        for (const c of candidates.slice(1)) {
+          const bestDist = Math.abs((matched.startMs ?? selection.wordStartMs) - selection.wordStartMs);
+          const curDist = Math.abs((c.startMs ?? selection.wordStartMs) - selection.wordStartMs);
+          if (curDist < bestDist) matched = c;
+        }
+        if (matched) saveTerm = matched.term;
         ipa = selection.approved.ipa;
         meaningVi = selection.approved.meaningVi;
         meaningSource = "approved";
@@ -135,15 +152,16 @@ export async function POST(request: Request): Promise<Response> {
         meaningSource = cached.meaning_source;
       }
 
+      await db.query(DEDUP_CASE_SQL, [user.id, pinned.lessonId, saveTerm]);
       await db.query(UPSERT_SQL, [
         user.id,
-        selection.term,
+        saveTerm,
         pinned.lessonId,
         selection.segmentId,
         pinned.version,
         selection.contextText,
-        selection.wordStartMs,
-        selection.wordEndMs,
+        selection.sentenceStartMs,
+        selection.sentenceEndMs,
         ipa,
         meaningVi,
         meaningSource,

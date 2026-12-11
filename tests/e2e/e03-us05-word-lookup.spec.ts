@@ -43,7 +43,7 @@ test("chạm từ đã duyệt tạm dừng audio, hiện nhãn Đã duyệt và
   await expect.poll(() => audio.evaluate((a: HTMLAudioElement) => a.paused)).toBe(false);
 });
 
-test("chạm từ ngoài vocab hiện Tự động, lưu vào sổ từ với đủ snapshot trong DB", async ({ page }) => {
+test("chạm từ ngoài vocab hiện Tự động, lưu vào sổ từ với đủ snapshot khoảng audio câu trong DB", async ({ page }) => {
   const email = await openPass2(page, "lookup-save");
 
   // Chạm từ "Yesterday" (từ đầu tiên câu 1, không có trong vocab duyệt)
@@ -61,9 +61,9 @@ test("chạm từ ngoài vocab hiện Tự động, lưu vào sổ từ với đ
 
   await expect(lookupDialog(page).getByRole("button", { name: "Đã lưu", exact: true })).toHaveAttribute("aria-pressed", "true");
 
-  // Kiểm tra trực tiếp DB có đủ cột snapshot
-  const row = await withDb(async (db) =>
-    (
+  // Kiểm tra trực tiếp DB có đủ cột snapshot khớp khoảng thời gian audio của toàn câu 1
+  const [row, seg] = await withDb(async (db) => {
+    const saved = (
       await db.query<{
         term: string;
         context_text: string | null;
@@ -78,14 +78,24 @@ test("chạm từ ngoài vocab hiện Tự động, lưu vào sổ từ với đ
          where u.email = $1 and l.slug = $2 and lower(v.term) = 'yesterday'`,
         [email, slug],
       )
-    ).rows[0],
-  );
+    ).rows[0];
+    const sentence = (
+      await db.query<{ start_ms: number; end_ms: number }>(
+        `select (c.payload #>> '{segments,0,startMs}')::int as start_ms,
+                (c.payload #>> '{segments,0,endMs}')::int as end_ms
+         from public.lesson_content c
+         join public.lesson l on l.id = c.lesson_id and coalesce(l.published_version, l.version) = c.version
+         where l.slug = $1`,
+        [slug],
+      )
+    ).rows[0];
+    return [saved, sentence] as const;
+  });
 
   expect(row).toBeDefined();
   expect(row.context_text).toBeTruthy();
-  expect(row.start_ms).not.toBeNull();
-  expect(row.end_ms).not.toBeNull();
-  expect((row.end_ms ?? 0) > (row.start_ms ?? 0)).toBe(true);
+  expect(row.start_ms).toBe(seg.start_ms);
+  expect(row.end_ms).toBe(seg.end_ms);
   expect(row.meaning_source).toMatch(/^auto_(dict|ai)$/);
 });
 
@@ -95,7 +105,7 @@ test("chọn cụm nhiều từ bằng chạm giữ (pointer) và bằng bàn ph
   // 1. Pointer long-press trên từ 0 rồi chạm từ 1 trong câu 1
   const word0 = player(page).locator('[data-caption-row="0"] button[data-word-index="0"]');
   const word1 = player(page).locator('[data-caption-row="0"] button[data-word-index="1"]');
-  await word0.scrollIntoViewIfNeeded();
+  await word0.evaluate((el) => el.scrollIntoView({ block: "center" }));
   const box0 = await word0.boundingBox();
   expect(box0).not.toBeNull();
   await page.mouse.move(box0!.x + box0!.width / 2, box0!.y + box0!.height / 2);
@@ -124,6 +134,10 @@ test("race A → B: phản hồi A đến sau không đè B; đóng khi đang t�
   const holdA = new Promise<void>((resolve) => {
     releaseA = resolve;
   });
+  let releaseC!: () => void;
+  const holdC = new Promise<void>((resolve) => {
+    releaseC = resolve;
+  });
   let count = 0;
 
   await page.route("**/api/vocab/lookup", async (route) => {
@@ -151,6 +165,27 @@ test("race A → B: phản hồi A đến sau không đè B; đóng khi đang t�
       });
       return;
     }
+    if (reqNum === 3) {
+      await holdC;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          term: "SLOW_C",
+          termKey: "slow_c",
+          ipa: "/c/",
+          meaningVi: "Nghĩa chậm C",
+          meaningSource: "auto_dict",
+          saved: false,
+          wordStartMs: 1000,
+          wordEndMs: 1500,
+          sentenceStartMs: 0,
+          sentenceEndMs: 2000,
+          contextText: "Slow C",
+        }),
+      });
+      return;
+    }
     await route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -171,27 +206,38 @@ test("race A → B: phản hồi A đến sau không đè B; đóng khi đang t�
   });
 
   try {
+    // 1. Race A → B
     await player(page).locator('[data-caption-row="0"] button[data-word-index="0"]').click();
     await expect(lookupDialog(page).getByText("Đang tra nghĩa…", { exact: true })).toBeVisible();
 
-    // Chạm nhanh từ B khi A vẫn đang chờ
     await player(page).locator('[data-caption-row="0"] button[data-word-index="1"]').click();
     await expect(lookupDialog(page).getByText("Nghĩa nhanh B", { exact: true })).toBeVisible();
 
-    // Nhả A sau khi B đã hiển thị → A không được đè B
     releaseA();
     await page.waitForTimeout(150);
     await expect(lookupDialog(page).getByText("Nghĩa nhanh B", { exact: true })).toBeVisible();
     await expect(lookupDialog(page).getByText("Nghĩa chậm A")).toHaveCount(0);
+
+    // 2. Đóng thẻ khi đang loading → nhả phản hồi trễ không được tự mở lại
+    await player(page).locator('[data-caption-row="0"] button[data-word-index="2"]').click();
+    await expect(lookupDialog(page).getByText("Đang tra nghĩa…", { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(lookupDialog(page)).toHaveCount(0);
+
+    releaseC();
+    await page.waitForTimeout(150);
+    await expect(lookupDialog(page)).toHaveCount(0);
+    await expect(page.getByText("Nghĩa chậm C")).toHaveCount(0);
   } finally {
     releaseA();
+    releaseC();
   }
 });
 
 test("admin xem tab Chú thích thấy cột số lần tra cho vocab và bảng từ ngoài danh sách, không lộ danh tính", async ({ page }) => {
   const learnerEmail = await openPass2(page, "lookup-admin-learner");
 
-  // Người học tra 1 từ ngoài vocab
+  // Người học tra 1 từ ngoài vocab ("Yesterday")
   await player(page).locator('[data-caption-row="0"] button[data-word-index="0"]').click();
   await expect(lookupDialog(page).getByText("Tự động", { exact: true })).toBeVisible();
 
@@ -205,10 +251,16 @@ test("admin xem tab Chú thích thấy cột số lần tra cho vocab và bảng
   try {
     await page.goto(`/admin/lessons/${slug}/captions`);
     const heading = page.getByRole("heading", { name: "Từ ngoài danh sách được tra nhiều", exact: true });
-    if (await heading.isVisible()) {
-      await expect(page.getByText(/Số lần người học tra:/).first()).toBeVisible();
-      await expect(page.getByText(learnerEmail)).toHaveCount(0);
-    }
+    await expect(heading).toBeVisible();
+    await expect(page.getByText(/Số lần người học tra/).first()).toBeVisible();
+
+    const outsideSection = heading.locator("..");
+    const yesterdayRow = outsideSection.locator("tbody tr").filter({ hasText: /yesterday/i }).first();
+    await expect(yesterdayRow).toBeVisible();
+    const countText = await yesterdayRow.locator("td").last().innerText();
+    expect(Number(countText.trim())).toBeGreaterThanOrEqual(1);
+
+    await expect(page.getByText(learnerEmail)).toHaveCount(0);
   } finally {
     await withDb((db) =>
       db.query("delete from public.admin_user where user_id = (select id from auth.users where email = $1)", [adminEmail]),

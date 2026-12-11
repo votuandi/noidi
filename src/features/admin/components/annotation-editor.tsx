@@ -12,7 +12,7 @@ import { usePlayer } from "@/features/player/components/player-context";
 import type { PlayerLesson } from "@/features/player/controls";
 import { normalizeTermKey } from "@/features/vocab/lookup";
 import type { AnnotationView, AnnotationWord } from "../annotation-state";
-import type { LessonLookupCount } from "../lookup-data";
+import type { LessonLookupCount, LessonLookupVocab } from "../lookup-data";
 import type { ActionState } from "../pipeline/types";
 import { StateNotice } from "./state-notice";
 
@@ -45,6 +45,80 @@ function Sentence({ text, words }: { text: string; words: AnnotationWord[] }) {
 function IpaInput({ word, id, index }: { word: AnnotationWord; id: string; index: number }) {
   return <label className="block text-sm font-semibold"><span className="sr-only">{copy.ipaOf(word.t, id)}</span><input name={`ipa:${id}:${index}`} defaultValue={word.ipa} maxLength={80} className={`${input} font-mono`} /></label>;
 }
+
+export function LookupStatsSection({
+  vocabTerms,
+  lookupCounts,
+  showVocabTable = false,
+}: {
+  vocabTerms: Pick<LessonLookupVocab, "term" | "ipa" | "vi">[];
+  lookupCounts: LessonLookupCount[];
+  showVocabTable?: boolean;
+}) {
+  const lookupMap = new Map(lookupCounts.map((item) => [item.termKey, item.lookupCount]));
+  const vocabKeys = new Set(vocabTerms.map((item) => normalizeTermKey(item.term)));
+  const outsideVocabCounts = lookupCounts.filter((item) => !vocabKeys.has(item.termKey));
+
+  return (
+    <div className="flex flex-col gap-8">
+      {showVocabTable && vocabTerms.length > 0 ? (
+        <section className="flex flex-col gap-4">
+          <h2 className={title}>{copy.vocab}</h2>
+          <div className="overflow-x-auto rounded-2xl border border-ink/10 bg-white">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-ink/10 text-ink-soft">
+                <tr>
+                  <th scope="col" className="px-4 py-3 font-semibold">{copy.term}</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">{copy.vocabIpa}</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">{copy.meaning}</th>
+                  <th scope="col" className="px-4 py-3 text-right font-semibold">{copy.lookupCountLabel}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-ink/10">
+                {vocabTerms.map((item, idx) => (
+                  <tr key={`${item.term}-${idx}`}>
+                    <td lang="en" className="px-4 py-3 font-medium text-ink">{item.term}</td>
+                    <td className="px-4 py-3 font-mono text-ink-soft">{item.ipa}</td>
+                    <td className="px-4 py-3 text-ink">{item.vi}</td>
+                    <td className="px-4 py-3 text-right font-semibold text-ink-soft tabular-nums">
+                      {lookupMap.get(normalizeTermKey(item.term)) ?? 0}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
+      <section className="flex flex-col gap-4">
+        <h2 className={title}>{copy.outsideVocabTitle}</h2>
+        <div className="overflow-x-auto rounded-2xl border border-ink/10 bg-white">
+          {outsideVocabCounts.length === 0 ? (
+            <p className="p-4 text-sm text-ink-soft sm:p-5">{copy.outsideVocabEmpty}</p>
+          ) : (
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-ink/10 text-ink-soft">
+                <tr>
+                  <th scope="col" className="px-4 py-3 font-semibold">{copy.term}</th>
+                  <th scope="col" className="px-4 py-3 text-right font-semibold">{copy.lookupCountLabel}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-ink/10">
+                {outsideVocabCounts.map((item) => (
+                  <tr key={item.termKey}>
+                    <td lang="en" className="px-4 py-3 font-medium text-ink">{item.displayTerm}</td>
+                    <td className="px-4 py-3 text-right font-semibold text-ink-soft tabular-nums">{item.lookupCount}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}
+
 export function AnnotationEditor({ slug, view, audioUrl, editable, player, lookupCounts = [] }: {
   slug: string; view: AnnotationView; audioUrl: string; editable: boolean; player: PlayerLesson; lookupCounts?: LessonLookupCount[];
 }) {
@@ -53,8 +127,6 @@ export function AnnotationEditor({ slug, view, audioUrl, editable, player, looku
   const [open, setOpen] = useState(false);
   const reduced = useReducedMotion();
   const lookupMap = new Map(lookupCounts.map((item) => [item.termKey, item.lookupCount]));
-  const vocabKeys = new Set(view.vocab.map((item) => normalizeTermKey(item.term)));
-  const outsideVocabCounts = lookupCounts.filter((item) => !vocabKeys.has(item.termKey));
   const preview = useRef<HTMLDivElement>(null);
   const audio = useRef<HTMLAudioElement>(null);
   const frame = useRef(0);
@@ -121,31 +193,7 @@ export function AnnotationEditor({ slug, view, audioUrl, editable, player, looku
           {editable ? <div className="mt-4"><Button tone="mist" type="button" disabled={vocab.length >= 10} onClick={() => { const key = crypto.randomUUID(); setVocab((old) => [...old, { key, term: "", ipa: "", vi: "", segmentId: view.segments[0]?.id ?? "", startMs: null, endMs: null }]); }}>{copy.addVocab}</Button></div> : null}
         </section>
       </fieldset>
-      <section className="flex flex-col gap-4">
-        <h2 className={title}>{copy.outsideVocabTitle}</h2>
-        <div className="overflow-x-auto rounded-2xl border border-ink/10 bg-white">
-          {outsideVocabCounts.length === 0 ? (
-            <p className="p-4 text-sm text-ink-soft sm:p-5">{copy.outsideVocabEmpty}</p>
-          ) : (
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-ink/10 text-ink-soft">
-                <tr>
-                  <th scope="col" className="px-4 py-3 font-semibold">{copy.term}</th>
-                  <th scope="col" className="px-4 py-3 text-right font-semibold">{copy.lookupCountLabel}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-ink/10">
-                {outsideVocabCounts.map((item) => (
-                  <tr key={item.termKey}>
-                    <td lang="en" className="px-4 py-3 font-medium text-ink">{item.displayTerm}</td>
-                    <td className="px-4 py-3 text-right font-semibold text-ink-soft tabular-nums">{item.lookupCount}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-      </section>
+      <LookupStatsSection vocabTerms={view.vocab} lookupCounts={lookupCounts} />
       {state.error ? <StateNotice tone="error">{state.error}</StateNotice> : null}
       {state.status === "saved" ? <p role="status" className="text-good">{copy.saved}</p> : null}
       {editable ? <div><Button tone="blue" type="submit" disabled={pending}>{pending ? copy.saving : copy.save}</Button></div> : null}

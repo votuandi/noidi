@@ -24,15 +24,15 @@ const SAMPLE_PAYLOAD = {
       speaker: "A",
       startMs: 100,
       endMs: 2500,
-      text: "We finished staging.",
+      text: "Finished staging early.",
       words: [
-        { t: "We", s: 100, e: 400 },
-        { t: "finished", s: 865, e: 1300 },
-        { t: "staging.", s: 1320, e: 2100 },
+        { t: "Finished", s: 100, e: 600 },
+        { t: "staging", s: 865, e: 1300 },
+        { t: "early.", s: 1320, e: 2100 },
       ],
     },
   ],
-  vocab: [{ term: "finished", ipa: "f", vi: "xong", segmentId: "s1", startMs: 865, endMs: 1300 }],
+  vocab: [{ term: "finished", ipa: "f", vi: "xong", segmentId: "s1", startMs: 100, endMs: 600 }],
 };
 
 const request = (text = JSON.stringify(body), origin: string | null = "http://localhost:8050") =>
@@ -99,14 +99,20 @@ it.each(["lesson", "content", "term", "case"])("rejects unavailable %s without w
   expect(mock.query).not.toHaveBeenCalled();
 });
 
-it("upserts snapshot for card variant (pre-listen compatibility)", async () => {
+it("upserts sentence audio range snapshot for card variant and deduplicates case variants", async () => {
   const response = await POST(request());
   expect(response.status).toBe(204);
   expect(response.headers.get("cache-control")).toBe("no-store");
   expect(await response.text()).toBe("");
-  expect(mock.query).toHaveBeenCalledWith(
+  expect(mock.query).toHaveBeenNthCalledWith(
+    1,
+    "delete from public.vocab_item where user_id = $1 and lesson_id = $2 and lower(term) = lower($3) and term <> $3",
+    [user.id, "lesson-id", "finished"],
+  );
+  expect(mock.query).toHaveBeenNthCalledWith(
+    2,
     expect.stringContaining("on conflict (user_id, lesson_id, term) do update"),
-    [user.id, "finished", "lesson-id", "s1", 2, "We finished staging.", 865, 1300, "f", "xong", "approved"],
+    [user.id, "finished", "lesson-id", "s1", 2, "Finished staging early.", 100, 2500, "f", "xong", "approved"],
   );
 });
 
@@ -118,11 +124,11 @@ it("rejects a content version newer than the published one", async () => {
   expect(mock.query).not.toHaveBeenCalled();
 });
 
-it("deletes only the current user's saved term", async () => {
+it("deletes only the current user's saved term (case-insensitive for card variant)", async () => {
   const response = await POST(request(JSON.stringify({ ...body, saved: false })));
   expect(response.status).toBe(204);
   expect(mock.query).toHaveBeenCalledWith(
-    "delete from public.vocab_item where user_id = $1 and lesson_id = $2 and term = $3",
+    "delete from public.vocab_item where user_id = $1 and lesson_id = $2 and lower(term) = lower($3)",
     [user.id, "lesson-id", "finished"],
   );
 });
@@ -134,7 +140,7 @@ it("hides DB errors", async () => {
   expect(await response.text()).toBe("");
 });
 
-it("saves transcript selection using server snapshot from cache (cannot spoof text/timestamps/meaning)", async () => {
+it("saves transcript selection with sentence audio range from cache (cannot spoof text/timestamps/meaning)", async () => {
   mock.one.mockReset();
   mock.one
     .mockResolvedValueOnce({ id: "lesson-id", published: 2 })
@@ -146,9 +152,15 @@ it("saves transcript selection using server snapshot from cache (cannot spoof te
       meaning_source: "auto_dict",
     });
 
-  const response = await POST(request(JSON.stringify({ ...selectionBody, fromWord: 2, toWord: 2 })));
+  const response = await POST(request(JSON.stringify({ ...selectionBody, fromWord: 1, toWord: 1 })));
   expect(response.status).toBe(204);
-  expect(mock.query).toHaveBeenCalledWith(
+  expect(mock.query).toHaveBeenNthCalledWith(
+    1,
+    "delete from public.vocab_item where user_id = $1 and lesson_id = $2 and lower(term) = lower($3) and term <> $3",
+    [user.id, "lesson-id", "staging"],
+  );
+  expect(mock.query).toHaveBeenNthCalledWith(
+    2,
     expect.stringContaining("on conflict (user_id, lesson_id, term) do update"),
     [
       user.id,
@@ -156,13 +168,35 @@ it("saves transcript selection using server snapshot from cache (cannot spoof te
       "lesson-id",
       "s1",
       2,
-      "We finished staging.",
-      1320,
-      2100,
+      "Finished staging early.",
+      100,
+      2500,
       "/ˈsteɪdʒɪŋ/",
       "Môi trường thử",
       "auto_dict",
     ],
+  );
+});
+
+it("normalizes transcript selection term to approved card.term (Finished -> finished) and deduplicates case variants", async () => {
+  mock.one.mockReset();
+  mock.one
+    .mockResolvedValueOnce({ id: "lesson-id", published: 2 })
+    .mockResolvedValueOnce(null)
+    .mockResolvedValueOnce({ payload: SAMPLE_PAYLOAD });
+
+  // Từ đầu câu là "Finished" nhưng vocab duyệt là "finished"
+  const response = await POST(request(JSON.stringify({ ...selectionBody, fromWord: 0, toWord: 0 })));
+  expect(response.status).toBe(204);
+  expect(mock.query).toHaveBeenNthCalledWith(
+    1,
+    "delete from public.vocab_item where user_id = $1 and lesson_id = $2 and lower(term) = lower($3) and term <> $3",
+    [user.id, "lesson-id", "finished"],
+  );
+  expect(mock.query).toHaveBeenNthCalledWith(
+    2,
+    expect.stringContaining("on conflict (user_id, lesson_id, term) do update"),
+    [user.id, "finished", "lesson-id", "s1", 2, "Finished staging early.", 100, 2500, "f", "xong", "approved"],
   );
 });
 
@@ -174,7 +208,7 @@ it("rejects saving transcript selection when neither approved nor cached (404)",
     .mockResolvedValueOnce({ payload: SAMPLE_PAYLOAD })
     .mockResolvedValueOnce(null);
 
-  const response = await POST(request(JSON.stringify({ ...selectionBody, fromWord: 2, toWord: 2 })));
+  const response = await POST(request(JSON.stringify({ ...selectionBody, fromWord: 1, toWord: 1 })));
   expect(response.status).toBe(404);
   expect(mock.query).not.toHaveBeenCalled();
 });
@@ -186,7 +220,7 @@ it("deletes transcript selection when saved=false", async () => {
     .mockResolvedValueOnce(null)
     .mockResolvedValueOnce({ payload: SAMPLE_PAYLOAD });
 
-  const response = await POST(request(JSON.stringify({ ...selectionBody, saved: false })));
+  const response = await POST(request(JSON.stringify({ ...selectionBody, fromWord: 0, toWord: 0, saved: false })));
   expect(response.status).toBe(204);
   expect(mock.query).toHaveBeenCalledWith(
     "delete from public.vocab_item where user_id = $1 and lesson_id = $2 and lower(term) = $3",

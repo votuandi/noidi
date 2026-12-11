@@ -60,3 +60,19 @@ Không có mục chặn.
 **Ghi chú nhỏ (không chặn):**
 - Định dạng IPA giữa dữ liệu seed vocab đã duyệt (`ˈfɪnɪʃt`, không có `/.../`) và kết quả tra tự động (`/ˈjestərdeɪ/`, có `/.../`) chưa đồng nhất dấu gạch chéo (thuộc dữ liệu seed, không phải lỗi component).
 
+
+## Sửa theo review vòng 1
+
+### Các bước đã xong
+
+- **#1 [blocker]:** Lưu khoảng audio toàn câu (`sentenceStartMs`/`sentenceEndMs` cho `selection`, `seg.startMs`/`seg.endMs` cho `card`) vào `vocab_item.start_ms/end_ms` tại `src/app/api/vocab/route.ts`, cập nhật unit test `src/app/api/vocab/route.test.ts` và E2E `tests/e2e/e03-us05-word-lookup.spec.ts`.
+- **#2 [major]:** Tách `LookupStatsSection` trong `src/features/admin/components/annotation-editor.tsx`, thêm `getLessonLookupOverview(slug)` trong `src/features/admin/lookup-data.ts`, luôn hiển thị bảng thống kê lượt tra trên `src/app/admin/lessons/[slug]/captions/page.tsx` kể cả khi chưa có gói local/chưa `aligned`; bỏ `if (await heading.isVisible())` và assert bắt buộc trong E2E admin.
+- **#3 [major]:** Chuẩn hóa `saveTerm` theo `card.term` khi khớp vocab duyệt ở biến thể `selection`, dọn dòng trùng khác hoa/thường trước upsert và dùng `lower(term) = lower($3)` khi xóa ở biến thể `card`; bổ sung unit test `"Finished"` vs `"finished"`.
+- **#4 [major]:** Giữ `requestId` ổn định theo `(segmentId, fromWord, toWord)` trong `src/features/vocab/components/word-lookup.tsx` để bấm **Thử lại** giữ idempotency của `record_vocab_lookup`; bổ sung ca E2E đóng thẻ bằng `Escape` lúc đang loading rồi nhả response xác nhận thẻ không tự mở lại.
+- **#5 [minor]:** Mở rộng `scripts/measure-lookup-latency.mjs` sinh 30 tổ hợp phân biệt cho `cache_miss` và xử lý quota 20 miss/phút (hỗ trợ `LOOKUP_COOKIE_2` hoặc nghỉ sang phút mới).
+- **#6 [minor]:** Thêm `aria-live="polite"` cho dòng gợi ý trong `src/features/player/components/captions.tsx`.
+- **#7 [nit]:** Ở chế độ `preview` của `WordLookupCard`, chọn thẻ `approvedVocab` có `Math.abs((c.startMs ?? wordStartMs) - wordStartMs)` nhỏ nhất.
+
+### Lệnh xác minh
+
+- `node scripts/agents/verify.mjs lint types test` → ĐẠT (`lint`, `types`, `test`)

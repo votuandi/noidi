@@ -71,6 +71,7 @@ export function WordLookupCard({
 
   const abortRef = useRef<AbortController | null>(null);
   const seqRef = useRef(0);
+  const requestIdRef = useRef<{ key: string; id: string } | null>(null);
   const onSavedChangeRef = useRef(onSavedChange);
   const onCloseRef = useRef(onClose);
   const playerRef = useRef(player);
@@ -82,9 +83,10 @@ export function WordLookupCard({
   });
 
   const segment = selection ? player.segments[selection.segment] : undefined;
-  const selectionKey = selection && segment
-    ? `${segment.id}:${selection.fromWord}:${selection.toWord}:${retryTick}`
+  const baseSelectionKey = selection && segment
+    ? `${segment.id}:${selection.fromWord}:${selection.toWord}`
     : null;
+  const selectionKey = baseSelectionKey ? `${baseSelectionKey}:${retryTick}` : null;
 
   const previewTerm = useMemo(() => {
     if (!selection || !segment) return "";
@@ -102,9 +104,15 @@ export function WordLookupCard({
     const wordStartMs = segment.words[selection.fromWord]?.s ?? segment.startMs;
     const rawWordEndMs = segment.words[selection.toWord]?.e ?? segment.endMs;
     const wordEndMs = rawWordEndMs > wordStartMs ? rawWordEndMs : segment.endMs;
-    const card = approvedVocab.find(
+    const candidates = approvedVocab.filter(
       (c) => c.segmentId === segment.id && normalizeTermKey(c.term) === termKey,
     );
+    let card = candidates[0] ?? null;
+    for (const c of candidates.slice(1)) {
+      const bestDist = Math.abs((card.startMs ?? wordStartMs) - wordStartMs);
+      const curDist = Math.abs((c.startMs ?? wordStartMs) - wordStartMs);
+      if (curDist < bestDist) card = c;
+    }
     if (card) {
       return {
         key: selectionKey,
@@ -153,10 +161,11 @@ export function WordLookupCard({
 
   // Tạm dừng audio ngay khi mở/đổi lựa chọn và gọi API tra nghĩa ở chế độ learner.
   useEffect(() => {
-    if (!selection || !segment || !selectionKey) {
+    if (!selection || !segment || !selectionKey || !baseSelectionKey) {
       seqRef.current += 1;
       abortRef.current?.abort();
       abortRef.current = null;
+      requestIdRef.current = null;
       return;
     }
 
@@ -165,6 +174,11 @@ export function WordLookupCard({
     if (mode === "preview" || version === null) {
       return;
     }
+
+    if (!requestIdRef.current || requestIdRef.current.key !== baseSelectionKey) {
+      requestIdRef.current = { key: baseSelectionKey, id: makeRequestId() };
+    }
+    const requestId = requestIdRef.current.id;
 
     seqRef.current += 1;
     const seq = seqRef.current;
@@ -183,7 +197,7 @@ export function WordLookupCard({
             segmentId: segment.id,
             fromWord: selection.fromWord,
             toWord: selection.toWord,
-            requestId: makeRequestId(),
+            requestId,
           }),
           signal: controller.signal,
         });
@@ -210,7 +224,7 @@ export function WordLookupCard({
     return () => {
       controller.abort();
     };
-  }, [selection, segment, selectionKey, slug, version, mode]);
+  }, [selection, segment, selectionKey, baseSelectionKey, slug, version, mode]);
 
   const activeResult: FetchResultState | null =
     previewResult ?? (fetchState && fetchState.key === selectionKey ? fetchState : null);

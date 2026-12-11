@@ -360,7 +360,7 @@ export function Captions({
   return (
     <div className="flex flex-col gap-1.5">
       {lookupEnabled ? (
-        <p className="text-xs text-ink-soft">
+        <p aria-live="polite" className="text-xs text-ink-soft">
           {phraseDraft ? copy.lookup.pickingPhrase : copy.lookup.hint}
         </p>
       ) : null}
