@@ -168,6 +168,40 @@ export type Database = {
       interval_days: number;
       due_at: string;
       created_at: string;
+      content_version: number | null;
+      context_text: string | null;
+      start_ms: number | null;
+      end_ms: number | null;
+      ipa: string | null;
+      meaning_vi: string | null;
+      meaning_source: string | null;
+    };
+    vocab_lookup_cache: {
+      lesson_id: string;
+      content_version: number;
+      segment_id: string;
+      term_key: string;
+      ipa: string;
+      meaning_vi: string;
+      meaning_source: string;
+      provider_model: string;
+      expires_at: string;
+      updated_at: string;
+    };
+    vocab_lookup_count: {
+      lesson_id: string;
+      term_key: string;
+      display_term: string;
+      lookup_count: number;
+    };
+    vocab_lookup_dedup: {
+      request_hash: string;
+      expires_at: string;
+    };
+    vocab_lookup_quota: {
+      user_id: string;
+      bucket: string;
+      miss_count: number;
     };
   };
   auth: {
