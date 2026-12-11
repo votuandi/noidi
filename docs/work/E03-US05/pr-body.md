@@ -42,9 +42,11 @@ Kiểm tra tay: mở `/lesson/standup-delay-b1/learn` → lượt nghe 2 → ch�
 
 ### Trước khi merge
 
-- [ ] Review đạt (PR đã bỏ nháp) — không merge PR nháp
+- [x] Review đạt (PR đã bỏ nháp) — không merge PR nháp
 - [ ] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
 
 ### Review
 
-Đang chờ review (Pha 5).
+`approved` sau 2 vòng review độc lập (vòng 1: 1 blocker + 3 major + 2 minor + 1 nit → đã sửa toàn bộ; vòng 2: 0 phát hiện còn mở).
+- Vòng 1: https://github.com/votuandi/noidi/pull/27#issuecomment-7613985815
+- Vòng 2: https://github.com/votuandi/noidi/pull/27#issuecomment-7614216249
