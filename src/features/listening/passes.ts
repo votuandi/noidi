@@ -12,7 +12,7 @@ export function passConfig(pass: PassNumber): { captionScope: `listen-${PassNumb
 export function stepStates(progress: ListenProgress, mode: "learner" | "preview"): Record<LessonStepId, { status: "done" | "current" | "locked" | "soon" | "open"; enabled: boolean }> {
   const p: ListenProgress = mode === "preview" ? { step: "listen", listenPasses: 0 } : progress;
   const listen = (n: PassNumber) => ({ status: n <= p.listenPasses ? "done" as const : n === currentPass(p) ? "current" as const : "locked" as const, enabled: mode === "preview" || n <= p.listenPasses || n === currentPass(p) });
-  return { vocab: { status: "open", enabled: true }, "listen-1": listen(1), "listen-2": listen(2), "listen-3": listen(3), test: { status: "soon", enabled: mode === "preview" || p.listenPasses >= 1 || p.step === "test" }, shadowing: { status: "open", enabled: true }, summary: { status: "soon", enabled: mode === "preview" } };
+  return { vocab: { status: "open", enabled: true }, "listen-1": listen(1), "listen-2": listen(2), "listen-3": listen(3), test: { status: p.step === "test" ? "current" : mode === "preview" || p.listenPasses >= 1 ? "open" : "locked", enabled: mode === "preview" || p.listenPasses >= 1 || p.step === "test" }, shadowing: { status: "open", enabled: true }, summary: { status: "soon", enabled: mode === "preview" } };
 }
 export function initialView(p: ListenProgress, { hasProgress, wantsVocab }: { hasProgress: boolean; wantsVocab: boolean }): LessonStepId { return wantsVocab || !hasProgress ? "vocab" : p.step === "test" ? "test" : `listen-${currentPass(p)}` as LessonStepId; }
 export function mainIdeaFrom(tests: unknown): (MainIdeaQuestion & { answer: number }) | null {

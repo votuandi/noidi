@@ -6,11 +6,16 @@ it("derives steps from progress and opens every preview step", () => {
     const states = stepStates(p, "learner");
     for (const n of [1, 2, 3] as const) expect(states[`listen-${n}`].status).toBe(n <= listenPasses ? "done" : n === currentPass(p) ? "current" : "locked");
     expect(states.test.enabled).toBe(listenPasses >= 1);
+    expect(states.test.status).toBe(listenPasses >= 1 ? "open" : "locked");
     expect(states.summary.enabled).toBe(false);
-    expect(Object.values(stepStates(p, "preview")).every(s => s.enabled)).toBe(true);
+    const previewStates = stepStates(p, "preview");
+    expect(Object.values(previewStates).every(s => s.enabled)).toBe(true);
+    expect(previewStates.test.status).toBe("open");
   }
   expect(currentPass({ step: "test", listenPasses: 1 })).toBeNull();
-  expect(stepStates({ step: "test", listenPasses: 1 }, "learner")["listen-2"].status).toBe("locked");
+  const atTest = stepStates({ step: "test", listenPasses: 1 }, "learner");
+  expect(atTest["listen-2"].status).toBe("locked");
+  expect(atTest.test).toEqual({ status: "current", enabled: true });
   expect(initialView({ step: "test", listenPasses: 1 }, { hasProgress: true, wantsVocab: false })).toBe("test");
   expect(initialView({ step: "listen", listenPasses: 1 }, { hasProgress: false, wantsVocab: false })).toBe("vocab");
 });
