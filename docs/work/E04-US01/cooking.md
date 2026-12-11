@@ -3,6 +3,7 @@ id: E04-US01
 status: implemented
 implementer: story-implementer
 updated: 2026-12-11
+pr: https://github.com/votuandi/noidi/pull/28
 ---
 
 # Cooking · E04-US01 · Trắc nghiệm có phát lại đoạn chứa đáp án
