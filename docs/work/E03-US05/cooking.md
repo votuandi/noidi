@@ -1,6 +1,6 @@
 ---
 id: E03-US05
-status: approved
+status: implemented
 implementer: antigravity
 updated: 2026-12-11
 ---
@@ -186,7 +186,7 @@ Wireframe (375 px — đặt ngay dưới/trong khối phụ đề, không che t
 
 ### Bước 1 — Biến môi trường, migration DB và pgTAP tests
 
-- [ ] Xong
+- [x] Xong
 - **File:** `.env.example` (sửa), `db/migrations/20261211140000_vocab_lookup.sql` (tạo), `db/tests/13_vocab_lookup.test.sql` (tạo), `src/lib/db/types.ts` (sửa/sinh)
 - **Tạo ra:** 4 bảng mới + cột snapshot `vocab_item` + 4 RPC `upsert_vocab_lookup_cache`, `record_vocab_lookup`, `consume_vocab_lookup_quota`, `admin_vocab_lookup_counts`.
 - **Làm gì:**
@@ -198,7 +198,7 @@ Wireframe (375 px — đặt ngay dưới/trong khối phụ đề, không che t
 
 ### Bước 2 — Logic chuẩn hóa và xác thực chọn từ/cụm
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/vocab/lookup.ts` (tạo), `src/features/vocab/lookup.test.ts` (tạo)
 - **Dùng:** `vocabFromPayload` từ `src/features/vocab/cards.ts`, `segmentsFromPayload` từ `src/features/player/controls.ts`
 - **Tạo ra:**
@@ -217,7 +217,7 @@ Wireframe (375 px — đặt ngay dưới/trong khối phụ đề, không che t
 
 ### Bước 3 — Adapter dịch vụ ngoài (Free Dictionary + OpenAI Responses)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/vocab/lookup-provider.ts` (tạo), `src/features/vocab/lookup-provider.test.ts` (tạo)
 - **Tạo ra:**
   - `export type ProviderLookupResult = { kind: "ok"; ipa: string; meaningVi: string; meaningSource: "auto_dict" | "auto_ai"; providerModel: string } | { kind: "unavailable" } | { kind: "failed" };`
@@ -234,7 +234,7 @@ Wireframe (375 px — đặt ngay dưới/trong khối phụ đề, không che t
 
 ### Bước 4 — Parser body & tầng dữ liệu DB cho lookup/save
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/vocab/save.ts` (sửa), `src/features/vocab/save.test.ts` (sửa), `src/features/vocab/lookup-data.ts` (tạo)
 - **Dùng:** `withUser` (`src/lib/db`), `resolveTranscriptSelection` (`./lookup`), `fetchExternalLookup` (`./lookup-provider`)
 - **Tạo ra:**
@@ -251,7 +251,7 @@ Wireframe (375 px — đặt ngay dưới/trong khối phụ đề, không che t
 
 ### Bước 5 — API routes `/api/vocab/lookup` và `/api/vocab`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/api/vocab/lookup/route.ts` (tạo), `src/app/api/vocab/route.ts` (sửa), `src/app/api/vocab/lookup/route.test.ts` (tạo), `src/app/api/vocab/route.test.ts` (tạo)
 - **Skill:** `react-best-practices`: `async-api-routes`
 - **Làm gì:**
@@ -263,7 +263,7 @@ Wireframe (375 px — đặt ngay dưới/trong khối phụ đề, không che t
 
 ### Bước 6 — Mở rộng `LessonPlayer`, `PlayerContext`, `Captions` và copy
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/content/player.ts` (sửa), `src/features/player/components/player-context.tsx` (sửa), `src/features/player/components/lesson-player.tsx` (sửa), `src/features/player/components/captions.tsx` (sửa)
 - **Skill:** `react-best-practices`: `rerender-memo`, `client-event-listeners`
 - **Làm gì:**
@@ -279,7 +279,7 @@ Wireframe (375 px — đặt ngay dưới/trong khối phụ đề, không che t
 
 ### Bước 7 — `WordLookupCard` và nối vào `LearnerPlayer` / `ListenPassView` / `LessonFlow`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/vocab/components/word-lookup.tsx` (tạo), `src/features/vocab/use-vocab-save.ts` (sửa), `src/features/player/components/learner-player.tsx` (sửa), `src/features/listening/components/listen-pass-view.tsx` (sửa), `src/features/listening/components/lesson-flow.tsx` (sửa)
 - **Skill:** `react-best-practices`: `rerender-use-ref-transient-values`, `advanced-event-handler-refs`
 - **Làm gì:**
@@ -298,7 +298,7 @@ Wireframe (375 px — đặt ngay dưới/trong khối phụ đề, không che t
 
 ### Bước 8 — Admin tab Chú thích: cột và bảng "Số lần người học tra"
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/content/admin.ts` (sửa), `src/features/admin/lookup-data.ts` (tạo), `src/app/admin/lessons/[slug]/captions/page.tsx` (sửa), `src/features/admin/components/annotation-editor.tsx` (sửa)
 - **Dùng:** `requireAdmin` (`src/lib/auth/session`), `withUser` (`src/lib/db`), `normalizeTermKey` (`src/features/vocab/lookup`)
 - **Làm gì:**
@@ -312,7 +312,7 @@ Wireframe (375 px — đặt ngay dưới/trong khối phụ đề, không che t
 
 ### Bước 9 — E2E Playwright và đo độ trễ thật dưới 2 giây
 
-- [ ] Xong
+- [x] Xong
 - **File:** `tests/e2e/e03-us05-word-lookup.spec.ts` (tạo), `scripts/measure-lookup-latency.mjs` (tạo)
 - **Làm gì:**
   - Viết E2E Playwright bao phủ:
