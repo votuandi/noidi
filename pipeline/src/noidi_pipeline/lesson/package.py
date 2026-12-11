@@ -39,6 +39,11 @@ def build_lesson(folder, brief, script, transcript, annotations, tests, issues):
     packed_tests={p:deepcopy(tests[p]) for p in ('mcq','gaps','dictation','summary')}
     for q in packed_tests['mcq']:
         q.pop('evidence',None);q.update(startMs=by_id[q['segmentId']]['startMs'],endMs=by_id[q['segmentId']]['endMs'])
+        exp=q.get('explanation')
+        if isinstance(exp,str) and exp.strip():
+            q['explanation']=exp.strip()
+        else:
+            q.pop('explanation',None)
     for p in packed_tests['summary']['keyPoints']:p.pop('segmentIds',None)
     lesson=dict(id=folder.name,title=brief.title,topic=brief.topic,focus=list(brief.focus),cefr=script['cefr'],accent=accent,durationMs=transcript['durationMs'],wpm=transcript['wpm'],source='original-tts',license='owned',media=dict(audio='audio.m4a',video=None),speakers=[{k:s[k] for k in ('id','name')} for s in script['speakers']],segments=segments,vocab=[{k:v[k] for k in ('term','ipa','vi','segmentId','startMs','endMs')} for v in annotations['vocab']],tests=packed_tests)
     schema_errors=validate_lesson(lesson)

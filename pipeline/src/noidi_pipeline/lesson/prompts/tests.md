@@ -6,6 +6,7 @@ zero-based answer. Distractors should use similar sounds or words in the lesson
 with incorrect meaning. Avoid options with token Jaccard similarity >= 0.8,
 including plural variants. Evidence must quote at least three consecutive words
 verbatim from segmentId. Main idea should reflect the script key points.
+Also include explanation: 1–2 concise Vietnamese sentences explaining why the answer is correct based on the evidence sentence.
 Gaps: 6–10, distributed across sentences, without overlap. phrase must be 1–4
 consecutive verbatim words. Put the transcript phrase first in answers (1–10).
 Choose at least three kinds: final-s (last word ends s, >2 letters), final-ed

@@ -34,6 +34,9 @@
           },
           "evidence": {
             "type": "string"
+          },
+          "explanation": {
+            "type": "string"
           }
         },
         "required": [

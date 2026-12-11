@@ -29,7 +29,14 @@ async function TestsTab({ params }: { params: Promise<{ slug: string }> }) {
   const regen = latest ? { provider: latest.provider, model: latest.model, effort: latest.effort }
     : options ? { provider: options.providers.find((p) => p.name === options.defaultProvider && p.hasKey)?.name ?? options.providers.find((p) => p.hasKey)?.name ?? "",
       model: options.providers.find((p) => p.name === options.defaultProvider)?.defaultModel ?? "", effort: options.defaultEffort } : null;
-  const segments = (data.audio?.lines ?? []).map((l) => ({ id: l.id, text: l.text, words: l.words.map((w) => w.t) }));
+  const segments = (data.audio?.lines ?? []).map((l) => ({
+    id: l.id,
+    text: l.text,
+    words: l.words.map((w) => w.t),
+    startMs: l.startMs,
+    endMs: l.endMs,
+    vi: data.annotationsVi[l.id],
+  }));
   return <LessonHeader slug={slug} current="tests">
     {data.active?.kind === "tests" ? <RunningScript run={data.active} label={options?.providers.find((p) => p.name === data.active?.provider)?.label ?? data.active.provider} />
       : data.active ? <><StateNotice>{copy.otherRun}</StateNotice><RunPoller /></>
@@ -40,7 +47,7 @@ async function TestsTab({ params }: { params: Promise<{ slug: string }> }) {
     {check?.state === "missing" ? <StateNotice>{copy.missing}</StateNotice> : check?.state === "invalid" ? <StateNotice tone="error">{copy.invalid}</StateNotice> : check?.state === "stale" ? <StateNotice>{copy.stale}</StateNotice> : null}
     {check && tests && !data.active ? <>
       <div role="status" className="flex flex-wrap items-center gap-3 text-base font-semibold text-ink">{errors === 0 && check.state === "ok" ? <>{copy.allPass}<ButtonLink tone="mist" href={`/admin/lessons/${slug}/publish`}>{copy.openPublish}</ButtonLink></> : copy.summaryCounts(errors, warnings)}</div>
-      <TestsEditor key={tests.generator.createdAt} slug={slug} initial={{ mcq: tests.mcq, gaps: tests.gaps, dictation: tests.dictation, summary: tests.summary, shadow: tests.shadow }} segments={segments} issues={issues} editable={editable} regen={regen} />
+      <TestsEditor key={tests.generator.createdAt} slug={slug} initial={{ mcq: tests.mcq, gaps: tests.gaps, dictation: tests.dictation, summary: tests.summary, shadow: tests.shadow }} segments={segments} audioUrl={data.audioUrl} durationMs={data.durationMs} issues={issues} editable={editable} regen={regen} />
     </> : null}
     <RunHistory history={data.history} />
   </LessonHeader>;

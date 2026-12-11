@@ -359,6 +359,10 @@
         },
         "endMs": {
           "$ref": "#/definitions/Ms"
+        },
+        "explanation": {
+          "$ref": "#/definitions/NonEmptyText",
+          "description": "Giải thích ngắn bằng tiếng Việt"
         }
       },
       "description": "Trường: segmentId: Câu chứng minh đáp án; startMs: Mốc phát lại đoạn chứa đáp án."

@@ -132,3 +132,37 @@ def test_full_fake_pipeline(context,monkeypatch):
     checked=json.loads(runner.invoke(app,['tests-check',*args,'--json']).output)
     assert checked['state']=='ok'
     assert not [i for i in checked['issues'] if i['severity']=='error']
+
+
+def test_mcq_explanation_save_and_package(context,monkeypatch):
+    from noidi_pipeline.schema import validate_lesson
+
+    test_full_fake_pipeline(context,monkeypatch)
+    folder,_,transcript,_=context
+    runner=CliRunner()
+    args=[folder.name,'--root',str(folder.parent)]
+    tests=json.loads((folder/'tests.json').read_text())
+
+    # Lưu explanation hợp lệ và bỏ qua khi rỗng
+    edits={p:deepcopy(tests[p]) for p in PARTS}
+    edits['mcq'][0]['explanation']='  Câu mở đầu nêu rõ kế hoạch công việc.  '
+    edits['mcq'][1]['explanation']='   '
+    saved=runner.invoke(app,['tests-save',*args,'--input','-','--json'],input=json.dumps(edits))
+    assert saved.exit_code==0,saved.output
+    persisted=json.loads((folder/'tests.json').read_text())
+    assert persisted['mcq'][0]['explanation']=='Câu mở đầu nêu rõ kế hoạch công việc.'
+    assert 'explanation' not in persisted['mcq'][1]
+
+    # Từ chối khi explanation > 400 ký tự
+    bad_edits={p:deepcopy(persisted[p]) for p in PARTS}
+    bad_edits['mcq'][0]['explanation']='a'*401
+    with pytest.raises(ValueError,match='không hợp lệ'):
+        apply_tests_edits(persisted,transcript,bad_edits)
+
+    # Package giữ explanation hợp lệ và đạt JSON Schema
+    packed=runner.invoke(app,['package',*args,'--json','--no-write'])
+    assert packed.exit_code==0,packed.output
+    lesson=json.loads(packed.output)['lesson']
+    assert validate_lesson(lesson)==[]
+    assert lesson['tests']['mcq'][0]['explanation']=='Câu mở đầu nêu rõ kế hoạch công việc.'
+    assert 'explanation' not in lesson['tests']['mcq'][1]

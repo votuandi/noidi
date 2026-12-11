@@ -88,6 +88,8 @@ def _validate_edits(edits, transcript, *, check_segments=True):
                 text(item['question'],300);text(item['evidence'],300)
                 for option in item['options']:text(option,200)
                 integer(item['answer'],0,3)
+                if 'explanation' in item and item['explanation'] is not None:
+                    if not isinstance(item['explanation'],str) or re.search(r'[\x00-\x08\x0b-\x1f\x7f]',item['explanation']) or len(item['explanation'].strip())>400:raise ValueError()
             elif p=='gaps':
                 integer(item['wordStart'],0,10000);integer(item['wordCount'],1,4)
                 if item['kind'] not in KINDS or not isinstance(item['answers'],list) or len(item['answers'])>10:raise ValueError()
@@ -122,6 +124,12 @@ def apply_tests_edits(tests,transcript,edits):
         edits=deepcopy(edits)
         edits['summary']['lang']=tests['summary']['lang']
         _validate_edits(edits,transcript)
+        for item in edits['mcq']:
+            exp=item.get('explanation')
+            if isinstance(exp,str) and exp.strip():
+                item['explanation']=exp.strip()
+            else:
+                item.pop('explanation',None)
     except (ValueError,TypeError,KeyError,AttributeError):
         raise ValueError('Dữ liệu bài test không hợp lệ.') from None
     result=deepcopy(tests)

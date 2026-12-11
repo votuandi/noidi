@@ -1,4 +1,5 @@
 import { mainIdeaFrom, type MainIdeaQuestion } from "../listening/passes";
+import { fullMcqFrom, type McqFullQuestion } from "../tests/mcq";
 import { sortCards, vocabFromPayload, type VocabCard } from "../vocab/cards";
 import { playerCopy } from "../../content/player";
 import "server-only";
@@ -231,14 +232,27 @@ export async function getTestsTab(slug: string) {
   await requireAdmin(isValidSlug(slug) ? `/admin/lessons/${slug}/tests` : "/admin/lessons");
   const enabled = pipelineEnabled();
   if (!isValidSlug(slug)) return { lesson: { kind: "not-found" as const }, active: null, history: [] as TestsRunEntry[], audio: null,
+    audioUrl: null as string | null, durationMs: 0, annotationsVi: {} as Record<string, string>,
     captionsState: "missing" as const, check: null, options: null, enabled };
   const root = contentRoot(), folder = path.join(root, slug);
-  const [lesson, runs, transcript, options] = await Promise.all([
+  const [lesson, runs, transcript, rawAnnotations, options] = await Promise.all([
     getProductionLesson(slug), readRunState(root, slug, "tests"), audioJson(path.join(folder, "audio/transcript.json")),
+    audioJson(path.join(folder, "annotations.json")),
     enabled ? getPipelineOptions() : Promise.resolve(null),
   ]);
+  const parsedAudio = parseAudioTranscript(transcript);
+  const parsedAnnotations = parseAnnotations(rawAnnotations);
+  const annotationsVi: Record<string, string> = {};
+  if (parsedAnnotations) {
+    for (const seg of parsedAnnotations.segments) {
+      if (seg.vi.trim()) annotationsVi[seg.id] = seg.vi;
+    }
+  }
   const check = enabled && !runs.active ? parseTestsCheck(await runPipeline<object>(["tests-check", slug, "--json", "--root", root])) : null;
-  return { lesson, active: runs.active, history: runs.history.filter((r): r is TestsRunEntry => r.kind === "tests"), audio: parseAudioTranscript(transcript),
+  return { lesson, active: runs.active, history: runs.history.filter((r): r is TestsRunEntry => r.kind === "tests"), audio: parsedAudio,
+    audioUrl: parsedAudio ? `/admin/lessons/${slug}/audio/file/audio.m4a?v=${encodeURIComponent(parsedAudio.createdAt)}` : null,
+    durationMs: parsedAudio?.durationMs ?? 0,
+    annotationsVi,
     captionsState: lesson.kind === "ok" ? lesson.data.captions : "missing" as const, check, options, enabled };
 }
 
@@ -257,7 +271,7 @@ export async function getPublishTab(slug: string) {
     system: system.row, dbError: system.error };
 }
 
-export type PreviewResult = { kind: "ok"; mainIdea: (MainIdeaQuestion & { answer: number }) | null; source: "local" | "db"; dbStatus: LessonStatus | null; hasOther: boolean; lesson: PlayerLesson | null; vocab: VocabCard[]; base: string; version: number | null; edit: { canSave: boolean; reason: string | null } } | { kind: "not-found" } | { kind: "error" };
+export type PreviewResult = { kind: "ok"; mainIdea: (MainIdeaQuestion & { answer: number }) | null; previewMcq: McqFullQuestion[]; source: "local" | "db"; dbStatus: LessonStatus | null; hasOther: boolean; lesson: PlayerLesson | null; vocab: VocabCard[]; base: string; version: number | null; edit: { canSave: boolean; reason: string | null } } | { kind: "not-found" } | { kind: "error" };
 export async function getPreviewLesson(slug: string, requested: "db" | null): Promise<PreviewResult> {
   const admin = await requireAdmin(isValidSlug(slug) ? `/admin/lessons/${slug}/preview` : "/admin/lessons");
   if (!isValidSlug(slug)) return { kind: "not-found" };
@@ -276,10 +290,15 @@ export async function getPreviewLesson(slug: string, requested: "db" | null): Pr
     let lesson: PlayerLesson | null = null;
     let vocab: VocabCard[] = [];
     let mainIdea: (MainIdeaQuestion & { answer: number }) | null = null;
+    let previewMcq: McqFullQuestion[] = [];
     let base = String(stored.lesson?.version ?? "");
     let edit = { canSave: true, reason: null as string | null };
     if (source === "local" && local.kind === "ok") {
-      try { mainIdea = mainIdeaFrom(JSON.parse(await readFile(path.join(contentRoot(), slug, "tests.json"), "utf8"))); } catch { /* Older local lessons may have no tests. */ }
+      let localTests: unknown = null;
+      try {
+        localTests = JSON.parse(await readFile(path.join(contentRoot(), slug, "tests.json"), "utf8"));
+        mainIdea = mainIdeaFrom(localTests);
+      } catch { /* Older local lessons may have no tests. */ }
       const tab = await getCaptionsTab(slug);
       base = tab.audio?.createdAt ?? "";
       edit = { canSave: tab.enabled && !tab.active, reason: !tab.enabled ? playerCopy.edit.errors.localOff : tab.active ? playerCopy.edit.errors.running : null };
@@ -288,10 +307,22 @@ export async function getPreviewLesson(slug: string, requested: "db" | null): Pr
         const annotated = tab.annotations !== null && usableForPreview(tab.annotationState);
         const segments = annotated ? annotatedSegments(tab.audio.lines, speakers, tab.annotations!) : localSegments(tab.audio.lines, speakers);
         if (annotated && segments.length) vocab = sortCards(annotatedVocab(tab.annotations!), segments.map(s => s.id));
-        if (segments.length) lesson = { slug, title: local.data.title ?? slug, audioUrl: `/admin/lessons/${slug}/audio/file/audio.m4a?v=${encodeURIComponent(tab.audio.createdAt)}`, durationMs: tab.audio.durationMs, annotated, segments };
+        if (segments.length) {
+          lesson = { slug, title: local.data.title ?? slug, audioUrl: `/admin/lessons/${slug}/audio/file/audio.m4a?v=${encodeURIComponent(tab.audio.createdAt)}`, durationMs: tab.audio.durationMs, annotated, segments };
+          if (localTests && typeof localTests === "object" && !Array.isArray(localTests) && "mcq" in localTests && Array.isArray(localTests.mcq)) {
+            const byId = new Map(segments.map(s => [s.id, s]));
+            const withTiming = localTests.mcq.map(item => {
+              if (!item || typeof item !== "object" || Array.isArray(item)) return item;
+              const seg = "segmentId" in item && typeof item.segmentId === "string" ? byId.get(item.segmentId) : undefined;
+              return { ...item, startMs: seg?.startMs ?? 0, endMs: seg?.endMs ?? 0 };
+            });
+            previewMcq = fullMcqFrom({ tests: { mcq: withTiming } });
+          }
+        }
       }
     } else if (stored.lesson) {
       mainIdea = mainIdeaFrom((stored.content?.payload as { tests?: unknown } | undefined)?.tests);
+      previewMcq = fullMcqFrom(stored.content?.payload);
       const segments = segmentsFromPayload(stored.content?.payload);
       const media = stored.content?.media;
       if (segments && media && typeof media === "object" && !Array.isArray(media) && "audio" in media && typeof media.audio === "string") {
@@ -299,6 +330,6 @@ export async function getPreviewLesson(slug: string, requested: "db" | null): Pr
       }
     }
     if (source === "db" && lesson) vocab = sortCards(vocabFromPayload(stored.content?.payload), lesson.segments.map(s => s.id));
-    return { kind: "ok", mainIdea, source, dbStatus, hasOther: local.kind === "ok" && stored.lesson !== null, lesson, vocab, base, version: source === "db" ? stored.lesson!.version : null, edit };
+    return { kind: "ok", mainIdea, previewMcq, source, dbStatus, hasOther: local.kind === "ok" && stored.lesson !== null, lesson, vocab, base, version: source === "db" ? stored.lesson!.version : null, edit };
   } catch { return { kind: "error" }; }
 }
