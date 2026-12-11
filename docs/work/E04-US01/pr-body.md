@@ -44,9 +44,9 @@ npm run dev
 
 ### Trước khi merge
 
-- [ ] Review đạt (PR đã bỏ nháp) — không merge PR nháp
+- [x] Review đạt (PR đã bỏ nháp) — không merge PR nháp
 - [ ] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
 
 ### Review
 
-(Đang chờ review ở Pha 5.)
+`approved` (vòng 1 — 0 blocker, 0 major; đã sửa cả 2 minor về focus `h2` và fallback thông báo audio bằng chứng). Chi tiết tại [review.md](https://github.com/votuandi/noidi/blob/story/e04-us01-trac-nghiem-co-phat-lai-doan-chua-dap/docs/work/E04-US01/review.md).
