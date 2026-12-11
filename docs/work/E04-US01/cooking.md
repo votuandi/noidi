@@ -1,6 +1,6 @@
 ---
 id: E04-US01
-status: approved
+status: implemented
 implementer: story-implementer
 updated: 2026-12-11
 ---
@@ -159,7 +159,7 @@ Sau khi nộp (375 px):
 
 ### Bước 1 — Schema bài học và Pipeline Python (`explanation` tùy chọn)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `packages/lesson-schema/lesson.schema.json` (sửa), `packages/lesson-schema/src/lesson.generated.ts` (sinh lại), `packages/lesson-schema/fixtures/valid/mcq-co-giai-thich.json` (tạo), `pipeline/src/noidi_pipeline/lesson/data/tests.schema.json` (sửa), `pipeline/src/noidi_pipeline/lesson/prompts/tests.md` (sửa), `pipeline/src/noidi_pipeline/lesson/tests_workflow.py` (sửa), `pipeline/src/noidi_pipeline/lesson/package.py` (sửa), `pipeline/tests/test_tests_workflow.py` (sửa).
 - **Làm gì:**
   1. Trong `packages/lesson-schema/lesson.schema.json` mục `definitions.Mcq.properties`, thêm `"explanation": { "$ref": "#/definitions/NonEmptyText", "description": "Giải thích ngắn bằng tiếng Việt" }` (không đưa vào `required`). Chạy `node packages/lesson-schema/scripts/generate.mjs` (hoặc script tương ứng trong `packages/lesson-schema/package.json`) để cập nhật `src/lesson.generated.ts`. Tạo fixture hợp lệ `packages/lesson-schema/fixtures/valid/mcq-co-giai-thich.json` (dựa trên `standup-delay-b1.json` thêm `explanation` tiếng Việt cho ít nhất 1 câu MCQ).
@@ -173,7 +173,7 @@ Sau khi nộp (375 px):
 
 ### Bước 2 — Logic thuần trắc nghiệm (`src/features/tests/mcq.ts`) và unit test
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/tests/mcq.ts` (tạo), `src/features/tests/mcq.test.ts` (tạo).
 - **Tạo ra:**
   - `export type McqKind = "main-idea" | "detail" | "inference";`
@@ -198,7 +198,7 @@ Sau khi nộp (375 px):
 
 ### Bước 3 — API chấm điểm và lưu `POST /api/test-attempt`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/api/test-attempt/route.ts` (tạo), `src/app/api/test-attempt/route.test.ts` (tạo).
 - **Dùng:** `readLimited` (`src/lib/http/read-limited.ts`), `resolveAppOrigin` (`src/lib/auth/origin.ts`), `getCurrentUser` (`@/lib/auth/session`), `withUser` (`@/lib/db`), `fullMcqFrom`, `gradeMcq`, `parseMcqAttemptBody` (`src/features/tests/mcq.ts`), `segmentsFromPayload` (`src/features/player/controls.ts`).
 - **Làm gì:**
@@ -223,7 +223,7 @@ Sau khi nộp (375 px):
 
 ### Bước 4 — Copy tiếng Việt & UI Trắc nghiệm (`PracticeAudioBar`, `McqTest`, `TestStep`)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/content/tests.ts` (tạo), `src/features/tests/components/practice-audio-bar.tsx` (tạo), `src/features/tests/components/mcq-test.tsx` (tạo), `src/features/tests/components/test-step.tsx` (tạo).
 - **Dùng:** `Button` (`@/components/ui/button`), `StateNotice` (`@/features/admin/components/state-notice`), `useClipPlayer` (`@/features/vocab/use-clip-player`), `formatDuration` (`@/features/library/filters`), `createShuffleMap`, `gradeMcq`, các kiểu từ `../mcq`.
 - **Skill:** `react-best-practices` (`rerender-derived-state-no-effect`, `rerender-functional-setstate`), `composition-patterns` (tách rõ `PracticeAudioBar` và `McqTest`, tránh boolean prop thừa bằng `mode: "learner" | "preview"` + `onSubmit`).
@@ -251,7 +251,7 @@ Sau khi nộp (375 px):
 
 ### Bước 5 — Mở bước Bài test cho Người học & Xem trước Admin
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/listening/passes.ts` (sửa), `src/features/listening/passes.test.ts` (sửa), `src/features/listening/components/lesson-flow.tsx` (sửa), `src/features/player/data.ts` (sửa), `src/app/(app)/lesson/[slug]/learn/page.tsx` (sửa), `src/features/admin/data.ts` (sửa `getPreviewLesson`), `src/app/admin/lessons/[slug]/preview/page.tsx` (sửa).
 - **Dùng:** `publicMcqFrom`, `fullMcqFrom`, `gradeMcq`, `McqPublicQuestion`, `McqFullQuestion`, `McqGradeResponse`, `TestStep`, `track`.
 - **Làm gì:**
@@ -271,7 +271,7 @@ Sau khi nộp (375 px):
 
 ### Bước 6 — Admin tab Bài test: ô sửa `explanation` và nút Làm thử trắc nghiệm
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/content/admin.ts` (sửa), `src/features/admin/tests-state.ts` (sửa), `src/features/admin/data.ts` (sửa `getTestsTab`), `src/app/admin/lessons/[slug]/tests/page.tsx` (sửa), `src/features/admin/components/tests-editor.tsx` (sửa).
 - **Dùng:** `McqTest`, `gradeMcq`, `McqFullQuestion`, `McqSegmentRef`.
 - **Làm gì:**
