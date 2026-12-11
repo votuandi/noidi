@@ -121,7 +121,7 @@ export const adminCopy = {
     pass: "Đạt", errors: (n: number) => `${n} lỗi`, warnings: (n: number) => `${n} cảnh báo`,
     mcqKinds: { "main-idea": "Ý chính", detail: "Chi tiết", inference: "Suy luận" },
     questionKind: "Loại câu hỏi", question: "Câu hỏi", options: "Phương án", option: (l: string) => `Phương án ${l}`, correct: (l: string) => `Đáp án đúng: phương án ${l}`,
-    evidenceSegment: "Câu bằng chứng", evidenceQuote: "Trích dẫn bằng chứng", removeQuestion: "Xóa câu",
+    evidenceSegment: "Câu bằng chứng", evidenceQuote: "Trích dẫn bằng chứng", explanation: "Giải thích tiếng Việt (tùy chọn)", tryMcq: "Làm thử trắc nghiệm", closeTryMcq: "Đóng làm thử", removeQuestion: "Xóa câu",
     gapKinds: { "final-s": "Âm cuối -s", "final-ed": "Âm cuối -ed", "weak-form": "Từ đọc yếu", linking: "Nối âm", number: "Số", "proper-noun": "Tên riêng" },
     gapKind: "Loại chỗ trống", gapAnswers: "Đáp án chấp nhận (cách nhau bằng dấu phẩy)", removeGap: "Xóa chỗ trống",
     dictationSegment: "Câu chép chính tả", wordCount: (n: number) => `${n} từ`, removeSentence: "Xóa câu",

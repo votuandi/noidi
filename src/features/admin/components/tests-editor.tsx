@@ -1,10 +1,12 @@
 "use client";
 
-import { startTransition, useActionState, useState } from "react";
+import { startTransition, useActionState, useState, type ReactNode } from "react";
 import { saveTests, startTests } from "@/app/admin/lessons/actions";
 import { Button } from "@/components/ui/button";
 import { buttonBase, buttonTones } from "@/components/ui/button-tones";
 import { adminCopy } from "@/content/admin";
+import { McqTest } from "@/features/tests/components/mcq-test";
+import { gradeMcq, type McqFullQuestion } from "@/features/tests/mcq";
 import type { ActionState } from "../pipeline/types";
 import { issuesFor, TESTS_PARTS, type Issue, type TestsEdits, type TestsPart } from "../tests-state";
 import { IssueList, RuleBadge } from "./rule-badge";
@@ -15,7 +17,7 @@ const field = "mt-1.5 min-h-11 w-full rounded-xl border border-ink/20 bg-white p
 const area = "mt-1.5 w-full rounded-xl border border-ink/20 bg-white px-4 py-3 text-base text-ink disabled:opacity-60";
 const card = "rounded-2xl border border-ink/10 p-5";
 const LETTERS = ["A", "B", "C", "D"];
-export type TestsSegment = { id: string; text: string; words: string[] };
+export type TestsSegment = { id: string; text: string; words: string[]; startMs: number; endMs: number; vi?: string };
 export type RegenParams = { provider: string; model: string; effort: string };
 type SectionProps<K extends TestsPart> = { value: TestsEdits[K]; onChange: (next: TestsEdits[K]) => void; segments: TestsSegment[]; issues: Issue[]; editable: boolean };
 
@@ -26,18 +28,40 @@ function SegmentSelect({ label, value, segments, disabled, onChange }: { label: 
   return <label className="block text-sm font-semibold text-ink">{label}<select value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} className={field}>
     {segments.map((s) => <option key={s.id} value={s.id}>{copy.sentenceLabel(s.id, s.text)}</option>)}</select></label>;
 }
-function Heading({ id, part, issues, editable }: { id: string; part: TestsPart; issues: Issue[]; editable: boolean }) {
+function Heading({ id, part, issues, editable, extra }: { id: string; part: TestsPart; issues: Issue[]; editable: boolean; extra?: ReactNode }) {
   const own = issuesFor(issues, part, null);
   return <div><div className="flex flex-wrap items-center gap-3"><h2 id={id} className="font-display text-2xl font-bold text-ink">{copy.sections[part]}</h2><RuleBadge issues={own} />
-    {editable ? <button type="submit" form={`regen-${part}`} className={`${buttonBase} ${buttonTones.outlineInk}`}>{copy.regeneratePart}</button> : null}</div><IssueList issues={own} /></div>;
+    {editable ? <button type="submit" form={`regen-${part}`} className={`${buttonBase} ${buttonTones.outlineInk}`}>{copy.regeneratePart}</button> : null}{extra}</div><IssueList issues={own} /></div>;
 }
 function ItemTitle({ title, issues, part, id }: { title: string; issues: Issue[]; part: TestsPart; id: string }) {
   const own = issuesFor(issues, part, id);
   return <div><div className="flex flex-wrap items-center gap-2"><h3 className="text-base font-semibold text-ink">{title}</h3><RuleBadge issues={own} /></div><IssueList issues={own} /></div>;
 }
 
-function McqSection({ value, onChange, segments, issues, editable }: SectionProps<"mcq">) {
-  return <section aria-labelledby="tests-mcq" className="flex flex-col gap-4"><Heading id="tests-mcq" part="mcq" issues={issues} editable={editable} />
+function McqSection({ value, onChange, segments, issues, editable, audioUrl, durationMs }: SectionProps<"mcq"> & { audioUrl: string | null; durationMs: number }) {
+  const [trying, setTrying] = useState(false);
+  const fullQuestions: McqFullQuestion[] = value.map((q) => {
+    const seg = segments.find((s) => s.id === q.segmentId);
+    return {
+      id: q.id,
+      kind: q.kind,
+      question: q.question,
+      options: [q.options[0] ?? "", q.options[1] ?? "", q.options[2] ?? "", q.options[3] ?? ""],
+      answer: q.answer,
+      segmentId: q.segmentId,
+      startMs: seg?.startMs ?? 0,
+      endMs: seg?.endMs ?? 0,
+      explanation: q.explanation,
+    };
+  });
+  return <section aria-labelledby="tests-mcq" className="flex flex-col gap-4"><Heading id="tests-mcq" part="mcq" issues={issues} editable={editable} extra={<Button tone="mist" onClick={() => setTrying((v) => !v)}>{trying ? copy.closeTryMcq : copy.tryMcq}</Button>} />
+    {trying ? <McqTest
+      mode="preview"
+      audioUrl={audioUrl}
+      durationMs={durationMs}
+      questions={fullQuestions.map(({ id, kind, question, options }) => ({ id, kind, question, options }))}
+      onSubmit={async (answers) => gradeMcq(fullQuestions, answers, segments)}
+    /> : null}
     {value.map((q, i) => <div key={q.id} className={`${card} flex flex-col gap-4`}>
       <ItemTitle title={`${q.id} · ${copy.mcqKinds[q.kind]}`} issues={issues} part="mcq" id={q.id} />
       <label className="block text-sm font-semibold text-ink">{copy.questionKind}<select value={q.kind} disabled={!editable} className={field} onChange={(e) => onChange(replaceAt(value, i, { kind: e.target.value as typeof q.kind }))}>
@@ -50,6 +74,7 @@ function McqSection({ value, onChange, segments, issues, editable }: SectionProp
       </fieldset>
       <SegmentSelect label={copy.evidenceSegment} value={q.segmentId} segments={segments} disabled={!editable} onChange={(id) => onChange(replaceAt(value, i, { segmentId: id }))} />
       <label className="block text-sm font-semibold text-ink">{copy.evidenceQuote}<input value={q.evidence} maxLength={300} disabled={!editable} className={field} onChange={(e) => onChange(replaceAt(value, i, { evidence: e.target.value }))} /></label>
+      <label className="block text-sm font-semibold text-ink">{copy.explanation}<textarea value={q.explanation ?? ""} maxLength={400} rows={2} disabled={!editable} className={area} onChange={(e) => onChange(replaceAt(value, i, { explanation: e.target.value }))} /></label>
       {editable ? <div><Button tone="outlineInk" onClick={() => onChange(value.filter((_, k) => k !== i))}>{copy.removeQuestion}</Button></div> : null}
     </div>)}</section>;
 }
@@ -112,7 +137,7 @@ function RegenForms({ slug, params }: { slug: string; params: RegenParams }) {
   </form>)}{state.error ? <StateNotice tone="error">{state.error}</StateNotice> : null}</>;
 }
 
-export function TestsEditor({ slug, initial, segments, issues, editable, regen }: { slug: string; initial: TestsEdits; segments: TestsSegment[]; issues: Issue[]; editable: boolean; regen: RegenParams | null }) {
+export function TestsEditor({ slug, initial, segments, audioUrl, durationMs, issues, editable, regen }: { slug: string; initial: TestsEdits; segments: TestsSegment[]; audioUrl: string | null; durationMs: number; issues: Issue[]; editable: boolean; regen: RegenParams | null }) {
   const [edits, setEdits] = useState<TestsEdits>(initial);
   const [state, action, pending] = useActionState<ActionState, FormData>(saveTests, { status: "idle" });
   const set = <K extends TestsPart>(part: K) => (next: TestsEdits[K]) => setEdits((prev) => ({ ...prev, [part]: next }));
@@ -121,7 +146,7 @@ export function TestsEditor({ slug, initial, segments, issues, editable, regen }
     {/* onSubmit thay cho action={…}: React 19 tự reset form sau action, làm checkbox lệch state. */}
     <form onSubmit={(event) => { event.preventDefault(); const data = new FormData(event.currentTarget); startTransition(() => action(data)); }} className="flex flex-col gap-8">
       <input type="hidden" name="slug" value={slug} /><input type="hidden" name="payload" value={JSON.stringify(edits)} />
-      <McqSection value={edits.mcq} onChange={set("mcq")} {...common} />
+      <McqSection value={edits.mcq} onChange={set("mcq")} audioUrl={audioUrl} durationMs={durationMs} {...common} />
       <GapsSection value={edits.gaps} onChange={set("gaps")} {...common} />
       <DictationSection value={edits.dictation} onChange={set("dictation")} {...common} />
       <SummarySection value={edits.summary} onChange={set("summary")} {...common} />

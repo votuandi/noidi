@@ -4,7 +4,7 @@ export type Issue = { code: string; severity: "error" | "warning"; part: TestsPa
 export type TestsFile = {
   transcriptSha256: string;
   generator: { provider: string; model: string; effort: string; createdAt: string; inputTokens: number; outputTokens: number };
-  mcq: { id: string; kind: "main-idea" | "detail" | "inference"; question: string; options: string[]; answer: number; segmentId: string; evidence: string }[];
+  mcq: { id: string; kind: "main-idea" | "detail" | "inference"; question: string; options: string[]; answer: number; segmentId: string; evidence: string; explanation?: string }[];
   gaps: { id: string; segmentId: string; wordStart: number; wordCount: number; answers: string[]; kind: "final-s" | "final-ed" | "weak-form" | "linking" | "number" | "proper-noun" }[];
   dictation: { id: string; segmentId: string }[];
   summary: { prompt: string; lang: "vi" | "en"; keyPoints: { text: string; weight: number; segmentIds: string[] }[]; sample: string };
@@ -20,7 +20,7 @@ const integer = (v: unknown): v is number => typeof v === "number" && Number.isI
 const fields = (v: Record<string, unknown>, keys: string[]) => keys.every((k) => typeof v[k] === "string");
 function testsFile(v: unknown): v is TestsFile {
   if (!object(v) || typeof v.transcriptSha256 !== "string" || !object(v.generator) || !fields(v.generator, ["provider", "model", "effort", "createdAt"]) || !integer(v.generator.inputTokens) || !integer(v.generator.outputTokens) || !object(v.manual) || !TESTS_PARTS.every((p) => typeof (v.manual as Record<string, unknown>)[p] === "boolean") || !(v.firstPass === null || typeof v.firstPass === "boolean")) return false;
-  if (!Array.isArray(v.mcq) || !v.mcq.every((q: unknown) => object(q) && fields(q, ["id", "question", "segmentId", "evidence"]) && typeof q.kind === "string" && ["main-idea", "detail", "inference"].includes(q.kind) && strings(q.options) && q.options.length === 4 && integer(q.answer) && q.answer < 4)) return false;
+  if (!Array.isArray(v.mcq) || !v.mcq.every((q: unknown) => object(q) && fields(q, ["id", "question", "segmentId", "evidence"]) && (q.explanation === undefined || typeof q.explanation === "string") && typeof q.kind === "string" && ["main-idea", "detail", "inference"].includes(q.kind) && strings(q.options) && q.options.length === 4 && integer(q.answer) && q.answer < 4)) return false;
   if (!Array.isArray(v.gaps) || !v.gaps.every((g: unknown) => object(g) && fields(g, ["id", "segmentId"]) && integer(g.wordStart) && integer(g.wordCount) && g.wordCount >= 1 && g.wordCount <= 4 && strings(g.answers) && typeof g.kind === "string" && ["final-s", "final-ed", "weak-form", "linking", "number", "proper-noun"].includes(g.kind))) return false;
   if (!Array.isArray(v.dictation) || !v.dictation.every((d: unknown) => object(d) && fields(d, ["id", "segmentId"])) || !strings(v.shadow) || !object(v.summary)) return false;
   const s = v.summary;
