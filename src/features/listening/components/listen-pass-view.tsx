@@ -6,11 +6,20 @@ import { playerCopy } from "@/content/player";
 import { segmentIndexAt, type PlayerLesson } from "@/features/player/controls";
 import { LessonPlayer } from "@/features/player/components/lesson-player";
 import { LearnerPlayer } from "@/features/player/components/learner-player";
+import type { VocabCard } from "@/features/vocab/cards";
+import { LookupCaptions } from "@/features/vocab/components/word-lookup";
+import type { ExtendedVocabSaveState } from "@/features/vocab/use-vocab-save";
 import { passConfig, type MainIdeaQuestion, type PassNumber, type SelfRating as Rating } from "../passes";
 import { MainIdeaCard } from "./main-idea-card";
 import { SelfRating } from "./self-rating";
-export function ListenPassView({ pass, mode, lesson, version, initialMs, current, firstRating, mainIdea, previewAnswer, player, onComplete, onSkip, onBack }: {
+
+const EMPTY_VOCAB: VocabCard[] = [];
+const EMPTY_SAVED: ReadonlySet<string> = new Set();
+const NOOP_SAVED = () => {};
+
+export function ListenPassView({ pass, mode, lesson, version, initialMs, current, firstRating, mainIdea, previewAnswer, player, vocabCards = EMPTY_VOCAB, saveState, onComplete, onSkip, onBack }: {
   pass: PassNumber; mode: "learner" | "preview"; lesson: PlayerLesson; version: number | null; initialMs: number; current: boolean; firstRating: number | null; mainIdea: MainIdeaQuestion | null; previewAnswer: number | null; player?: ReactNode;
+  vocabCards?: VocabCard[]; saveState?: ExtendedVocabSaveState;
   onComplete: (data: { pass: PassNumber; captionsUsed: boolean; answer: number | null; rating: Rating | null }) => Promise<void>;
   onSkip: () => Promise<void>; onBack: () => void;
 }) {
@@ -51,7 +60,7 @@ export function ListenPassView({ pass, mode, lesson, version, initialMs, current
   return <section className="flex flex-col gap-6">
     <div className="flex flex-col gap-3"><p className="text-sm font-semibold text-azure">{copy.counter(pass)}</p><h2 tabIndex={-1} className="font-display text-2xl font-bold text-ink">{copy.passes[pass].title}</h2><p className="text-base text-ink-soft">{copy.passes[pass].guide}</p></div>
     {initialMs > 0 && current ? <p role="status" className="text-sm text-ink-soft">{playerCopy.resumed(segmentIndexAt(lesson.segments, initialMs) + 1)}</p> : null}
-    {player ? <div onEndedCapture={() => setReachedEnd(true)} onInputCapture={event => { const input = event.target; if (input instanceof HTMLInputElement && input.type === "range" && Number(input.max) === lesson.durationMs && Number(input.value) >= lesson.durationMs - 500) setReachedEnd(true); }}>{player}</div> : mode === "learner" && version !== null ? <LearnerPlayer {...playerProps} version={version} pass={current ? pass : null} /> : <LessonPlayer {...playerProps} />}
+    {player ? <div onEndedCapture={() => setReachedEnd(true)} onInputCapture={event => { const input = event.target; if (input instanceof HTMLInputElement && input.type === "range" && Number(input.max) === lesson.durationMs && Number(input.value) >= lesson.durationMs - 500) setReachedEnd(true); }}>{player}</div> : mode === "learner" && version !== null ? <LearnerPlayer {...playerProps} version={version} pass={current ? pass : null} vocabCards={vocabCards} saveState={saveState} /> : <LessonPlayer {...playerProps}><LookupCaptions slug={lesson.slug} version={null} mode="preview" approvedVocab={vocabCards} savedTerms={EMPTY_SAVED} onSavedChange={NOOP_SAVED} /></LessonPlayer>}
     {captionsUsed && pass !== 2 ? <p className="text-sm text-ink-soft">{copy.captionsNote}</p> : null}
     {revisit ? <><p className="text-sm text-ink-soft">{copy.revisit}</p><Button tone="mist" className="w-full sm:w-auto sm:self-start" onClick={onBack}>{copy.back}</Button></> : <>
       {!done ? <div className="flex flex-col gap-2"><Button tone="blue" className="w-full sm:w-auto sm:self-start" aria-describedby={hint} disabled={!reachedEnd} onClick={() => setDone(true)}>{copy.done(pass)}</Button><p id={hint} className="text-sm text-ink-soft">{copy.doneHint}</p></div> : <>

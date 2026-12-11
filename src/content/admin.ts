@@ -102,6 +102,10 @@ export const adminCopy = {
     vocab: "Từ vựng", vocabCount: (n: number) => `${n}/10 mục (cần 6–10)`, term: "Từ/cụm", vocabIpa: "IPA", meaning: "Nghĩa theo ngữ cảnh", sentence: "Câu", addVocab: "Thêm từ", play: (term: string) => `Nghe “${term}”`, remove: (term: string) => `Xóa “${term}”`, notFound: (term: string, id: string) => `Không tìm thấy “${term}” trong câu ${id}.`,
     save: "Lưu", saving: "Đang lưu…", saved: "Đã lưu.", bilingual: "Xem song ngữ", bilingualNote: "Song ngữ dùng bản đã lưu.",
     checklist: "Kiểm tra trước khi duyệt", checks: ["Đã nghe hết bài ở chế độ Song ngữ", "Bản dịch đúng nghĩa trong ngữ cảnh công việc", "Từ vựng đúng câu và đúng đoạn audio"], approve: "Duyệt chú thích", approving: "Đang duyệt…", approvedBy: (by: string, at: string) => `Chú thích đã duyệt bởi ${by} lúc ${at}.`, modified: "Chú thích đã sửa sau khi duyệt; duyệt lại.", cliHint: (slug: string) => `lesson annotate-approve ${slug} --by <tên>`,
+    lookupCountLabel: "Số lần người học tra",
+    lookupCountLine: (n: number) => `Số lần người học tra: ${n}`,
+    outsideVocabTitle: "Từ ngoài danh sách được tra nhiều",
+    outsideVocabEmpty: "Chưa có lượt tra ngoài danh sách từ vựng.",
   },
   captionsBadges: { missing: "Chưa có chú thích", draft: "Chú thích · nháp", approved: "Chú thích đã duyệt", modified: "Chú thích sửa sau duyệt", stale: "Chú thích cũ so với audio", invalid: "Lỗi đọc chú thích" },
   testsTab: {

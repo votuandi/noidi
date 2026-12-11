@@ -1,13 +1,34 @@
 "use client";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { track } from "@/lib/analytics/track";
 import type { VocabSaveState, VocabStepData } from "./components/vocab-step";
-export function useVocabSave(vocab: VocabStepData | null, mode: "learner" | "preview"): VocabSaveState {
+
+export type ExtendedVocabSaveState = VocabSaveState & {
+  markSaved(term: string, value: boolean): void;
+};
+
+export function useVocabSave(vocab: VocabStepData | null, mode: "learner" | "preview"): ExtendedVocabSaveState {
   const [saved, setSaved] = useState(() => new Set(vocab?.savedTerms ?? []));
   const [saving, setSaving] = useState<Set<string>>(() => new Set());
   const [saveErrors, setSaveErrors] = useState<Set<string>>(() => new Set());
   // Bộ khóa sống cùng controller, kể cả khi VocabStep bị unmount.
   const pending = useRef(new Set<string>());
+
+  const markSaved = useCallback((term: string, value: boolean) => {
+    setSaved((current) => {
+      const next = new Set(current);
+      if (value) next.add(term);
+      else {
+        next.delete(term);
+        const lower = term.toLowerCase();
+        for (const item of current) {
+          if (item.toLowerCase() === lower) next.delete(item);
+        }
+      }
+      return next;
+    });
+  }, []);
+
   async function toggleSaved(term: string) {
     if (!vocab || pending.current.has(term)) return;
     const enabled = !saved.has(term);
@@ -33,5 +54,5 @@ export function useVocabSave(vocab: VocabStepData | null, mode: "learner" | "pre
       setSaving(current => update(current, false));
     }
   }
-  return { saved, saving, errors: saveErrors, toggle: term => { void toggleSaved(term); } };
+  return { saved, saving, errors: saveErrors, toggle: term => { void toggleSaved(term); }, markSaved };
 }
