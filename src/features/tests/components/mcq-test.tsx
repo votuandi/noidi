@@ -117,7 +117,9 @@ export function McqTest({ questions, audioUrl, durationMs, mode, onSubmit }: Mcq
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-col gap-1">
-          <h2 className="font-display text-2xl font-bold text-ink">{testsCopy.mcqTitle}</h2>
+          <h2 tabIndex={-1} className="font-display text-2xl font-bold text-ink focus:outline-none">
+            {testsCopy.mcqTitle}
+          </h2>
           <p className="text-sm text-ink-soft">{testsCopy.mcqGuide}</p>
         </div>
 
@@ -356,9 +358,9 @@ export function McqTest({ questions, audioUrl, durationMs, mode, onSubmit }: Mcq
                                 </>
                               )}
                             </button>
-                          ) : !audioUrl ? (
+                          ) : (
                             <p className="text-xs text-ink-soft">{testsCopy.noAudioNotice}</p>
-                          ) : null}
+                          )}
 
                           {clipError && lastPlayedId === itemResult.id ? (
                             <p role="alert" className="text-xs text-bad">
