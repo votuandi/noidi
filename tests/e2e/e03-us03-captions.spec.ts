@@ -54,7 +54,7 @@ test("CC, song ngữ, nhớ chế độ, chú thích và tua câu", async ({page
   await expect(player.getByRole("button",{name:"Phụ đề: Song ngữ",exact:true})).toBeVisible();
   await player.getByRole("button",{name:"Nối âm · trọng âm",exact:true}).click();
   await expect(player.locator("span[aria-hidden]").filter({hasText:"‿"}).first()).toBeVisible();
-  await player.locator('[data-caption-row="2"] > button').click();
+  await player.locator('[data-caption-row="2"] [lang="vi"]').click();
   await expect(player.getByText(/^Câu 3\/6/)).toBeVisible();
   await expect.poll(()=>player.locator("audio").evaluate((a:HTMLAudioElement)=>a.paused)).toBe(false);
 });
