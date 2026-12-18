@@ -57,3 +57,24 @@
   - `src/features/admin/ai-settings.ts` (`getAiSettingsPageData`): console dev báo `DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0` do gọi `Promise.all` với 4 truy vấn song song trên cùng một `pg.Client` trong `withUser()`. Nên chuyển sang `await` tuần tự trên cùng transaction client để sạch console và tương thích `pg@9`.
 - **Nhẹ (1):**
   - `src/features/admin/components/ai-settings-client.tsx` (bảng 20 bài ở 375 px): `<caption>` (`Kết quả chi tiết 20 bài mẫu × 3 lần chấm`) nằm bên trong `table.min-w-[640px]` nên bị cắt chữ ở mép phải khung nhìn 375 px cho đến khi cuộn bảng sang phải.
+
+## Sửa theo Review vòng 1 · 2026-12-18
+
+### Các bước đã xong
+
+- **Major #1 (`db/tests/14_ai_settings.test.sql`):** Dọn sạch 4 bảng đầu transaction (`delete from ...` trong `begin ... rollback`) để pgTAP chạy độc lập cả khi DB local đã có dữ liệu.
+- **Major #2 (`src/features/admin/ai-settings.ts`, `ai-settings.test.ts`, `ai-settings-client.tsx`):** Đồng bộ fallback `defaultAiSettings` và `getActiveSummaryLlmConfig` theo provider có khóa trong `listAvailableAiProviders(env)` kèm đúng model mặc định của provider đó; khởi tạo state model trong `ContentAiSection`/`AiSettingsClient` khớp với provider khả dụng; thêm unit test cho env chỉ có `OPENAI_API_KEY` / `NOIDI_LLM_FAKE=1`.
+- **Minor #3 (`src/app/admin/settings/ai/actions.test.ts`):** Bổ sung test `activateSummaryModelAction` cho non-admin (`requireAdmin`), UUID không hợp lệ, benchmark `null`, và benchmark `status = 'failed'`.
+- **Minor #4 (`ai-settings-client.tsx`):** Đổi `min-w-[640px]` → `min-w-160` và bỏ `focus:outline-none` khỏi `inputClass`.
+- **Minor #5 (`db/migrations/20261218213000_ai_settings.sql`, `benchmark/route.ts`, `benchmark/route.test.ts`):** Thêm partial unique index `summary_benchmark_running_uidx`, bắt `pgError(error).code === "23505"` trả `409 already_running`, và dùng `greatest(completed_cases, $1)` trong `onCaseDone`.
+- **Minor #6 (`ai-settings-client.tsx`):** Dừng polling và hiển thị lỗi khi `GET` trả `401`/`403`/`404`; khi `POST` trả `409` kèm `runId` chưa có trong `runs`, nạp chi tiết lượt đó qua `GET` và nối polling nếu đang chạy.
+- **Nit #7 (`ai-settings-client.tsx`):** Thêm `motion-reduce:active:scale-100` cạnh `active:scale-[0.98]` và thêm `aria-pressed={isSelected}` cho nút Xem chi tiết / Đang xem.
+
+### Lệnh xác minh
+
+- `npm run db:reset && npm run db:test && npm run db:types`: ĐẠT (15/15 file pgTAP, `14_ai_settings.test.sql` 21/21).
+- `node scripts/agents/verify.mjs lint types test`: ĐẠT (`lint`, `types`, `test`).
+
+### Chặn
+
+*(Không bị chặn.)*

@@ -19,10 +19,16 @@ vi.mock("../../../../../lib/auth/session", () => ({
   getCurrentUser: mocks.getCurrentUser,
 }));
 
-vi.mock("../../../../../lib/db/pool", () => ({
-  withUser: mocks.withUser,
-  system: mocks.system,
-}));
+vi.mock("../../../../../lib/db/pool", async () => {
+  const actual = await vi.importActual<typeof import("../../../../../lib/db/pool")>(
+    "../../../../../lib/db/pool",
+  );
+  return {
+    pgError: actual.pgError,
+    withUser: mocks.withUser,
+    system: mocks.system,
+  };
+});
 
 vi.mock("../../../../../features/tests/summary-benchmark", () => ({
   runSummaryBenchmark: mocks.runSummaryBenchmark,
