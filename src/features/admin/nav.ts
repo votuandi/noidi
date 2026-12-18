@@ -1,11 +1,12 @@
 // Story sau thêm mục: thêm một phần tử vào đây và tạo page.tsx tương ứng.
-import { BookText, LayoutDashboard, type LucideIcon } from "lucide-react";
+import { BookText, LayoutDashboard, SlidersHorizontal, type LucideIcon } from "lucide-react";
 import { adminCopy } from "../../content/admin";
 
 export type AdminNavItem = { label: string; href: `/admin/${string}`; icon: LucideIcon };
 export const adminNav: readonly AdminNavItem[] = [
   { label: adminCopy.dashboard, href: "/admin/dashboard", icon: LayoutDashboard },
   { label: adminCopy.lessons, href: "/admin/lessons", icon: BookText },
+  { label: adminCopy.aiSettings, href: "/admin/settings/ai", icon: SlidersHorizontal },
 ];
 
 export function isActiveNavItem(pathname: string, href: string): boolean {

@@ -3,9 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mock = vi.hoisted(() => ({
   getCurrentUser: vi.fn(),
   gradeSummaryWithLlm: vi.fn(),
+  getActiveSummaryLlmConfig: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/session", () => ({ getCurrentUser: mock.getCurrentUser }));
+vi.mock("../../../../features/admin/ai-settings", () => ({
+  getActiveSummaryLlmConfig: mock.getActiveSummaryLlmConfig,
+}));
 vi.mock("../../../../features/tests/summary", async () => {
   const actual = await vi.importActual<typeof import("../../../../features/tests/summary")>(
     "../../../../features/tests/summary",
@@ -50,6 +54,10 @@ beforeEach(() => {
     id: "admin-1",
     email: "admin@noidi.test",
     isAdmin: true,
+  });
+  mock.getActiveSummaryLlmConfig.mockResolvedValue({
+    provider: "fake",
+    model: "fake",
   });
   mock.gradeSummaryWithLlm.mockResolvedValue({
     ok: true,
@@ -127,7 +135,12 @@ describe("POST /api/admin/summary-grade", () => {
     expect(data.sample).toBe(VALID_ADMIN_BODY.summary.sample);
     expect(data.model).toBe("fake:fake");
     expect(data.remainingToday).toBeUndefined();
-    expect(mock.gradeSummaryWithLlm).toHaveBeenCalledTimes(1);
+    expect(mock.gradeSummaryWithLlm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider: "fake",
+        model: "fake",
+      }),
+    );
   });
 
   it("returns 400 too_short when admin submits < 10 words", async () => {

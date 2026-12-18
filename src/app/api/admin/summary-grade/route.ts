@@ -1,6 +1,7 @@
 import { getCurrentUser } from "@/lib/auth/session";
 import { resolveAppOrigin } from "../../../../lib/auth/origin";
 import { readLimited } from "../../../../lib/http/read-limited";
+import { getActiveSummaryLlmConfig } from "../../../../features/admin/ai-settings";
 import {
   gradeSummaryWithLlm,
   parseAdminSummaryGradeBody,
@@ -61,11 +62,14 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const body = parsed.value;
+  const activeConfig = await getActiveSummaryLlmConfig();
   const graded = await gradeSummaryWithLlm({
     summary: body.summary,
     transcript: body.transcript,
     lang: body.lang,
     text: body.text,
+    provider: activeConfig?.provider,
+    model: activeConfig?.model,
   });
 
   if (!graded.ok) {
