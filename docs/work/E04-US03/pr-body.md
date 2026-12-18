@@ -42,9 +42,9 @@ npm run dev
 
 ### Trước khi merge
 
-- [ ] Review đạt (PR đã bỏ nháp) — không merge PR nháp
+- [x] Review đạt (PR đã bỏ nháp) — không merge PR nháp
 - [ ] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
 
 ### Review
 
-Đang chờ vòng review (Pha 5).
+**Approved** (vòng 1 · 0 blocker, 0 major, 3 minor) — xem [comment review](https://github.com/votuandi/noidi/pull/30#issuecomment-7836909014).
