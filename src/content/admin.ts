@@ -128,6 +128,7 @@ export const adminCopy = {
     gapSegment: "Câu chứa chỗ trống", gapWordStart: "Từ bắt đầu", gapWordCount: "Số từ",
     gapWordOption: (i: number, w: string) => `#${i + 1}: ${w}`,
     dictationSegment: "Câu chép chính tả", wordCount: (n: number) => `${n} từ`, removeSentence: "Xóa câu",
+    tryDictation: "Làm thử chép chính tả", closeTryDictation: "Đóng làm thử", addSentence: "Thêm câu",
     summaryPrompt: "Đề bài (tiếng Việt)", writeIn: (lang: string) => `Người học viết bằng: ${lang === "vi" ? "Tiếng Việt" : "Tiếng Anh"}`,
     keyPoint: (n: number) => `Ý chính ${n}`, weight: "Trọng số", relatedSegments: "Câu liên quan (ví dụ s2, s5)", sample: "Bài mẫu", sampleCount: (n: number) => `${n} từ (cần 40–60)`,
     shadowCount: (n: number) => `Đã chọn ${n} câu (cần 5–8)`,

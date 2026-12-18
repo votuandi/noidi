@@ -2,17 +2,23 @@
 
 import { useState } from "react";
 import { testsCopy } from "@/content/tests";
+import type {
+  DictationGradeResponse,
+  DictationPublicItem,
+  DictationSegment,
+} from "../dictation";
 import type { GapGradeResponse, GapPublicItem, GapSegment } from "../gaps";
 import type { McqGradeResponse, McqPublicQuestion } from "../mcq";
+import { DictationTest } from "./dictation-test";
 import { GapTest } from "./gap-test";
 import { McqTest } from "./mcq-test";
 
-type ActivePart = "mcq" | "gaps";
+type ActivePart = "mcq" | "gaps" | "dictation";
 
 const TEST_PARTS = [
   { id: "mcq", label: testsCopy.parts.mcq, enabled: true },
   { id: "gaps", label: testsCopy.parts.gaps, enabled: true },
-  { id: "dictation", label: testsCopy.parts.dictation, enabled: false },
+  { id: "dictation", label: testsCopy.parts.dictation, enabled: true },
   { id: "summary", label: testsCopy.parts.summary, enabled: false },
 ] as const;
 
@@ -20,20 +26,26 @@ export function TestStep({
   questions,
   gaps,
   segments,
+  dictation,
+  dictationSegments,
   audioUrl,
   durationMs,
   mode,
   onSubmitMcq,
   onSubmitGaps,
+  onSubmitDictation,
 }: {
   questions: McqPublicQuestion[];
   gaps: GapPublicItem[];
   segments: GapSegment[];
+  dictation: DictationPublicItem[];
+  dictationSegments: DictationSegment[];
   audioUrl: string | null;
   durationMs: number;
   mode: "learner" | "preview";
   onSubmitMcq: (answers: Record<string, number>, practiceMode: boolean) => Promise<McqGradeResponse>;
   onSubmitGaps: (answers: Record<string, string>) => Promise<GapGradeResponse>;
+  onSubmitDictation: (answers: Record<string, string>) => Promise<DictationGradeResponse>;
 }) {
   const [activePart, setActivePart] = useState<ActivePart>("mcq");
 
@@ -78,13 +90,21 @@ export function TestStep({
           mode={mode}
           onSubmit={onSubmitMcq}
         />
-      ) : (
+      ) : activePart === "gaps" ? (
         <GapTest
           segments={segments}
           gaps={gaps}
           audioUrl={audioUrl}
           mode={mode}
           onSubmit={onSubmitGaps}
+        />
+      ) : (
+        <DictationTest
+          items={dictation}
+          segments={dictationSegments}
+          audioUrl={audioUrl}
+          mode={mode}
+          onSubmit={onSubmitDictation}
         />
       )}
     </div>

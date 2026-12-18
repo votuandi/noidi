@@ -1,4 +1,5 @@
 import { mainIdeaFrom, type MainIdeaQuestion } from "../listening/passes";
+import { publicDictationFrom, type DictationPublicItem } from "../tests/dictation";
 import { fullGapsFrom, type GapFullItem } from "../tests/gaps";
 import { fullMcqFrom, type McqFullQuestion } from "../tests/mcq";
 import { sortCards, vocabFromPayload, type VocabCard } from "../vocab/cards";
@@ -272,7 +273,7 @@ export async function getPublishTab(slug: string) {
     system: system.row, dbError: system.error };
 }
 
-export type PreviewResult = { kind: "ok"; mainIdea: (MainIdeaQuestion & { answer: number }) | null; previewMcq: McqFullQuestion[]; previewGaps: GapFullItem[]; source: "local" | "db"; dbStatus: LessonStatus | null; hasOther: boolean; lesson: PlayerLesson | null; vocab: VocabCard[]; base: string; version: number | null; edit: { canSave: boolean; reason: string | null } } | { kind: "not-found" } | { kind: "error" };
+export type PreviewResult = { kind: "ok"; mainIdea: (MainIdeaQuestion & { answer: number }) | null; previewMcq: McqFullQuestion[]; previewGaps: GapFullItem[]; previewDictation: DictationPublicItem[]; source: "local" | "db"; dbStatus: LessonStatus | null; hasOther: boolean; lesson: PlayerLesson | null; vocab: VocabCard[]; base: string; version: number | null; edit: { canSave: boolean; reason: string | null } } | { kind: "not-found" } | { kind: "error" };
 export async function getPreviewLesson(slug: string, requested: "db" | null): Promise<PreviewResult> {
   const admin = await requireAdmin(isValidSlug(slug) ? `/admin/lessons/${slug}/preview` : "/admin/lessons");
   if (!isValidSlug(slug)) return { kind: "not-found" };
@@ -293,6 +294,7 @@ export async function getPreviewLesson(slug: string, requested: "db" | null): Pr
     let mainIdea: (MainIdeaQuestion & { answer: number }) | null = null;
     let previewMcq: McqFullQuestion[] = [];
     let previewGaps: GapFullItem[] = [];
+    let previewDictation: DictationPublicItem[] = [];
     let base = String(stored.lesson?.version ?? "");
     let edit = { canSave: true, reason: null as string | null };
     if (source === "local" && local.kind === "ok") {
@@ -323,12 +325,16 @@ export async function getPreviewLesson(slug: string, requested: "db" | null): Pr
           if (localTests && typeof localTests === "object" && !Array.isArray(localTests) && "gaps" in localTests && Array.isArray(localTests.gaps)) {
             previewGaps = fullGapsFrom({ tests: { gaps: localTests.gaps } });
           }
+          if (localTests && typeof localTests === "object" && !Array.isArray(localTests) && "dictation" in localTests && Array.isArray(localTests.dictation)) {
+            previewDictation = publicDictationFrom({ tests: { dictation: localTests.dictation } });
+          }
         }
       }
     } else if (stored.lesson) {
       mainIdea = mainIdeaFrom((stored.content?.payload as { tests?: unknown } | undefined)?.tests);
       previewMcq = fullMcqFrom(stored.content?.payload);
       previewGaps = fullGapsFrom(stored.content?.payload);
+      previewDictation = publicDictationFrom(stored.content?.payload);
       const segments = segmentsFromPayload(stored.content?.payload);
       const media = stored.content?.media;
       if (segments && media && typeof media === "object" && !Array.isArray(media) && "audio" in media && typeof media.audio === "string") {
@@ -336,6 +342,6 @@ export async function getPreviewLesson(slug: string, requested: "db" | null): Pr
       }
     }
     if (source === "db" && lesson) vocab = sortCards(vocabFromPayload(stored.content?.payload), lesson.segments.map(s => s.id));
-    return { kind: "ok", mainIdea, previewMcq, previewGaps, source, dbStatus, hasOther: local.kind === "ok" && stored.lesson !== null, lesson, vocab, base, version: source === "db" ? stored.lesson!.version : null, edit };
+    return { kind: "ok", mainIdea, previewMcq, previewGaps, previewDictation, source, dbStatus, hasOther: local.kind === "ok" && stored.lesson !== null, lesson, vocab, base, version: source === "db" ? stored.lesson!.version : null, edit };
   } catch { return { kind: "error" }; }
 }

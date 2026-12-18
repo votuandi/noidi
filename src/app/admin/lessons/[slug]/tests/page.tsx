@@ -33,6 +33,7 @@ async function TestsTab({ params }: { params: Promise<{ slug: string }> }) {
     id: l.id,
     text: l.text,
     words: l.words.map((w) => w.t),
+    wordTimings: l.words.map((w) => ({ t: w.t, s: w.s, e: w.e })),
     startMs: l.startMs,
     endMs: l.endMs,
     vi: data.annotationsVi[l.id],

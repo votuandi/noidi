@@ -322,4 +322,141 @@ describe("POST /api/test-attempt", () => {
       expect((await POST(makeRequest(VALID_GAP_BODY))).status).toBe(404);
     });
   });
+
+  describe("type: dictation", () => {
+    const DICTATION_PAYLOAD = {
+      segments: [
+        {
+          id: "s1",
+          speaker: "A",
+          startMs: 0,
+          endMs: 2500,
+          text: "I finished the reports.",
+          vi: "Tôi đã xong các báo cáo.",
+          words: [
+            { t: "I", s: 50, e: 200 },
+            { t: "finished", s: 250, e: 850 },
+            { t: "the", s: 900, e: 1050, weak: true },
+            { t: "reports.", s: 1100, e: 2200 },
+          ],
+        },
+        {
+          id: "s2",
+          speaker: "B",
+          startMs: 3000,
+          endMs: 5200,
+          text: "We can't wait.",
+          vi: "Chúng ta không thể đợi.",
+          words: [
+            { t: "We", s: 3050, e: 3250 },
+            { t: "can't", s: 3300, e: 3900 },
+            { t: "wait.", s: 3950, e: 4800 },
+          ],
+        },
+      ],
+      tests: {
+        dictation: [
+          { id: "d1", segmentId: "s1" },
+          { id: "d2", segmentId: "s2" },
+        ],
+      },
+    };
+
+    const VALID_DICTATION_BODY = {
+      type: "dictation",
+      slug: "standup-delay-b1",
+      version: 1,
+      answers: {
+        d1: "I finish report",
+        d2: "We cannot wait",
+      },
+    };
+
+    it("grades dictation on server using pinnedVersion and persists test_attempt", async () => {
+      setupDb(DICTATION_PAYLOAD, { content_version: 2, completed_at: null }, 2);
+
+      const res = await POST(makeRequest(VALID_DICTATION_BODY));
+      expect(res.status).toBe(200);
+      expect(res.headers.get("cache-control")).toBe("no-store");
+
+      const data = await res.json();
+      expect(data).toMatchObject({
+        totalSentences: 2,
+        totalErrors: 3,
+        byKind: {
+          "missing-final-sound": 2,
+          "missing-function-word": 1,
+        },
+      });
+      // d1: 1/4 = 25%, d2: 4/4 = 100% -> avg = 62.5
+      expect(data.score).toBe(62.5);
+
+      expect(mock.one).toHaveBeenLastCalledWith(
+        expect.stringContaining("from public.lesson_content"),
+        ["lesson-1", 2],
+      );
+      expect(mock.query).toHaveBeenCalledWith(
+        expect.stringContaining("'dictation'"),
+        [
+          "user-1",
+          "lesson-1",
+          expect.stringContaining('"missing-final-sound"'),
+          62.5,
+        ],
+      );
+    });
+
+    it("accepts empty string answers with 0 score", async () => {
+      setupDb(DICTATION_PAYLOAD, { content_version: 1, completed_at: null }, 1);
+      const res = await POST(
+        makeRequest({ ...VALID_DICTATION_BODY, answers: { d1: "", d2: "" } }),
+      );
+      expect(res.status).toBe(200);
+      const data = await res.json();
+      expect(data.score).toBe(0);
+    });
+
+    it("rejects extra score field, overlong strings, control chars, and mismatched keys", async () => {
+      expect((await POST(makeRequest({ ...VALID_DICTATION_BODY, score: 100 }))).status).toBe(400);
+      expect(
+        (
+          await POST(
+            makeRequest({ ...VALID_DICTATION_BODY, answers: { d1: "a".repeat(401), d2: "ok" } }),
+          )
+        ).status,
+      ).toBe(400);
+      expect(
+        (
+          await POST(
+            makeRequest({ ...VALID_DICTATION_BODY, answers: { d1: "bad\u0000char", d2: "ok" } }),
+          )
+        ).status,
+      ).toBe(400);
+
+      setupDb(DICTATION_PAYLOAD);
+      expect(
+        (await POST(makeRequest({ ...VALID_DICTATION_BODY, answers: { d1: "only one" } }))).status,
+      ).toBe(400);
+
+      setupDb(DICTATION_PAYLOAD);
+      expect(
+        (
+          await POST(
+            makeRequest({
+              ...VALID_DICTATION_BODY,
+              answers: { d1: "a", d2: "b", d3: "extra" },
+            }),
+          )
+        ).status,
+      ).toBe(400);
+    });
+
+    it("returns 404 when lesson is draft or has no dictation", async () => {
+      mock.one.mockReset().mockResolvedValueOnce(null);
+      expect((await POST(makeRequest(VALID_DICTATION_BODY))).status).toBe(404);
+
+      setupDb({ segments: DICTATION_PAYLOAD.segments, tests: { dictation: [] } });
+      expect((await POST(makeRequest(VALID_DICTATION_BODY))).status).toBe(404);
+    });
+  });
 });
