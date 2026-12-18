@@ -47,9 +47,10 @@ NOIDI_LLM_FAKE=1 npm run dev
 ### Trước khi merge
 
 - [ ] Đã xem link preview
-- [ ] Review đạt (PR đã bỏ nháp) — không merge PR nháp
+- [x] Review đạt (PR đã bỏ nháp) — không merge PR nháp
 - [ ] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
 
 ### Review
 
-Đang chờ review (Pha 5).
+- **Verdict:** `approved` (2 vòng; 7/7 phát hiện vòng 1 đã được sửa sạch, 0 blocker / 0 major / 0 minor / 0 nit còn lại).
+- Chi tiết: [review.md](https://github.com/votuandi/noidi/blob/story/e04-us06-admin-cai-dat-ai-va-bo-kiem-thu-cham/docs/work/E04-US06/review.md).
