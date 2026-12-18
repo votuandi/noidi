@@ -15,10 +15,12 @@ import {
 } from "@/features/tests/dictation";
 import { gradeGaps } from "@/features/tests/gaps";
 import { gradeMcq, type McqFullQuestion } from "@/features/tests/mcq";
+import type { SummaryFull } from "@/features/tests/summary";
 import type { ActionState } from "../pipeline/types";
 import { issuesFor, TESTS_PARTS, type Issue, type TestsEdits, type TestsPart } from "../tests-state";
 import { IssueList, RuleBadge } from "./rule-badge";
 import { StateNotice } from "./state-notice";
+import { SummaryTryPanel } from "./summary-try-panel";
 
 const copy = adminCopy.testsTab;
 const field = "mt-1.5 min-h-11 w-full rounded-xl border border-ink/20 bg-white px-4 text-base text-ink disabled:opacity-60";
@@ -186,9 +188,22 @@ function DictationSection({ value, onChange, segments, issues, editable, audioUr
   </section>;
 }
 
-function SummarySection({ value, onChange, issues, editable }: SectionProps<"summary">) {
+function SummarySection({ value, onChange, segments, issues, editable }: SectionProps<"summary">) {
+  const [trying, setTrying] = useState(false);
   const patch = (next: Partial<typeof value>) => onChange({ ...value, ...next });
-  return <section aria-labelledby="tests-summary" className="flex flex-col gap-4"><Heading id="tests-summary" part="summary" issues={issues} editable={editable} />
+  const trySummary: SummaryFull = {
+    prompt: value.prompt,
+    lang: value.lang === "vi" ? "vi" : "en",
+    keyPoints: value.keyPoints.map((kp) => ({
+      text: kp.text,
+      weight: kp.weight === 1 || kp.weight === 2 || kp.weight === 3 ? kp.weight : 1,
+    })),
+    sample: value.sample,
+  };
+  const transcript = segments.map((s) => s.text).join(" ");
+  return <section aria-labelledby="tests-summary" className="flex flex-col gap-4">
+    <Heading id="tests-summary" part="summary" issues={issues} editable={editable} extra={<Button tone="mist" onClick={() => setTrying((v) => !v)}>{trying ? copy.closeTrySummary : copy.trySummary}</Button>} />
+    {trying ? <SummaryTryPanel summary={trySummary} transcript={transcript} /> : null}
     <div className={`${card} flex flex-col gap-4`}>
       <label className="block text-sm font-semibold text-ink">{copy.summaryPrompt}<textarea value={value.prompt} maxLength={500} rows={3} disabled={!editable} className={area} onChange={(e) => patch({ prompt: e.target.value })} /></label>
       <p className="text-sm text-ink-soft">{copy.writeIn(value.lang)}</p>
