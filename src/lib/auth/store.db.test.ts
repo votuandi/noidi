@@ -3,7 +3,7 @@ import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { systemOn, typeParsers, withUserOn } from "../db/pool";
 import {
-  MAX_CODE_ATTEMPTS, createSession, deleteSession, issueEmailToken, readSession, upsertGoogleUser, verifyEmailCode, verifyEmailLink,
+  MAX_CODE_ATTEMPTS, createSession, deleteSession, discardEmailToken, issueEmailToken, readSession, upsertGoogleUser, verifyEmailCode, verifyEmailLink,
 } from "./store";
 
 const enabled = process.env.NOIDI_DB_TESTS === "1";
@@ -58,6 +58,29 @@ describe.skipIf(!enabled)("auth store (Postgres)", () => {
     const address = email("cooldown");
     expect((await system((db) => issueEmailToken(db, address))).kind).toBe("ok");
     expect((await system((db) => issueEmailToken(db, address))).kind).toBe("rate-limited");
+  });
+
+  it("giới hạn gửi thư theo IP, hoàn lại hạn mức khi discard và không lưu IP thô", async () => {
+    vi.stubEnv("AUTH_EMAIL_IP_MAX_PER_HOUR", "2");
+    const ipA = `203.0.113.${Date.now() % 200}`;
+    const ipB = `198.51.100.${Date.now() % 200}`;
+    const first = await system((db) => issueEmailToken(db, email("ip-1"), ipA));
+    const second = await system((db) => issueEmailToken(db, email("ip-2"), ipA));
+    expect(first.kind).toBe("ok");
+    expect(second.kind).toBe("ok");
+    expect((await system((db) => issueEmailToken(db, email("ip-3"), ipA))).kind).toBe("rate-limited");
+    expect((await system((db) => issueEmailToken(db, email("ip-other"), ipB))).kind).toBe("ok");
+
+    if (second.kind !== "ok") throw new Error("expected ok");
+    const stored = await pool.query<{ request_ip_hash: string | null }>(
+      "select request_ip_hash from auth.email_tokens where id = $1",
+      [second.id],
+    );
+    expect(stored.rows[0]?.request_ip_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(stored.rows[0]?.request_ip_hash).not.toBe(ipA);
+
+    await system((db) => discardEmailToken(db, second.id));
+    expect((await system((db) => issueEmailToken(db, email("ip-3"), ipA))).kind).toBe("ok");
   });
 
   it("link dùng được đúng một lần", async () => {

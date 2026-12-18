@@ -6,6 +6,7 @@ import { system } from "../db";
 import { OAUTH_COOKIE, OAUTH_TTL_SECONDS, SESSION_COOKIE, isSessionToken, sessionCookieOptions } from "./cookie";
 import { mailConfigured, sendLoginEmail } from "./email";
 import { googleAuthorizeUrl, googleConfig, type OAuthState } from "./google";
+import { extractClientIp } from "./ip";
 import { normalizeCode, normalizeEmail, type LoginState } from "./login-state";
 import { safeNextPath } from "./next-path";
 import { resolveAppOrigin } from "./origin";
@@ -36,9 +37,10 @@ export async function sendEmailLink(prev: LoginState, formData: FormData): Promi
   if (!email) return { ...prev, step: "email", error: "invalid-email", resent: false };
   const origin = await appOrigin();
   if (!authConfigured() || !mailConfigured() || !origin) return { ...prev, email, error: "config", resent: false };
+  const clientIp = extractClientIp(await headers());
   let issued: Awaited<ReturnType<typeof issueEmailToken>>;
   try {
-    issued = await system((db) => issueEmailToken(db, email));
+    issued = await system((db) => issueEmailToken(db, email, clientIp));
   } catch {
     return { step: prev.step, email, error: "send-failed", resent: false };
   }
