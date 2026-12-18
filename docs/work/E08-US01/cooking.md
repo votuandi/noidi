@@ -1,6 +1,6 @@
 ---
 id: E08-US01
-status: approved
+status: implemented
 implementer: antigravity
 updated: 2026-12-18
 ---
@@ -108,7 +108,7 @@ Không thêm màn hình hay component UI mới. Trang `/admin/lessons` đã ẩn
 
 ### Bước 1 — Driver S3-compatible thuần Node
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/lib/storage/s3.mjs` (tạo), `src/lib/storage/s3.d.ts` (tạo), `src/lib/storage/s3.test.ts` (tạo)
 - **Tạo ra:**
   - `s3ConfigFromEnv(env?: Record<string, string | undefined>): S3Config`
@@ -128,7 +128,7 @@ Không thêm màn hình hay component UI mới. Trang `/admin/lessons` đã ẩn
 
 ### Bước 2 — Tích hợp driver S3 vào `src/lib/storage/objects.ts`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/lib/storage/objects.ts` (sửa), `src/lib/storage/objects.test.ts` (sửa)
 - **Dùng:** `s3ConfigFromEnv`, `s3PutObject`, `s3DeleteObject`, `s3GetObjectResponse` từ `./s3.mjs` · **Tạo ra:** `export function storageDriver(value?: string): "local" | "s3"`
 - **Làm gì:**
@@ -140,7 +140,7 @@ Không thêm màn hình hay component UI mới. Trang `/admin/lessons` đã ẩn
 
 ### Bước 3 — Script DB/Storage staging và timeout kết nối Postgres
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/lib/db/pool.ts` (sửa), `db/scripts/lib.mjs` (sửa), `db/scripts/seed-storage.mjs` (sửa), `db/scripts/lesson-publish.mjs` (sửa), `db/scripts/reset.mjs` (sửa), `db/scripts/seed.mjs` (tạo), `package.json` (sửa)
 - **Dùng:** `s3ConfigFromEnv`, `s3PutObject` từ `../../src/lib/storage/s3.mjs` · **Tạo ra:** `putStorageObject(bucket, objectPath, data, contentType)` trong `db/scripts/lib.mjs`, lệnh `npm run db:seed`
 - **Làm gì:**
@@ -156,7 +156,7 @@ Không thêm màn hình hay component UI mới. Trang `/admin/lessons` đã ẩn
 
 ### Bước 4 — `resolveAppOrigin` cho Vercel Preview
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/lib/auth/origin.ts` (sửa), `src/lib/auth/origin.test.ts` (sửa)
 - **Tạo ra:** `resolveAppOrigin(requestOrigin: string | null, env?: { APP_URL?: string; NODE_ENV?: string; VERCEL_ENV?: string; VERCEL_BRANCH_URL?: string; VERCEL_URL?: string }): string | null`
 - **Làm gì:**
@@ -172,7 +172,7 @@ Không thêm màn hình hay component UI mới. Trang `/admin/lessons` đã ẩn
 
 ### Bước 5 — Migration và giới hạn gửi thư theo IP
 
-- [ ] Xong
+- [x] Xong
 - **File:** `db/migrations/20261218120000_email_token_ip_limit.sql` (tạo), `src/lib/db/types.ts` (sửa), `src/lib/auth/ip.ts` (tạo), `src/lib/auth/ip.test.ts` (tạo), `src/lib/auth/store.ts` (sửa), `src/lib/auth/actions.ts` (sửa), `src/lib/auth/store.db.test.ts` (sửa)
 - **Tạo ra:**
   - `extractClientIp(headerStore: Pick<Headers, "get">): string | null`
@@ -193,7 +193,7 @@ Không thêm màn hình hay component UI mới. Trang `/admin/lessons` đã ẩn
 
 ### Bước 6 — Biến môi trường, tài liệu staging và mẫu PR
 
-- [ ] Xong
+- [x] Xong
 - **File:** `.env.example` (sửa), `README.md` (sửa), `docs/context/architecture.md` (sửa), `.github/pull_request_template.md` (sửa), `docs/agents/templates/pr-body.md` (sửa)
 - **Làm gì:**
   - `.env.example`: bổ sung `STORAGE_DRIVER=local`, `S3_ENDPOINT`, `S3_REGION=auto`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `AUTH_EMAIL_IP_MAX_PER_HOUR=15` kèm ghi chú tiếng Việt ngắn gọn (rõ biến bí mật không đặt `NEXT_PUBLIC_`).
