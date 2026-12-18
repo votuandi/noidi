@@ -51,4 +51,4 @@ NOIDI_LLM_FAKE=1 NOIDI_SUMMARY_PROVIDER=fake NOIDI_ADMIN_PIPELINE=1 npm run dev
 
 ### Review
 
-Đang chờ vòng review Pha 5.
+- **Verdict:** `approved` (vòng 1 · `story-reviewer` ngữ cảnh sạch) — 0 blocker, 0 major, 4 minor, 2 nit. Xem chi tiết tại [review.md](https://github.com/votuandi/noidi/blob/story/e04-us04-tom-tat-bai-va-cham-bang-ai/docs/work/E04-US04/review.md).
