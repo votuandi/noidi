@@ -9,17 +9,23 @@ import type {
 } from "../dictation";
 import type { GapGradeResponse, GapPublicItem, GapSegment } from "../gaps";
 import type { McqGradeResponse, McqPublicQuestion } from "../mcq";
+import type {
+  SummaryGradeResponse,
+  SummaryLang,
+  SummaryPublic,
+} from "../summary";
 import { DictationTest } from "./dictation-test";
 import { GapTest } from "./gap-test";
 import { McqTest } from "./mcq-test";
+import { SummaryTest } from "./summary-test";
 
-type ActivePart = "mcq" | "gaps" | "dictation";
+type ActivePart = "mcq" | "gaps" | "dictation" | "summary";
 
 const TEST_PARTS = [
   { id: "mcq", label: testsCopy.parts.mcq, enabled: true },
   { id: "gaps", label: testsCopy.parts.gaps, enabled: true },
   { id: "dictation", label: testsCopy.parts.dictation, enabled: true },
-  { id: "summary", label: testsCopy.parts.summary, enabled: false },
+  { id: "summary", label: testsCopy.parts.summary, enabled: true },
 ] as const;
 
 export function TestStep({
@@ -28,24 +34,30 @@ export function TestStep({
   segments,
   dictation,
   dictationSegments,
+  summary,
+  summaryRemainingToday,
   audioUrl,
   durationMs,
   mode,
   onSubmitMcq,
   onSubmitGaps,
   onSubmitDictation,
+  onSubmitSummary,
 }: {
   questions: McqPublicQuestion[];
   gaps: GapPublicItem[];
   segments: GapSegment[];
   dictation: DictationPublicItem[];
   dictationSegments: DictationSegment[];
+  summary: SummaryPublic | null;
+  summaryRemainingToday?: number;
   audioUrl: string | null;
   durationMs: number;
   mode: "learner" | "preview";
   onSubmitMcq: (answers: Record<string, number>, practiceMode: boolean) => Promise<McqGradeResponse>;
   onSubmitGaps: (answers: Record<string, string>) => Promise<GapGradeResponse>;
   onSubmitDictation: (answers: Record<string, string>) => Promise<DictationGradeResponse>;
+  onSubmitSummary: (lang: SummaryLang, text: string) => Promise<SummaryGradeResponse>;
 }) {
   const [activePart, setActivePart] = useState<ActivePart>("mcq");
 
@@ -98,13 +110,20 @@ export function TestStep({
           mode={mode}
           onSubmit={onSubmitGaps}
         />
-      ) : (
+      ) : activePart === "dictation" ? (
         <DictationTest
           items={dictation}
           segments={dictationSegments}
           audioUrl={audioUrl}
           mode={mode}
           onSubmit={onSubmitDictation}
+        />
+      ) : (
+        <SummaryTest
+          summary={summary}
+          remainingToday={summaryRemainingToday}
+          mode={mode}
+          onSubmit={onSubmitSummary}
         />
       )}
     </div>
