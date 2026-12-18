@@ -3,6 +3,7 @@ id: E04-US04
 status: implemented
 implementer: story-implementer
 updated: 2026-12-18
+pr: https://github.com/votuandi/noidi/pull/32
 ---
 
 # Cooking · E04-US04 · Tóm tắt bài và chấm bằng AI
