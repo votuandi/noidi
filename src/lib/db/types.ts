@@ -214,6 +214,7 @@ export type Database = {
       expires_at: string;
       consumed_at: string | null;
       created_at: string;
+      request_ip_hash: string | null;
     };
     identities: {
       id: string;

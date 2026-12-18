@@ -18,4 +18,5 @@ Story: `docs/plan/stories/E__-US__.md` · Hồ sơ: `docs/work/E__-US__/`
 
 ### Trước khi merge
 
+- [ ] Đã xem link preview
 - [ ] CI xanh (`web`, `pipeline`) — không merge khi CI đỏ

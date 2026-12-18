@@ -33,7 +33,7 @@ export function getPool(): Pool {
       connectionString: databaseUrl(),
       max: Number(process.env.DATABASE_POOL_MAX) || 10,
       idleTimeoutMillis: 30_000,
-      connectionTimeoutMillis: 5_000,
+      connectionTimeoutMillis: 10_000,
       types: typeParsers,
     });
     // Lỗi kết nối rảnh (DB khởi động lại) không được làm sập tiến trình.

@@ -58,6 +58,7 @@ npm run check
 | `npm run db:start` · `npm run db:stop` | Bật/dừng Postgres + Mailpit (`compose.yaml`) |
 | `npm run db:migrate` | Áp migration còn thiếu (`db/migrations/`) |
 | `npm run db:reset` | Dựng lại DB local từ migration + seed (xóa dữ liệu local) |
+| `npm run db:seed` | Nạp bài mẫu còn thiếu từ `db/seed/lessons` (không xóa schema) + đồng bộ media seed lên kho (local hoặc S3) |
 | `npm run db:types` | Sinh `src/lib/db/types.ts` sau khi thêm migration |
 | `npm run db:test` | Test RLS pgTAP (`db/tests/`) |
 | `npm run db:check` | Migration + pgTAP + test tích hợp DB + kiểu DB khớp migration; cần DB đang chạy |
@@ -83,7 +84,63 @@ npm run check
 - **CI** (`.github/workflows/ci.yml`) chạy trên mỗi PR và mỗi lần push lên `main`: job `web` (lint, kiểu, unit test, schema, build), `pipeline` (pytest) và `db` (dựng Postgres, pgTAP, test tích hợp DB, kiểu DB, seed).
 - **Không merge khi CI đỏ.** Repo private gói free không bật được branch protection, nên đây là quy tắc làm việc, không phải chặn tự động.
 - Không có khóa bí mật nào trong repo; biến môi trường ghi tên ở `.env.example`, giá trị thật để trong `.env.local`.
-- **Chưa triển khai:** giai đoạn này chỉ chạy local. Staging (preview mỗi PR trên Vercel + Postgres và kho file staging) là E08-US01 ở S3; production và quay về bản trước là E08-US02 ở S6.
+- **Staging (E08-US01):** đã có preview tự động mỗi PR qua Vercel Git integration (xem mục dưới). **Production** và quy trình quay về bản trước là E08-US02 ở S6.
+
+## Môi trường staging (Vercel Preview)
+
+Staging chạy bằng **Vercel Git integration** (nối trực tiếp repo GitHub trong Vercel Dashboard — không lưu `VERCEL_TOKEN` hay secrets thật trong repo hoặc GitHub Secrets). Mỗi PR tạo một URL preview HTTPS riêng (`*.vercel.app`) và tự cập nhật khi push thêm commit.
+
+### 1. Biến môi trường trên Vercel (scope **Preview**)
+
+| Biến | Giá trị mẫu / nguồn | Ghi chú |
+| --- | --- | --- |
+| `DATABASE_URL` | `postgres://...` (Neon Postgres 17, branch staging) | Role owner; chỉ server, không dùng tiền tố `NEXT_PUBLIC_` |
+| `STORAGE_DRIVER` | `s3` | Chuyển kho file sang driver S3-compatible |
+| `S3_ENDPOINT` | `https://<account-id>.r2.cloudflarestorage.com` | Endpoint Cloudflare R2 (hoặc S3-compatible khác) |
+| `S3_REGION` | `auto` | Mặc định `auto` với Cloudflare R2 |
+| `S3_BUCKET` | `noidi-staging` | Bucket riêng cho staging, giữ **private** |
+| `S3_ACCESS_KEY_ID` | `<r2-access-key-id>` | Bí mật, chỉ cấp quyền đọc/ghi bucket staging |
+| `S3_SECRET_ACCESS_KEY` | `<r2-secret-access-key>` | Bí mật |
+| `AUTH_SECRET` | Chuỗi ngẫu nhiên ≥ 32 ký tự | Khác với máy local và production |
+| `SMTP_URL` | `smtps://resend:<api-key>@smtp.resend.com:465` | SMTP thật (ví dụ Resend) để gửi link/mã đăng nhập |
+| `EMAIL_FROM` | `NóiĐi <no-reply@<domain>>` | Địa chỉ đã xác minh với nhà cung cấp SMTP |
+| `AUTH_EMAIL_COOLDOWN_SECONDS` | `60` | Giãn cách gửi thư cho cùng email |
+| `AUTH_EMAIL_IP_MAX_PER_HOUR` | `15` | Giới hạn gửi thư theo IP (lưu HMAC, không lưu IP thô) |
+
+**Không đặt** các biến sau ở Preview:
+- `APP_URL`: để trống để `resolveAppOrigin` tự nhận `VERCEL_BRANCH_URL` / `VERCEL_URL` khi `VERCEL_ENV=preview` (vẫn từ chối Origin giả mạo).
+- `NOIDI_ADMIN_PIPELINE`: để trống để `/admin/lessons` ẩn mọi nút chạy pipeline local.
+- `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`: để trống vì mỗi PR có URL preview khác nhau; dùng đăng nhập email ở staging.
+
+### 2. Khởi tạo DB và kho file staging
+
+> **Cảnh báo:** không bao giờ chạy `db:reset`, `db:seed` hay lệnh ghi dữ liệu thử lên `DATABASE_URL` của **production**. Luôn kiểm tra kỹ chuỗi kết nối trước khi chạy.
+
+Nếu nhà cung cấp Postgres (như Neon) không cấp quyền `CREATEROLE` cho user owner trong `DATABASE_URL`, tạo tay role `noidi_app` một lần trong bảng điều khiển SQL của nhà cung cấp trước khi chạy migration:
+
+```sql
+create role noidi_app nologin noinherit;
+```
+
+Sau đó chạy từ máy local với biến staging (không sửa `.env.local`):
+
+```bash
+DATABASE_URL="<staging-url>" npm run db:migrate
+DATABASE_URL="<staging-url>" npm run db:test          # chỉ chạy nếu DB hỗ trợ extension pgtap
+DATABASE_URL="<staging-url>" STORAGE_DRIVER=s3 S3_ENDPOINT="..." S3_REGION=auto S3_BUCKET="noidi-staging" S3_ACCESS_KEY_ID="..." S3_SECRET_ACCESS_KEY="..." npm run db:seed
+# Hoặc chỉ đồng bộ lại media bài mẫu lên bucket S3:
+STORAGE_DRIVER=s3 S3_ENDPOINT="..." S3_REGION=auto S3_BUCKET="noidi-staging" S3_ACCESS_KEY_ID="..." S3_SECRET_ACCESS_KEY="..." npm run db:seed:storage
+# Cấp quyền admin sau khi tài khoản đã đăng nhập một lần trên staging:
+DATABASE_URL="<staging-url>" npm run admin:grant -- you@example.com --note "Staging admin"
+```
+
+### 3. Tự kiểm trên iPhone thật qua HTTPS
+
+Mở link preview HTTPS từ PR trên Safari iOS:
+1. **Đăng nhập:** mở `/login`, nhập email thật, mở link hoặc nhập mã 6 số từ hộp thư → vào được `/library`.
+2. **Nghe bài:** mở một bài học, phát audio và tua (kiểm tra stream `206 Partial Content` từ `/media/lessons/...` qua S3).
+3. **Micro (Shadowing):** sang bước Shadowing, cấp quyền micro qua HTTPS và kiểm tra ghi âm hoạt động.
+4. **Cổng admin:** mở `/admin/lessons` với tài khoản admin — xác nhận nút chạy pipeline bị ẩn và hiện thông báo chỉ chạy ở máy local.
 
 ## Tài liệu
 

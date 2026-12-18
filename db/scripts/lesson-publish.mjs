@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import Ajv from "ajv";
-import { connect, main, putLocalObject, ROOT } from "./lib.mjs";
+import { connect, main, putStorageObject, ROOT } from "./lib.mjs";
 
 await main(async () => {
   const [lessonFile, audioFile] = process.argv.slice(2);
@@ -21,7 +21,7 @@ await main(async () => {
     const { rows } = await client.query("select version from public.lesson where slug = $1 for update", [lesson.id]);
     const next = (rows[0]?.version ?? 0) + 1;
     const audio = `${lesson.id}/v${next}/${lesson.media.audio}`;
-    putLocalObject("lessons", audio, bytes);
+    await putStorageObject("lessons", audio, bytes, "audio/mp4");
     await client.query("select public.ingest_lesson_draft($1::jsonb, $2::jsonb, $3, null, null)",
       [JSON.stringify(lesson), JSON.stringify({ audio, video: null }), next]);
     await client.query("commit");
