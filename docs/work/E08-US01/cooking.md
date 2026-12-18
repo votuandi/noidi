@@ -3,6 +3,7 @@ id: E08-US01
 status: implemented
 implementer: antigravity
 updated: 2026-12-18
+pr: https://github.com/votuandi/noidi/pull/31
 ---
 
 # Cooking · E08-US01 · Môi trường staging: preview mỗi PR trên Vercel, Postgres và kho file staging
