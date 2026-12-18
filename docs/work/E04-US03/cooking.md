@@ -1,6 +1,6 @@
 ---
 id: E04-US03
-status: approved
+status: implemented
 implementer: story-implementer
 updated: 2026-12-18
 ---
@@ -212,7 +212,7 @@ Wireframe (375 px):
 
 ### Bước 1 — Logic thuần và unit test Chép chính tả
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/tests/dictation.ts` (tạo), `src/features/tests/dictation.test.ts` (tạo)
 - **Dùng:** `isValidLessonSlug` từ `./mcq` · **Tạo ra:** `DICTATION_ERROR_KINDS`, `publicDictationFrom(payload)`, `dictationSegmentsFrom(payload)`, `normalizeDictationToken(raw)`, `gradeDictation(items, segments, answers)`, `parseDictationAttemptBody(text)` cùng toàn bộ type ở mục 4.
 - **Làm gì:**
@@ -248,7 +248,7 @@ Wireframe (375 px):
 
 ### Bước 2 — Mở rộng `useClipPlayer` và `POST /api/test-attempt`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/vocab/use-clip-player.ts` (sửa), `src/app/api/test-attempt/route.ts` (sửa), `src/app/api/test-attempt/route.test.ts` (sửa)
 - **Dùng:** `publicDictationFrom`, `gradeDictation`, `parseDictationAttemptBody`, `StoredDictationAnswers` từ `src/features/tests/dictation.ts`; `segmentsFromPayload` từ `src/features/player/controls.ts`
 - **Làm gì:**
@@ -265,7 +265,7 @@ Wireframe (375 px):
 
 ### Bước 3 — Chuỗi giao diện và component `DictationTest`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/content/tests.ts` (sửa), `src/content/admin.ts` (sửa), `src/features/tests/components/dictation-test.tsx` (tạo)
 - **Dùng:** `DictationPublicItem`, `DictationSegment`, `DictationGradeResponse`, `DICTATION_ERROR_KINDS`, `DictationErrorKind` từ `../dictation`; `useClipPlayer`; `Button`; `StateNotice`
 - **Skill:** `react-best-practices`: `rerender-functional-setstate`, `rendering-conditional-render`
@@ -303,7 +303,7 @@ Wireframe (375 px):
 
 ### Bước 4 — Nối vào `TestStep`, `LessonFlow`, trang học và xem trước admin
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/tests/components/test-step.tsx` (sửa), `src/features/listening/components/lesson-flow.tsx` (sửa), `src/features/player/data.ts` (sửa), `src/app/(app)/lesson/[slug]/learn/page.tsx` (sửa), `src/features/admin/data.ts` (sửa), `src/app/admin/lessons/[slug]/preview/page.tsx` (sửa)
 - **Dùng:** `DictationTest`, `publicDictationFrom`, `gradeDictation`, `DictationPublicItem`, `DictationSegment`, `DictationGradeResponse`
 - **Làm gì:**
@@ -318,7 +318,7 @@ Wireframe (375 px):
 
 ### Bước 5 — Cập nhật Admin tab Bài test (`TestsEditor` + `tests/page.tsx`)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/admin/lessons/[slug]/tests/page.tsx` (sửa), `src/features/admin/components/tests-editor.tsx` (sửa)
 - **Dùng:** `DictationTest`, `gradeDictation`, `DictationSegment`, `DictationWordTiming`
 - **Làm gì:**
