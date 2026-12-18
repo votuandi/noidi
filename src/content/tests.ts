@@ -95,4 +95,42 @@ export const testsCopy = {
     "wrong-word": "Sai từ",
     "extra-word": "Thừa từ",
   },
+  summaryTitle: "Tóm tắt bài nghe",
+  summaryGuide:
+    "Viết tóm tắt ngắn (3–4 câu, tối thiểu 10 từ) theo đúng những gì bạn vừa nghe rồi bấm Nộp để AI chấm theo các ý chính.",
+  summaryEmpty: "Bài này chưa có đề tóm tắt.",
+  summaryLangLabel: "Ngôn ngữ bài viết",
+  summaryLangVi: "Tiếng Việt (A2)",
+  summaryLangEn: "Tiếng Anh (B1+)",
+  summaryPlaceholder: (lang: "vi" | "en") =>
+    lang === "vi"
+      ? "Viết tóm tắt bằng tiếng Việt (tối thiểu 10 từ)…"
+      : "Write a short summary in English (at least 10 words)…",
+  summaryWordCount: (n: number) => `${n} từ · tối thiểu 10 từ`,
+  summaryRemaining: (n: number, max: number) => `Còn ${n}/${max} lượt chấm hôm nay`,
+  summaryLimitReached:
+    "Bạn đã dùng hết 10 lượt chấm tóm tắt hôm nay. Quay lại vào ngày mai nhé.",
+  summaryTooShort:
+    "Bài tóm tắt cần ít nhất 10 từ để AI có đủ nội dung chấm. Hãy viết thêm vài ý chính bạn nghe được nhé.",
+  summarySubmit: "Nộp bài tóm tắt",
+  summarySubmitting: "Đang chấm tóm tắt…",
+  summaryResultHeading: "Kết quả chấm tóm tắt",
+  summaryKeyPointsHeading: "Điểm từng ý chính",
+  summaryKeyPointsScore: "Ý chính",
+  summaryAccuracyScore: "Độ chính xác",
+  summaryLanguageScore: "Ngôn ngữ",
+  summaryScaledNote:
+    "Bài tiếng Việt được quy đổi thang 100 từ Ý chính (60đ) và Độ chính xác (20đ).",
+  summaryStatuses: {
+    full: "Đủ",
+    partial: "Một phần",
+    missing: "Thiếu",
+  },
+  summaryFeedbackHeading: "Nhận xét",
+  summaryLightEditHeading: "Bản sửa nhẹ bài viết của bạn",
+  summaryShowSample: "Xem bài mẫu",
+  summaryHideSample: "Ẩn bài mẫu",
+  summarySampleHint:
+    "Đọc nhận xét và bản sửa nhẹ trước khi mở bài mẫu để nhớ lâu hơn.",
+  summaryRewrite: "Viết lại",
 } as const;
