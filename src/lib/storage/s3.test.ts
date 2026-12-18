@@ -33,6 +33,21 @@ describe("s3ConfigFromEnv", () => {
     });
   });
 
+  it.each([
+    "https://r2.example.com?foo=1",
+    "https://r2.example.com#frag",
+    "https://user:pass@r2.example.com",
+  ])("từ chối S3_ENDPOINT có query/hash/credentials: %s", (badEndpoint) => {
+    expect(() =>
+      s3ConfigFromEnv({
+        S3_ENDPOINT: badEndpoint,
+        S3_BUCKET: "noidi-staging",
+        S3_ACCESS_KEY_ID: "key-1",
+        S3_SECRET_ACCESS_KEY: "secret-1",
+      }),
+    ).toThrow(/S3_ENDPOINT/);
+  });
+
   it("báo rõ tên biến thiếu và không lộ giá trị secret", () => {
     let caught: unknown;
     try {

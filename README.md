@@ -58,7 +58,7 @@ npm run check
 | `npm run db:start` · `npm run db:stop` | Bật/dừng Postgres + Mailpit (`compose.yaml`) |
 | `npm run db:migrate` | Áp migration còn thiếu (`db/migrations/`) |
 | `npm run db:reset` | Dựng lại DB local từ migration + seed (xóa dữ liệu local) |
-| `npm run db:seed` | Nạp `db/seed.sql` không xóa schema + đồng bộ media seed lên kho (local hoặc S3) |
+| `npm run db:seed` | Nạp bài mẫu còn thiếu từ `db/seed/lessons` (không xóa schema) + đồng bộ media seed lên kho (local hoặc S3) |
 | `npm run db:types` | Sinh `src/lib/db/types.ts` sau khi thêm migration |
 | `npm run db:test` | Test RLS pgTAP (`db/tests/`) |
 | `npm run db:check` | Migration + pgTAP + test tích hợp DB + kiểu DB khớp migration; cần DB đang chạy |

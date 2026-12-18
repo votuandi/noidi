@@ -54,6 +54,9 @@ export function s3ConfigFromEnv(env = process.env) {
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     throw new Error("S3_ENDPOINT chỉ chấp nhận giao thức http: hoặc https:");
   }
+  if (parsed.search || parsed.hash || parsed.username || parsed.password) {
+    throw new Error("S3_ENDPOINT không được chứa query, hash hoặc thông tin đăng nhập");
+  }
 
   const endpoint = endpointRaw.replace(/\/+$/, "");
   return { endpoint, region, bucket, accessKeyId, secretAccessKey };
