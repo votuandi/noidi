@@ -5,8 +5,14 @@ import { saveTests, startTests } from "@/app/admin/lessons/actions";
 import { Button } from "@/components/ui/button";
 import { buttonBase, buttonTones } from "@/components/ui/button-tones";
 import { adminCopy } from "@/content/admin";
+import { DictationTest } from "@/features/tests/components/dictation-test";
 import { GapTest } from "@/features/tests/components/gap-test";
 import { McqTest } from "@/features/tests/components/mcq-test";
+import {
+  gradeDictation,
+  type DictationSegment,
+  type DictationWordTiming,
+} from "@/features/tests/dictation";
 import { gradeGaps } from "@/features/tests/gaps";
 import { gradeMcq, type McqFullQuestion } from "@/features/tests/mcq";
 import type { ActionState } from "../pipeline/types";
@@ -19,7 +25,7 @@ const field = "mt-1.5 min-h-11 w-full rounded-xl border border-ink/20 bg-white p
 const area = "mt-1.5 w-full rounded-xl border border-ink/20 bg-white px-4 py-3 text-base text-ink disabled:opacity-60";
 const card = "rounded-2xl border border-ink/10 p-5";
 const LETTERS = ["A", "B", "C", "D"];
-export type TestsSegment = { id: string; text: string; words: string[]; startMs: number; endMs: number; vi?: string };
+export type TestsSegment = { id: string; text: string; words: string[]; wordTimings?: DictationWordTiming[]; startMs: number; endMs: number; vi?: string };
 export type RegenParams = { provider: string; model: string; effort: string };
 type SectionProps<K extends TestsPart> = { value: TestsEdits[K]; onChange: (next: TestsEdits[K]) => void; segments: TestsSegment[]; issues: Issue[]; editable: boolean };
 
@@ -137,14 +143,47 @@ function GapsSection({ value, onChange, segments, issues, editable, audioUrl }: 
     })}</section>;
 }
 
-function DictationSection({ value, onChange, segments, issues, editable }: SectionProps<"dictation">) {
-  return <section aria-labelledby="tests-dictation" className="flex flex-col gap-4"><Heading id="tests-dictation" part="dictation" issues={issues} editable={editable} />
+function DictationSection({ value, onChange, segments, issues, editable, audioUrl }: SectionProps<"dictation"> & { audioUrl: string | null }) {
+  const [trying, setTrying] = useState(false);
+  const dictationSegments: DictationSegment[] = segments.map((s) => ({
+    id: s.id,
+    text: s.text,
+    startMs: s.startMs,
+    endMs: s.endMs,
+    words: s.wordTimings ?? s.words.map((t) => ({ t, s: s.startMs, e: s.endMs })),
+  }));
+
+  const handleAddSentence = () => {
+    const usedIds = new Set(value.map((d) => d.segmentId));
+    const nextSegmentId = segments.find((s) => !usedIds.has(s.id))?.id ?? segments[0]?.id;
+    if (!nextSegmentId) return;
+    let maxNum = 0;
+    for (const d of value) {
+      const m = /^d(\d+)$/.exec(d.id);
+      if (m) maxNum = Math.max(maxNum, Number(m[1]));
+    }
+    onChange([...value, { id: `d${maxNum + 1}`, segmentId: nextSegmentId }]);
+  };
+
+  return <section aria-labelledby="tests-dictation" className="flex flex-col gap-4">
+    <Heading id="tests-dictation" part="dictation" issues={issues} editable={editable} extra={<Button tone="mist" onClick={() => setTrying((v) => !v)}>{trying ? copy.closeTryDictation : copy.tryDictation}</Button>} />
+    {trying ? <DictationTest
+      mode="preview"
+      audioUrl={audioUrl}
+      items={value}
+      segments={dictationSegments}
+      onSubmit={async (answers) => gradeDictation(value, dictationSegments, answers)}
+    /> : null}
     {value.map((d, i) => <div key={d.id} className={`${card} flex flex-col gap-4`}>
       <ItemTitle title={d.id} issues={issues} part="dictation" id={d.id} />
       <SegmentSelect label={copy.dictationSegment} value={d.segmentId} segments={segments} disabled={!editable} onChange={(id) => onChange(replaceAt(value, i, { segmentId: id }))} />
       <p className="text-sm text-ink-soft">{copy.wordCount(segments.find((s) => s.id === d.segmentId)?.words.length ?? 0)}</p>
       {editable ? <div><Button tone="outlineInk" onClick={() => onChange(value.filter((_, k) => k !== i))}>{copy.removeSentence}</Button></div> : null}
-    </div>)}</section>;
+    </div>)}
+    {editable && value.length < 5 && segments.length > 0 ? (
+      <div><Button tone="mist" onClick={handleAddSentence}>{copy.addSentence}</Button></div>
+    ) : null}
+  </section>;
 }
 
 function SummarySection({ value, onChange, issues, editable }: SectionProps<"summary">) {
@@ -187,7 +226,7 @@ export function TestsEditor({ slug, initial, segments, audioUrl, durationMs, iss
   return <div className="flex flex-col gap-8">
     <McqSection value={edits.mcq} onChange={set("mcq")} audioUrl={audioUrl} durationMs={durationMs} {...common} />
     <GapsSection value={edits.gaps} onChange={set("gaps")} audioUrl={audioUrl} {...common} />
-    <DictationSection value={edits.dictation} onChange={set("dictation")} {...common} />
+    <DictationSection value={edits.dictation} onChange={set("dictation")} audioUrl={audioUrl} {...common} />
     <SummarySection value={edits.summary} onChange={set("summary")} {...common} />
     <ShadowSection value={edits.shadow} onChange={set("shadow")} {...common} />
     {editable ? (
