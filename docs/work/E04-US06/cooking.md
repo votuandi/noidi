@@ -1,6 +1,6 @@
 ---
 id: E04-US06
-status: approved
+status: implemented
 implementer: antigravity
 updated: 2026-12-18
 ---
@@ -269,7 +269,7 @@ Wireframe 1280 px: Thống kê 7 ngày 3 cột (`sm:grid-cols-3`); Form Sinh n�
 
 ### Bước 1 — Migration DB, pgTAP và sinh kiểu TS
 
-- [ ] Xong
+- [x] Xong
 - **File:** `db/migrations/20261218213000_ai_settings.sql` (tạo), `db/tests/14_ai_settings.test.sql` (tạo), `src/lib/db/types.ts` (cập nhật qua `npm run db:types` nếu có Docker)
 - **Làm gì:** Tạo đúng 4 bảng, index, RLS policy chỉ `is_admin()`, GRANT `noidi_app` như mục 4. Viết `db/tests/14_ai_settings.test.sql` kiểm:
   - `summary_grade_log` không có cột `user_id`, `text`, `feedback`, `rubric`.
@@ -280,7 +280,7 @@ Wireframe 1280 px: Thống kê 7 ngày 3 cột (`sm:grid-cols-3`); Form Sinh n�
 
 ### Bước 2 — Mở rộng LLM providers, summary grader & benchmark runner
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/lib/llm/providers.ts` (sửa), `src/lib/llm/providers.test.ts` (sửa), `src/features/tests/summary.ts` (sửa), `src/features/tests/summary.test.ts` (sửa), `src/features/tests/summary-benchmark.ts` (sửa), `src/features/tests/summary-benchmark.test.ts` (sửa)
 - **Tạo ra:**
   - `DEFAULT_CONTENT_MODELS: Record<LlmProviderName, string>` (`anthropic: "claude-opus-5-5"`, `openai: "gpt-6.1-sol"`, `gemini: "gemini-3.5-flash"`, `fake: "fake"`).
@@ -292,7 +292,7 @@ Wireframe 1280 px: Thống kê 7 ngày 3 cột (`sm:grid-cols-3`); Form Sinh n�
 
 ### Bước 3 — DAL `src/features/admin/ai-settings.ts`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/admin/ai-settings.ts` (tạo), `src/features/admin/ai-settings.test.ts` (tạo)
 - **Dùng:** `listAvailableAiProviders`, `DEFAULT_SUMMARY_MODELS`, `DEFAULT_CONTENT_MODELS`, `resolveSummaryLlmConfig`, `withUser`, `system`, `requireAdmin`, `EFFORTS`, `MODEL_PATTERN`.
 - **Tạo ra:**
@@ -309,7 +309,7 @@ Wireframe 1280 px: Thống kê 7 ngày 3 cột (`sm:grid-cols-3`); Form Sinh n�
 
 ### Bước 4 — Tích hợp chấm tóm tắt & pipeline
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/api/summary-grade/route.ts` (sửa), `src/app/api/summary-grade/route.test.ts` (sửa), `src/app/api/admin/summary-grade/route.ts` (sửa), `src/app/api/admin/summary-grade/route.test.ts` (sửa), `src/features/admin/data.ts` (sửa)
 - **Làm gì:**
   - Trong `POST /api/summary-grade`: gọi `getActiveSummaryLlmConfig()` lấy `{ provider, model }` (nếu có) truyền vào `gradeSummaryWithLlm()`; sau khi có kết quả `graded`, gọi `recordSummaryGradeLog()` (chỉ ghi `provider`, `model`, `status`, `latencyMs`, `attempts` — không ghi `body.text`).
@@ -320,7 +320,7 @@ Wireframe 1280 px: Thống kê 7 ngày 3 cột (`sm:grid-cols-3`); Form Sinh n�
 
 ### Bước 5 — API chạy nền benchmark & Server Actions
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/api/admin/ai-settings/benchmark/route.ts` (tạo), `src/app/api/admin/ai-settings/benchmark/route.test.ts` (tạo), `src/app/admin/settings/ai/actions.ts` (tạo), `src/app/admin/settings/ai/actions.test.ts` (tạo)
 - **Làm gì:**
   - `POST /api/admin/ai-settings/benchmark`: kiểm Origin (`resolveAppOrigin`), `getCurrentUser()` (401), `user.isAdmin` (403), `readLimited(request, 1024)` (413), parse `{ provider, model }`, kiểm `provider` nằm trong `listAvailableAiProviders()`, `MODEL_PATTERN.test(model)`. Trong `withUser(user)`: đánh dấu `failed` các lượt `running` cũ > 10 phút; nếu còn lượt `running` → 409 `{ code: "already_running", runId }`; insert dòng `running` mới. Gọi `after(() => executeBenchmarkRun(run.id, provider, model))` (chạy `runSummaryBenchmark({ provider, model, runsPerCase: 3, concurrency: 4, onCaseDone })`, cập nhật DB qua `system()`, catch lỗi ghi thông báo tiếng Việt đã chuẩn hóa — không ghi raw error/header). Trả `202 { run }` với `Cache-Control: no-store`.
@@ -334,7 +334,7 @@ Wireframe 1280 px: Thống kê 7 ngày 3 cột (`sm:grid-cols-3`); Form Sinh n�
 
 ### Bước 6 — Menu trái & UI `/admin/settings/ai`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/admin/nav.ts` (sửa), `src/content/admin.ts` (sửa), `src/app/admin/settings/ai/page.tsx` (tạo), `src/features/admin/components/ai-settings-client.tsx` (tạo)
 - **Làm gì:**
   - `src/content/admin.ts`: thêm `aiSettings: "Cài đặt AI"` và object `aiSettingsPage` chứa toàn bộ chuỗi tiếng Việt ở mục 6.
@@ -351,7 +351,7 @@ Wireframe 1280 px: Thống kê 7 ngày 3 cột (`sm:grid-cols-3`); Form Sinh n�
 
 ### Bước 7 — Cập nhật tài liệu kiến trúc
 
-- [ ] Xong
+- [x] Xong
 - **File:** `docs/context/architecture.md` (sửa)
 - **Làm gì:** Cập nhật mục Hiện trạng repo ghi ngắn gọn về `/admin/settings/ai`, 4 bảng mới (`ai_setting`, `ai_setting_event`, `summary_benchmark_run`, `summary_grade_log`), chạy nền benchmark qua `after()`.
 - **Kiểm tra xong bước:** `node scripts/agents/verify.mjs` → xanh toàn bộ.
