@@ -1,6 +1,6 @@
 ---
 id: E04-US02
-status: approved
+status: implemented
 implementer: antigravity
 updated: 2026-12-18
 ---
@@ -173,7 +173,7 @@ Wireframe (375 px):
 
 ### Bước 1 — Tạo logic thuần `src/features/tests/gaps.ts` và unit test `gaps.test.ts`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/tests/gaps.ts` (tạo), `src/features/tests/gaps.test.ts` (tạo)
 - **Dùng:** `isValidLessonSlug` từ `./mcq` · **Tạo ra:** `GapKind`, `GapErrorGroup`, `GapStatus`, `GapPublicItem`, `GapFullItem`, `GapSegment`, `GapGroupStat`, `GapResultItem`, `GapGradeResponse`, `GapAttemptBody`, `StoredGapAnswers`, `SegmentRun`, `GAP_ERROR_GROUPS`, `gapErrorGroup(kind)`, `fullGapsFrom(payload)`, `publicGapsFrom(payload)`, `normalizeGapText(raw)`, `damerauLevenshtein(a, b)`, `isNearMatch(input, answer, kind)`, `gradeGaps(gaps, answers)`, `buildSegmentRuns(words, gaps)`, `parseGapAttemptBody(text)`
 - **Làm gì:**
@@ -195,7 +195,7 @@ Wireframe (375 px):
 
 ### Bước 2 — Mở rộng `POST /api/test-attempt` cho `type: "gap"`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/api/test-attempt/route.ts` (sửa), `src/app/api/test-attempt/route.test.ts` (sửa)
 - **Dùng:** `fullGapsFrom`, `gradeGaps`, `parseGapAttemptBody`, `type StoredGapAnswers` từ `../../../features/tests/gaps`
 - **Làm gì:**
@@ -210,7 +210,7 @@ Wireframe (375 px):
 
 ### Bước 3 — Cập nhật chuỗi giao diện tiếng Việt
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/content/tests.ts` (sửa), `src/content/admin.ts` (sửa)
 - **Làm gì:** Thêm đúng các khóa và chuỗi tiếng Việt liệt kê ở mục 6 (`testsCopy` trong `src/content/tests.ts` và `adminCopy.testsTab` trong `src/content/admin.ts`). Không đổi các khóa cũ.
 - **Kiểm tra xong bước:** `node scripts/agents/verify.mjs types` → 0 lỗi.
@@ -218,7 +218,7 @@ Wireframe (375 px):
 
 ### Bước 4 — Tạo component dùng chung `src/features/tests/components/gap-test.tsx`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/tests/components/gap-test.tsx` (tạo)
 - **Dùng:** `GapPublicItem`, `GapGradeResponse`, `GapSegment`, `GapResultItem`, `GAP_ERROR_GROUPS`, `buildSegmentRuns` từ `../gaps`; `useClipPlayer` từ `@/features/vocab/use-clip-player`; `Button`, `StateNotice`, `testsCopy`.
 - **Tạo ra:** `export function GapTest(props: GapTestProps)` với `GapTestProps = { segments: GapSegment[]; gaps: GapPublicItem[]; audioUrl: string | null; mode: "learner" | "preview"; onSubmit: (answers: Record<string, string>) => Promise<GapGradeResponse> }`.
@@ -242,7 +242,7 @@ Wireframe (375 px):
 
 ### Bước 5 — Mở tab Điền từ trong `TestStep` và nối dữ liệu Learner + Preview
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/tests/components/test-step.tsx` (sửa), `src/features/player/data.ts` (sửa), `src/app/(app)/lesson/[slug]/learn/page.tsx` (sửa), `src/features/admin/data.ts` (sửa), `src/app/admin/lessons/[slug]/preview/page.tsx` (sửa), `src/features/listening/components/lesson-flow.tsx` (sửa)
 - **Dùng:** `GapTest`, `publicGapsFrom`, `fullGapsFrom`, `gradeGaps`, `GapPublicItem`, `GapFullItem`, `GapGradeResponse`, `GapSegment`.
 - **Làm gì:**
@@ -258,7 +258,7 @@ Wireframe (375 px):
 
 ### Bước 6 — Nâng cấp `GapsSection` trong Admin `TestsEditor`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/admin/components/tests-editor.tsx` (sửa)
 - **Dùng:** `GapTest` từ `@/features/tests/components/gap-test`, `gradeGaps` từ `@/features/tests/gaps`.
 - **Làm gì:**
