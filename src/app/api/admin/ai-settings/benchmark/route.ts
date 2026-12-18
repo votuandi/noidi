@@ -1,7 +1,7 @@
 import { after } from "next/server";
 import { getCurrentUser } from "../../../../../lib/auth/session";
 import { resolveAppOrigin } from "../../../../../lib/auth/origin";
-import { system, withUser } from "../../../../../lib/db/pool";
+import { pgError, system, withUser } from "../../../../../lib/db/pool";
 import type { Tables } from "../../../../../lib/db/types";
 import { readLimited } from "../../../../../lib/http/read-limited";
 import {
@@ -45,7 +45,7 @@ export async function executeBenchmarkRun(
           await system((db) =>
             db.query(
               `update public.summary_benchmark_run
-               set completed_cases = $1
+               set completed_cases = greatest(completed_cases, $1)
                where id = $2 and status = 'running'`,
               [done, runId],
             ),
@@ -201,7 +201,28 @@ export async function POST(request: Request): Promise<Response> {
     after(() => executeBenchmarkRun(run.id, rawProvider, model));
 
     return jsonReply({ run }, 202);
-  } catch {
+  } catch (error) {
+    if (pgError(error).code === "23505") {
+      let runId: string | undefined;
+      try {
+        const running = await withUser(user, (db) =>
+          db.one<{ id: string }>(
+            "select id from public.summary_benchmark_run where status = 'running' order by started_at desc limit 1",
+          ),
+        );
+        runId = running?.id;
+      } catch {
+        // Không chặn phản hồi 409 nếu không đọc được runId.
+      }
+      return jsonReply(
+        {
+          code: "already_running",
+          ...(runId ? { runId } : {}),
+          message: "Đang có một lượt kiểm thử chạy nền. Chờ hoàn tất rồi thử lại nhé.",
+        },
+        409,
+      );
+    }
     return emptyReply(500);
   }
 }

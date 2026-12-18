@@ -1,6 +1,12 @@
 begin;
 select plan(21);
 
+-- Dọn sạch dữ liệu sẵn có trên 4 bảng trong transaction (rollback ở cuối) để test chạy độc lập.
+delete from public.ai_setting_event;
+delete from public.summary_benchmark_run;
+delete from public.ai_setting;
+delete from public.summary_grade_log;
+
 insert into auth.users (id, email) values
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'learner@test.local'),
   ('cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'admin@test.local');

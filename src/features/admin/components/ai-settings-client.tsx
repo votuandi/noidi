@@ -34,7 +34,7 @@ const POLL_INTERVAL_MS = 1500;
 
 const sectionClass = "rounded-3xl border border-ink/10 bg-white p-5 sm:p-8";
 const inputClass =
-  "w-full min-h-12 rounded-2xl border border-ink/15 bg-white px-4 text-base text-ink focus:border-azure focus:outline-none disabled:bg-mist disabled:text-ink-soft";
+  "w-full min-h-12 rounded-2xl border border-ink/15 bg-white px-4 text-base text-ink focus:border-azure disabled:bg-mist disabled:text-ink-soft";
 const INITIAL_ACTION_STATE: AiSettingsActionState = { status: "idle" };
 
 function computeActivateBlockReason(args: {
@@ -143,12 +143,16 @@ function ContentAiSection({
   initialEffort: (typeof EFFORTS)[number];
 }) {
   const hasProviders = providers.length > 0;
-  const defaultProvider = providers.some((p) => p.name === initialProvider)
+  const hasMatchingProvider = providers.some((p) => p.name === initialProvider);
+  const defaultProvider = hasMatchingProvider
     ? initialProvider
     : (providers[0]?.name ?? initialProvider);
+  const defaultModel = hasMatchingProvider
+    ? initialModel
+    : (providers[0]?.defaultContentModel ?? initialModel);
 
   const [provider, setProvider] = useState<LlmProviderName>(defaultProvider);
-  const [model, setModel] = useState<string>(initialModel);
+  const [model, setModel] = useState<string>(defaultModel);
   const [effort, setEffort] = useState<(typeof EFFORTS)[number]>(initialEffort);
   const [state, formAction, isPending] = useActionState(
     saveContentAiSettingsAction,
@@ -243,7 +247,7 @@ function ContentAiSection({
             type="submit"
             tone="ink"
             disabled={!hasProviders || isPending}
-            className="w-full active:scale-[0.98] sm:w-auto"
+            className="w-full active:scale-[0.98] motion-reduce:active:scale-100 sm:w-auto"
           >
             {isPending ? (
               <>
@@ -366,7 +370,7 @@ function BenchmarkResultPanel({ run }: { run: BenchmarkRunRecord }) {
                 {copy.benchmarkCaption}
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+                <table className="w-full min-w-160 border-collapse text-left text-sm">
                   <caption className="sr-only">{copy.benchmarkCaption}</caption>
                 <thead>
                   <tr className="border-b border-ink/10 bg-mist/40 text-ink-soft">
@@ -529,6 +533,7 @@ function HistorySection({
                     </div>
                     <button
                       type="button"
+                      aria-pressed={isSelected}
                       onClick={() => onSelectRun(run.id)}
                       className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full border border-ink/15 bg-white px-4 text-sm font-semibold text-ink transition hover:bg-mist"
                     >
@@ -553,15 +558,24 @@ export function AiSettingsClient({
   const { providers, settings, stats7d, events } = initialData;
   const hasProviders = providers.length > 0;
 
-  const initialSummaryProvider = providers.some((p) => p.name === settings.summaryProvider)
+  const hasMatchingSummaryProvider = providers.some(
+    (p) => p.name === settings.summaryProvider,
+  );
+  const initialSummaryProvider = hasMatchingSummaryProvider
     ? settings.summaryProvider
     : (providers[0]?.name ?? settings.summaryProvider);
+  const initialSummaryModel = hasMatchingSummaryProvider
+    ? settings.summaryModel
+    : (providers[0]?.defaultSummaryModel ?? settings.summaryModel);
 
   const [summaryProvider, setSummaryProvider] = useState<LlmProviderName>(
     initialSummaryProvider,
   );
-  const [summaryModel, setSummaryModel] = useState<string>(settings.summaryModel);
+  const [summaryModel, setSummaryModel] = useState<string>(initialSummaryModel);
   const [runs, setRuns] = useState<BenchmarkRunRecord[]>(initialData.benchmarkRuns);
+  const [runningRunId, setRunningRunId] = useState<string | null>(
+    initialData.benchmarkRuns.find((r) => r.status === "running")?.id ?? null,
+  );
   const [selectedRunId, setSelectedRunId] = useState<string | null>(
     initialData.benchmarkRuns[0]?.id ?? null,
   );
@@ -573,9 +587,6 @@ export function AiSettingsClient({
     INITIAL_ACTION_STATE,
   );
 
-  const runningRun = runs.find((r) => r.status === "running") ?? null;
-  const runningRunId = runningRun?.id ?? null;
-
   useEffect(() => {
     if (!runningRunId) return;
     let cancelled = false;
@@ -586,7 +597,18 @@ export function AiSettingsClient({
           `/api/admin/ai-settings/benchmark?runId=${encodeURIComponent(runningRunId)}`,
           { cache: "no-store" },
         );
-        if (!res.ok || cancelled) return;
+        if (cancelled) return;
+        if (res.status === 401 || res.status === 403 || res.status === 404) {
+          window.clearInterval(timer);
+          setRunningRunId(null);
+          setBenchmarkError(
+            res.status === 404
+              ? "Không tìm thấy lượt kiểm thử đang chạy. Hãy tải lại trang."
+              : "Phiên đăng nhập hoặc quyền quản trị không còn hợp lệ. Hãy tải lại trang.",
+          );
+          return;
+        }
+        if (!res.ok) return;
         const payload = (await res.json()) as { run?: BenchmarkRunRecord };
         if (!payload.run || cancelled) return;
         const updated = payload.run;
@@ -596,6 +618,9 @@ export function AiSettingsClient({
             ? prev.map((r) => (r.id === updated.id ? updated : r))
             : [updated, ...prev];
         });
+        if (updated.status !== "running") {
+          setRunningRunId(null);
+        }
       } catch {
         // Giữ lượt polling tiếp theo nếu lỗi mạng tạm thời.
       }
@@ -658,8 +683,38 @@ export function AiSettingsClient({
         setBenchmarkError(
           data.message ?? "Không thể bắt đầu bộ kiểm thử. Kiểm tra lại cấu hình rồi thử lại.",
         );
-        if (data.runId) {
-          setSelectedRunId(data.runId);
+        if (res.status === 409 && data.runId) {
+          const conflictRunId = data.runId;
+          setSelectedRunId(conflictRunId);
+          if (!runs.some((r) => r.id === conflictRunId)) {
+            try {
+              const existingRes = await fetch(
+                `/api/admin/ai-settings/benchmark?runId=${encodeURIComponent(conflictRunId)}`,
+                { cache: "no-store" },
+              );
+              if (existingRes.ok) {
+                const existingData = (await existingRes.json()) as {
+                  run?: BenchmarkRunRecord;
+                };
+                if (existingData.run) {
+                  const loaded = existingData.run;
+                  setRuns((prev) =>
+                    [loaded, ...prev.filter((r) => r.id !== loaded.id)].slice(0, 10),
+                  );
+                  if (loaded.status === "running") {
+                    setRunningRunId(loaded.id);
+                  }
+                }
+              }
+            } catch {
+              // Bỏ qua nếu không nạp được chi tiết lượt đang chạy.
+            }
+          } else {
+            const existing = runs.find((r) => r.id === conflictRunId);
+            if (existing?.status === "running") {
+              setRunningRunId(existing.id);
+            }
+          }
         }
         return;
       }
@@ -667,6 +722,9 @@ export function AiSettingsClient({
         const created = data.run;
         setRuns((prev) => [created, ...prev.filter((r) => r.id !== created.id)].slice(0, 10));
         setSelectedRunId(created.id);
+        if (created.status === "running") {
+          setRunningRunId(created.id);
+        }
       }
     } catch {
       setBenchmarkError("Không kết nối được máy chủ để chạy bộ kiểm thử.");
@@ -756,7 +814,7 @@ export function AiSettingsClient({
             tone="outlineInk"
             disabled={!hasProviders || startingBenchmark || Boolean(runningRunId)}
             onClick={handleRunBenchmark}
-            className="w-full active:scale-[0.98] sm:w-auto"
+            className="w-full active:scale-[0.98] motion-reduce:active:scale-100 sm:w-auto"
           >
             {startingBenchmark || runningRunId ? (
               <>
@@ -788,7 +846,7 @@ export function AiSettingsClient({
                 Boolean(runningRunId) ||
                 activateBlockReason !== null
               }
-              className="w-full active:scale-[0.98] sm:w-auto"
+              className="w-full active:scale-[0.98] motion-reduce:active:scale-100 sm:w-auto"
             >
               {isActivating ? (
                 <>

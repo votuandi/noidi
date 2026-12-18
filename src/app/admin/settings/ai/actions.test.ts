@@ -134,7 +134,68 @@ describe("saveContentAiSettingsAction", () => {
 });
 
 describe("activateSummaryModelAction", () => {
-  it("blocks activation when benchmark is not passed, mismatched, still running, or has schema errors", async () => {
+  it("propagates requireAdmin redirect for non-admin callers", async () => {
+    mocks.requireAdmin.mockRejectedValueOnce(new Error("NEXT_REDIRECT"));
+    await expect(
+      activateSummaryModelAction(
+        { status: "idle" },
+        makeForm({
+          summaryProvider: "openai",
+          summaryModel: "gpt-4.1-mini",
+          benchmarkRunId: RUN_ID,
+        }),
+      ),
+    ).rejects.toThrow("NEXT_REDIRECT");
+  });
+
+  it("rejects invalid UUID format without querying DB", async () => {
+    const res = await activateSummaryModelAction(
+      { status: "idle" },
+      makeForm({
+        summaryProvider: "openai",
+        summaryModel: "gpt-4.1-mini",
+        benchmarkRunId: "not-a-valid-uuid",
+      }),
+    );
+    expect(res.status).toBe("error");
+    expect(mocks.withUser).not.toHaveBeenCalled();
+  });
+
+  it("blocks activation when benchmark is missing, failed, running, mismatched, or not passed", async () => {
+    // 0. Missing benchmark (null)
+    mocks.one.mockResolvedValueOnce(null);
+    const missingRes = await activateSummaryModelAction(
+      { status: "idle" },
+      makeForm({
+        summaryProvider: "openai",
+        summaryModel: "gpt-4.1-mini",
+        benchmarkRunId: RUN_ID,
+      }),
+    );
+    expect(missingRes.status).toBe("error");
+    expect(mocks.query).not.toHaveBeenCalled();
+
+    // 0b. Failed benchmark
+    mocks.one.mockResolvedValueOnce({
+      id: RUN_ID,
+      provider: "openai",
+      model: "gpt-4.1-mini",
+      status: "failed",
+      passed: false,
+      max_diff: null,
+      schema_errors: 0,
+    });
+    const failedRes = await activateSummaryModelAction(
+      { status: "idle" },
+      makeForm({
+        summaryProvider: "openai",
+        summaryModel: "gpt-4.1-mini",
+        benchmarkRunId: RUN_ID,
+      }),
+    );
+    expect(failedRes.status).toBe("error");
+    expect(mocks.query).not.toHaveBeenCalled();
+
     // 1. Running benchmark
     mocks.one.mockResolvedValueOnce({
       id: RUN_ID,

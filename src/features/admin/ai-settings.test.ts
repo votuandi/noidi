@@ -77,6 +77,20 @@ describe("defaultAiSettings", () => {
     expect(snap.summaryProvider).toBe("gemini");
     expect(snap.contentEffort).toBe("medium");
   });
+
+  it("ignores env provider/model without API key and pairs fallback provider with its own default model", () => {
+    const snap = defaultAiSettings({
+      NOIDI_LLM_PROVIDER: "anthropic",
+      NOIDI_LLM_MODEL: "claude-opus-5-5",
+      NOIDI_SUMMARY_PROVIDER: "anthropic",
+      NOIDI_SUMMARY_MODEL: "claude-sonnet-4-5",
+      OPENAI_API_KEY: "sk-open-1",
+    });
+    expect(snap.contentProvider).toBe("openai");
+    expect(snap.contentModel).toBe("gpt-6.1-sol");
+    expect(snap.summaryProvider).toBe("openai");
+    expect(snap.summaryModel).toBe("gpt-4.1-mini");
+  });
 });
 
 describe("applyContentAiDefaults", () => {
@@ -198,6 +212,20 @@ describe("DB-backed DAL functions", () => {
       NOIDI_SUMMARY_PROVIDER: "anthropic",
     });
     expect(fallback).toEqual({ provider: "anthropic", model: "claude-sonnet-4-5" });
+
+    // Empty ai_setting + only OPENAI_API_KEY (no NOIDI_SUMMARY_PROVIDER) -> matches defaultAiSettings
+    mocks.system.mockImplementationOnce(async (fn) =>
+      fn({ one: vi.fn().mockResolvedValue(null) }),
+    );
+    const onlyOpenAi = await getActiveSummaryLlmConfig({ OPENAI_API_KEY: "sk-open-1" });
+    expect(onlyOpenAi).toEqual({ provider: "openai", model: "gpt-4.1-mini" });
+
+    // Empty ai_setting + only NOIDI_LLM_FAKE=1 -> matches defaultAiSettings
+    mocks.system.mockImplementationOnce(async (fn) =>
+      fn({ one: vi.fn().mockResolvedValue(null) }),
+    );
+    const onlyFake = await getActiveSummaryLlmConfig({ NOIDI_LLM_FAKE: "1" });
+    expect(onlyFake).toEqual({ provider: "fake", model: "fake" });
   });
 
   it("getActiveContentAiDefaults falls back cleanly when DB throws", async () => {

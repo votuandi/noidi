@@ -32,6 +32,7 @@ create table public.summary_benchmark_run (
   finished_at timestamptz
 );
 create index summary_benchmark_run_started_idx on public.summary_benchmark_run (started_at desc);
+create unique index summary_benchmark_running_uidx on public.summary_benchmark_run ((1)) where status = 'running';
 
 create table public.ai_setting_event (
   id uuid primary key default gen_random_uuid(),

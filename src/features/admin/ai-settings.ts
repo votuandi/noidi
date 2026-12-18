@@ -89,17 +89,22 @@ export function defaultAiSettings(
   env: Record<string, string | undefined> = process.env,
 ): AiSettingsSnapshot {
   const available = listAvailableAiProviders(env);
+  const availableNames = new Set(available.map((p) => p.name));
   const fallbackProvider: LlmProviderName = available[0]?.name ?? "anthropic";
 
   const rawContentProvider = env.NOIDI_LLM_PROVIDER?.trim().toLowerCase() ?? "";
-  const contentProvider: LlmProviderName = isLlmProviderName(rawContentProvider)
+  const contentProviderAllowed =
+    isLlmProviderName(rawContentProvider) &&
+    (available.length === 0 || availableNames.has(rawContentProvider));
+  const contentProvider: LlmProviderName = contentProviderAllowed
     ? rawContentProvider
     : fallbackProvider;
 
   const rawContentModel = env.NOIDI_LLM_MODEL?.trim() ?? "";
-  const contentModel = MODEL_PATTERN.test(rawContentModel)
-    ? rawContentModel
-    : DEFAULT_CONTENT_MODELS[contentProvider];
+  const contentModel =
+    contentProviderAllowed && MODEL_PATTERN.test(rawContentModel)
+      ? rawContentModel
+      : DEFAULT_CONTENT_MODELS[contentProvider];
 
   const rawEffort = env.NOIDI_LLM_EFFORT?.trim().toLowerCase() ?? "";
   const contentEffort: ContentEffort = isContentEffort(rawEffort) ? rawEffort : "medium";
@@ -109,14 +114,18 @@ export function defaultAiSettings(
     env.NOIDI_LLM_PROVIDER?.trim() ||
     ""
   ).toLowerCase();
-  const summaryProvider: LlmProviderName = isLlmProviderName(rawSummaryProvider)
+  const summaryProviderAllowed =
+    isLlmProviderName(rawSummaryProvider) &&
+    (available.length === 0 || availableNames.has(rawSummaryProvider));
+  const summaryProvider: LlmProviderName = summaryProviderAllowed
     ? rawSummaryProvider
     : fallbackProvider;
 
   const rawSummaryModel = env.NOIDI_SUMMARY_MODEL?.trim() ?? "";
-  const summaryModel = MODEL_PATTERN.test(rawSummaryModel)
-    ? rawSummaryModel
-    : DEFAULT_SUMMARY_MODELS[summaryProvider];
+  const summaryModel =
+    summaryProviderAllowed && MODEL_PATTERN.test(rawSummaryModel)
+      ? rawSummaryModel
+      : DEFAULT_SUMMARY_MODELS[summaryProvider];
 
   return {
     source: "default",
@@ -133,6 +142,8 @@ export function defaultAiSettings(
 export async function getActiveSummaryLlmConfig(
   env: Record<string, string | undefined> = process.env,
 ): Promise<{ provider: LlmProviderName; model: string } | null> {
+  const available = listAvailableAiProviders(env);
+
   try {
     const row = await system((db) =>
       db.one<Pick<Tables<"ai_setting">, "summary_provider" | "summary_model">>(
@@ -140,7 +151,6 @@ export async function getActiveSummaryLlmConfig(
       ),
     );
     if (row && isLlmProviderName(row.summary_provider) && MODEL_PATTERN.test(row.summary_model)) {
-      const available = listAvailableAiProviders(env);
       if (available.some((p) => p.name === row.summary_provider)) {
         return {
           provider: row.summary_provider,
@@ -153,8 +163,19 @@ export async function getActiveSummaryLlmConfig(
   }
 
   const resolved = resolveSummaryLlmConfig(env);
-  if ("error" in resolved) return null;
-  return { provider: resolved.provider, model: resolved.model };
+  if (!("error" in resolved)) {
+    return { provider: resolved.provider, model: resolved.model };
+  }
+
+  if (available.length > 0) {
+    const fallback = defaultAiSettings(env);
+    return {
+      provider: fallback.summaryProvider,
+      model: fallback.summaryModel,
+    };
+  }
+
+  return null;
 }
 
 export async function getActiveContentAiDefaults(
