@@ -10,6 +10,27 @@ export type Database = {
       note: string | null;
       granted_at: string;
     };
+    ai_setting: {
+      id: number;
+      content_provider: string;
+      content_model: string;
+      content_effort: string;
+      summary_provider: string;
+      summary_model: string;
+      updated_by: string | null;
+      updated_at: string;
+    };
+    ai_setting_event: {
+      id: string;
+      actor_id: string | null;
+      kind: string;
+      from_provider: string | null;
+      from_model: string | null;
+      to_provider: string;
+      to_model: string;
+      benchmark_run_id: string | null;
+      created_at: string;
+    };
     daily_activity: {
       user_id: string;
       date: string;
@@ -139,6 +160,34 @@ export type Database = {
       rubric: Json | null;
       feedback: Json | null;
       model: string | null;
+      created_at: string;
+    };
+    summary_benchmark_run: {
+      id: string;
+      actor_id: string | null;
+      provider: string;
+      model: string;
+      status: string;
+      total_cases: number;
+      completed_cases: number;
+      runs_per_case: number;
+      avg_score: number | null;
+      max_diff: number | null;
+      p95_latency_ms: number | null;
+      schema_errors: number;
+      passed: boolean;
+      results: Json | null;
+      error_message: string | null;
+      started_at: string;
+      finished_at: string | null;
+    };
+    summary_grade_log: {
+      id: string;
+      provider: string;
+      model: string;
+      status: string;
+      latency_ms: number;
+      attempts: number;
       created_at: string;
     };
     test_attempt: {
