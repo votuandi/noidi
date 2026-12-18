@@ -185,20 +185,20 @@ export function TestsEditor({ slug, initial, segments, audioUrl, durationMs, iss
   const set = <K extends TestsPart>(part: K) => (next: TestsEdits[K]) => setEdits((prev) => ({ ...prev, [part]: next }));
   const common = { segments, issues, editable };
   return <div className="flex flex-col gap-8">
-    {/* onSubmit thay cho action={…}: React 19 tự reset form sau action, làm checkbox lệch state. */}
-    <form onSubmit={(event) => { event.preventDefault(); const data = new FormData(event.currentTarget); startTransition(() => action(data)); }} className="flex flex-col gap-8">
-      <input type="hidden" name="slug" value={slug} /><input type="hidden" name="payload" value={JSON.stringify(edits)} />
-      <McqSection value={edits.mcq} onChange={set("mcq")} audioUrl={audioUrl} durationMs={durationMs} {...common} />
-      <GapsSection value={edits.gaps} onChange={set("gaps")} audioUrl={audioUrl} {...common} />
-      <DictationSection value={edits.dictation} onChange={set("dictation")} {...common} />
-      <SummarySection value={edits.summary} onChange={set("summary")} {...common} />
-      <ShadowSection value={edits.shadow} onChange={set("shadow")} {...common} />
-      {editable ? <div className="flex flex-col gap-3">
+    <McqSection value={edits.mcq} onChange={set("mcq")} audioUrl={audioUrl} durationMs={durationMs} {...common} />
+    <GapsSection value={edits.gaps} onChange={set("gaps")} audioUrl={audioUrl} {...common} />
+    <DictationSection value={edits.dictation} onChange={set("dictation")} {...common} />
+    <SummarySection value={edits.summary} onChange={set("summary")} {...common} />
+    <ShadowSection value={edits.shadow} onChange={set("shadow")} {...common} />
+    {editable ? (
+      /* Tách form lưu khỏi các section (và bảng Làm thử) để bấm Enter trong ô nhập không tự lưu tests.json. */
+      <form onSubmit={(event) => { event.preventDefault(); const data = new FormData(event.currentTarget); startTransition(() => action(data)); }} className="flex flex-col gap-3">
+        <input type="hidden" name="slug" value={slug} /><input type="hidden" name="payload" value={JSON.stringify(edits)} />
         {state.status === "error" && state.error ? <StateNotice tone="error">{state.error}</StateNotice> : null}
         {state.status === "saved" ? <p role="status" className="text-base font-semibold text-good">{copy.saved}</p> : null}
         <div><Button tone="blue" type="submit" disabled={pending}>{pending ? copy.saving : copy.save}</Button></div>
-      </div> : null}
-    </form>
+      </form>
+    ) : null}
     {editable && regen ? <RegenForms slug={slug} params={regen} /> : null}
   </div>;
 }

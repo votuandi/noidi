@@ -238,7 +238,7 @@ export function isNearMatch(input: string, answer: string, kind: GapKind): boole
   const wIn = inWords[diffIdx];
   const wAns = ansWords[diffIdx];
 
-  const letterCount = (wAns.match(/[a-z]/g) ?? []).length;
+  const letterCount = (wAns.match(/\p{L}/gu) ?? []).length;
   if (letterCount <= 5) return false;
 
   if (
@@ -400,7 +400,9 @@ export function parseGapAttemptBody(text: string): GapAttemptBody | null {
   for (const key of answerKeys) {
     if (!GAP_ID_RE.test(key)) return null;
     const val = raw.answers[key];
-    if (typeof val !== "string" || val.length > 120) return null;
+    if (typeof val !== "string" || val.length > 120 || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(val)) {
+      return null;
+    }
     answers[key] = val;
   }
 

@@ -276,7 +276,7 @@ export function GapTest({ segments, gaps, audioUrl, mode, onSubmit }: GapTestPro
               const used = playCounts[seg.id] ?? 0;
               const limitReached = !result && used >= MAX_PLAYS;
               const segResults = [...segGaps]
-                .sort((a, b) => a.wordStart - b.wordStart)
+                .sort((a, b) => (a.wordStart !== b.wordStart ? a.wordStart - b.wordStart : a.id.localeCompare(b.id)))
                 .map((g) => resultById.get(g.id))
                 .filter((r): r is GapResultItem => Boolean(r));
 
@@ -306,7 +306,7 @@ export function GapTest({ segments, gaps, audioUrl, mode, onSubmit }: GapTestPro
                       disabled={limitReached && !isPlaying}
                       aria-pressed={isPlaying}
                       onClick={() => handlePlaySegment(seg)}
-                      className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-transform active:scale-[0.98] motion-reduce:active:scale-100 ${
+                      className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-transform active:scale-[0.98] disabled:active:scale-100 motion-reduce:active:scale-100 ${
                         isPlaying
                           ? "bg-azure text-white"
                           : limitReached
@@ -360,9 +360,13 @@ export function GapTest({ segments, gaps, audioUrl, mode, onSubmit }: GapTestPro
                                   autoCapitalize="none"
                                   autoCorrect="off"
                                   spellCheck={false}
+                                  maxLength={120}
                                   readOnly={Boolean(result)}
                                   disabled={submitting}
                                   value={inputs[run.gap.id] ?? ""}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter") e.preventDefault();
+                                  }}
                                   onFocus={(e) => {
                                     focusedInputRef.current = e.currentTarget;
                                     e.currentTarget.closest("[data-gap-segment]")?.scrollIntoView({

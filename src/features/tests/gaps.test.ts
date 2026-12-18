@@ -271,6 +271,12 @@ describe("parseGapAttemptBody", () => {
     expect(
       parseGapAttemptBody(JSON.stringify({ ...valid, answers: { g1: "a".repeat(121) } })),
     ).toBeNull();
+    expect(
+      parseGapAttemptBody(JSON.stringify({ ...valid, answers: { g1: "abc\u0000def" } })),
+    ).toBeNull();
+    expect(
+      parseGapAttemptBody(JSON.stringify({ ...valid, answers: { g1: "abc\u001fdef" } })),
+    ).toBeNull();
   });
 
   it("rejects bad slug, empty answers, or invalid JSON", () => {
