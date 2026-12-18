@@ -50,9 +50,9 @@ npm run db:seed
 ### Trước khi merge
 
 - [ ] Đã xem link preview
-- [ ] Review đạt (PR đã bỏ nháp) — không merge PR nháp
+- [x] Review đạt (PR đã bỏ nháp) — không merge PR nháp
 - [ ] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
 
 ### Review
 
-*(đang chờ Pha 5)*
+`approved` sau vòng 1 (0 blocker, 0 major, 2 minor đã sửa ngay, 1 nit); chi tiết ở [review.md](https://github.com/votuandi/noidi/blob/story/e08-us01-moi-truong-staging-preview-moi-pr/docs/work/E08-US01/review.md) và comment review trên PR.
