@@ -19,5 +19,5 @@ await main(async () => {
   } finally {
     await client.end();
   }
-  seedStorage();
+  await seedStorage();
 });

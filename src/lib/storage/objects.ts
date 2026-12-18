@@ -4,16 +4,23 @@ import { lstat, mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { parseRange } from "../../features/admin/audio-files";
+import { s3ConfigFromEnv, s3DeleteObject, s3GetObjectResponse, s3PutObject } from "./s3.mjs";
 
 /**
  * Kho file thay Supabase Storage. Hai kho:
  *   * `lessons`  — công khai, đọc qua /media/lessons/<đường dẫn> (route handler, hỗ trợ Range). Chỉ server/script ghi.
  *   * `recordings` — riêng tư, "<user_id>/<tên file>.wav"; đọc bằng URL ký ≤ 1 giờ (createRecordingSignedUrl).
- * Driver hiện có: thư mục local (STORAGE_DIR, mặc định .storage/). Triển khai thật (E08) thêm driver S3-compatible
- * sau cùng interface này: readObject/putObject/deleteObject.
+ * Driver: `local` (thư mục STORAGE_DIR, mặc định .storage/) hoặc `s3` (S3-compatible như Cloudflare R2) qua STORAGE_DRIVER.
  */
 export type Bucket = "lessons" | "recordings";
+export type StorageDriver = "local" | "s3";
 export const BUCKETS: readonly Bucket[] = ["lessons", "recordings"];
+
+export function storageDriver(value: string | undefined = process.env.STORAGE_DRIVER): StorageDriver {
+  if (value === undefined || value === "" || value === "local") return "local";
+  if (value === "s3") return "s3";
+  throw new Error(`STORAGE_DRIVER không hợp lệ: "${value}" (chỉ hỗ trợ "local" hoặc "s3")`);
+}
 
 const CONTENT_TYPES: Record<string, string> = {
   ".m4a": "audio/mp4", ".mp4": "video/mp4", ".json": "application/json", ".wav": "audio/wav",
@@ -51,6 +58,11 @@ export function lessonMediaUrl(objectPath: string): string {
 
 export async function putObject(bucket: Bucket, objectPath: string, data: Uint8Array, { overwrite = false } = {}): Promise<void> {
   if (data.byteLength > MAX_OBJECT_BYTES[bucket]) throw new Error("File quá lớn");
+  if (!isValidObjectPath(bucket, objectPath)) throw new Error("Đường dẫn object không hợp lệ");
+  if (storageDriver() === "s3") {
+    await s3PutObject(s3ConfigFromEnv(), `${bucket}/${objectPath}`, data, contentTypeOf(objectPath), { overwrite });
+    return;
+  }
   const file = objectFile(bucket, objectPath);
   await mkdir(path.dirname(file), { recursive: true });
   // recordings: không ghi đè (mỗi lượt ghi một tên file mới), giống quyền "chỉ thêm" thời Supabase.
@@ -58,6 +70,11 @@ export async function putObject(bucket: Bucket, objectPath: string, data: Uint8A
 }
 
 export async function deleteObject(bucket: Bucket, objectPath: string): Promise<void> {
+  if (!isValidObjectPath(bucket, objectPath)) throw new Error("Đường dẫn object không hợp lệ");
+  if (storageDriver() === "s3") {
+    await s3DeleteObject(s3ConfigFromEnv(), `${bucket}/${objectPath}`);
+    return;
+  }
   await rm(objectFile(bucket, objectPath), { force: true });
 }
 
@@ -65,6 +82,13 @@ export async function deleteObject(bucket: Bucket, objectPath: string): Promise<
 export async function objectResponse(bucket: Bucket, objectPath: string, rangeHeader: string | null, cacheControl: string): Promise<Response> {
   const headers = { "Accept-Ranges": "bytes", "Cache-Control": cacheControl, "X-Content-Type-Options": "nosniff" };
   if (!isValidObjectPath(bucket, objectPath)) return new Response(null, { status: 404, headers });
+  if (storageDriver() === "s3") {
+    return s3GetObjectResponse(s3ConfigFromEnv(), `${bucket}/${objectPath}`, {
+      rangeHeader,
+      cacheControl,
+      contentType: contentTypeOf(objectPath),
+    });
+  }
   const file = objectFile(bucket, objectPath);
   const info = await lstat(file).catch(() => null);
   if (!info?.isFile()) return new Response(null, { status: 404, headers });

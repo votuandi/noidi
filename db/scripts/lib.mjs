@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import Ajv from "ajv";
 import pg from "pg";
+import { s3ConfigFromEnv, s3PutObject } from "../../src/lib/storage/s3.mjs";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 export const MIGRATIONS_DIR = path.join(ROOT, "db/migrations");
@@ -22,7 +23,7 @@ export function storageDir() {
 }
 
 export async function connect(url = databaseUrl()) {
-  const client = new pg.Client({ connectionString: url, connectionTimeoutMillis: 5_000 });
+  const client = new pg.Client({ connectionString: url, connectionTimeoutMillis: 10_000 });
   try {
     await client.connect();
   } catch (error) {
@@ -128,15 +129,35 @@ export function listSeedFiles() {
   return files;
 }
 
-/** Ghi một object vào kho local, giống putObject() của src/lib/storage. */
-export function putLocalObject(bucket, objectPath, data) {
+export function storageDriver(value = process.env.STORAGE_DRIVER) {
+  if (value === undefined || value === "" || value === "local") return "local";
+  if (value === "s3") return "s3";
+  throw new Error(`STORAGE_DRIVER không hợp lệ: "${value}" (chỉ hỗ trợ "local" hoặc "s3")`);
+}
+
+function assertObjectPath(objectPath) {
   if (!/^[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)*$/.test(objectPath) || objectPath.split("/").some((part) => part.startsWith("."))) {
     throw new Error(`${objectPath}: đường dẫn object không hợp lệ`);
   }
+}
+
+/** Ghi một object vào kho local, giống putObject() của src/lib/storage. */
+export function putLocalObject(bucket, objectPath, data) {
+  assertObjectPath(objectPath);
   const target = path.join(storageDir(), bucket, ...objectPath.split("/"));
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.writeFileSync(target, data);
   return target;
+}
+
+/** Ghi một object vào kho đang cấu hình (local hoặc S3-compatible). */
+export async function putStorageObject(bucket, objectPath, data, contentType = "application/octet-stream") {
+  assertObjectPath(objectPath);
+  if (storageDriver() === "s3") {
+    await s3PutObject(s3ConfigFromEnv(), `${bucket}/${objectPath}`, data, contentType, { overwrite: true });
+    return;
+  }
+  putLocalObject(bucket, objectPath, data);
 }
 
 export async function main(fn) {
