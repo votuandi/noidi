@@ -16,6 +16,12 @@ import {
   parseGapAttemptBody,
   type StoredGapAnswers,
 } from "../../../features/tests/gaps";
+import {
+  gradeDictation,
+  parseDictationAttemptBody,
+  publicDictationFrom,
+  type StoredDictationAnswers,
+} from "../../../features/tests/dictation";
 
 const headers = { "Cache-Control": "no-store" };
 const reply = (status: number) => new Response(null, { status, headers });
@@ -30,7 +36,8 @@ export async function POST(request: Request): Promise<Response> {
   const text = await readLimited(request, 8192);
   if (text === null) return reply(413);
 
-  const body = parseMcqAttemptBody(text) ?? parseGapAttemptBody(text);
+  const body =
+    parseMcqAttemptBody(text) ?? parseGapAttemptBody(text) ?? parseDictationAttemptBody(text);
   if (!body) {
     try {
       const value: unknown = JSON.parse(text);
@@ -105,6 +112,54 @@ export async function POST(request: Request): Promise<Response> {
 
         await db.query(
           "insert into public.test_attempt (user_id, lesson_id, type, answers, score) values ($1, $2, 'mcq', $3::jsonb, $4)",
+          [user.id, lesson.id, JSON.stringify(stored), result.score],
+        );
+
+        return Response.json(result, { status: 200, headers });
+      }
+
+      if (body.type === "dictation") {
+        const segments = segmentsFromPayload(content.payload)?.segments ?? [];
+        const segIds = new Set(segments.map((s) => s.id));
+        const items = publicDictationFrom(content.payload).filter((item) =>
+          segIds.has(item.segmentId),
+        );
+        if (items.length === 0) return reply(404);
+
+        const answerKeys = Object.keys(body.answers);
+        if (
+          answerKeys.length !== items.length ||
+          items.some((item) => !Object.prototype.hasOwnProperty.call(body.answers, item.id))
+        ) {
+          return reply(400);
+        }
+
+        const result = gradeDictation(items, segments, body.answers);
+
+        const stored: StoredDictationAnswers = {
+          version: pinnedVersion,
+          items: result.results.map((r) => ({
+            id: r.id,
+            segmentId: r.segmentId,
+            input: r.input,
+            score: r.score,
+            correctCount: r.correctCount,
+            totalRefWords: r.totalRefWords,
+            totalInputWords: r.totalInputWords,
+            errors: r.errors.map((e) => ({
+              kind: e.kind,
+              expected: e.expected,
+              actual: e.actual,
+              refIndex: e.refIndex,
+              startMs: e.startMs,
+              endMs: e.endMs,
+            })),
+          })),
+          byKind: result.byKind,
+        };
+
+        await db.query(
+          "insert into public.test_attempt (user_id, lesson_id, type, answers, score) values ($1, $2, 'dictation', $3::jsonb, $4)",
           [user.id, lesson.id, JSON.stringify(stored), result.score],
         );
 

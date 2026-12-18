@@ -1,9 +1,14 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
+type PitchAwareAudio = HTMLAudioElement & {
+  preservesPitch?: boolean;
+  webkitPreservesPitch?: boolean;
+};
+
 export function useClipPlayer(audioRef: RefObject<HTMLAudioElement | null>): {
   playing: string | null; error: boolean;
-  play(key: string, range: { startMs: number; endMs: number }): void; stop(): void;
+  play(key: string, range: { startMs: number; endMs: number }, options?: { playbackRate?: number }): void; stop(): void;
 } {
   const [playing, setPlaying] = useState<string | null>(null);
   const [error, setError] = useState(false);
@@ -20,7 +25,7 @@ export function useClipPlayer(audioRef: RefObject<HTMLAudioElement | null>): {
     active.current = null;
     setPlaying(null);
   }, [audioRef]);
-  const play = useCallback((key: string, range: { startMs: number; endMs: number }) => {
+  const play = useCallback((key: string, range: { startMs: number; endMs: number }, options?: { playbackRate?: number }) => {
     const same = active.current === key;
     stop();
     if (same || document.visibilityState === "hidden") return;
@@ -30,6 +35,10 @@ export function useClipPlayer(audioRef: RefObject<HTMLAudioElement | null>): {
     const current = generation.current;
     const fail = () => { if (generation.current === current) { stop(); setError(true); } };
     try {
+      const pitchAudio = element as PitchAwareAudio;
+      pitchAudio.playbackRate = options?.playbackRate ?? 1;
+      if ("preservesPitch" in pitchAudio) pitchAudio.preservesPitch = true;
+      if ("webkitPreservesPitch" in pitchAudio) pitchAudio.webkitPreservesPitch = true;
       element.currentTime = range.startMs / 1000;
       active.current = key;
       clipEndMs.current = range.endMs;
