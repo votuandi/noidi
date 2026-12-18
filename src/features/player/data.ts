@@ -1,4 +1,5 @@
 import { mainIdeaFrom, type MainIdeaQuestion, type ListenProgress } from "../listening/passes";
+import { publicGapsFrom, type GapPublicItem } from "../tests/gaps";
 import { publicMcqFrom, type McqPublicQuestion } from "../tests/mcq";
 import { sortCards, vocabFromPayload, type VocabCard } from "../vocab/cards";
 import "server-only";
@@ -6,7 +7,7 @@ import { withUser } from "@/lib/db";
 import { lessonMediaUrl } from "@/lib/storage/objects";
 import { segmentsFromPayload, type PlayerLesson } from "./controls";
 
-type LearnResult = { kind: "ok"; lesson: PlayerLesson; positionMs: number; version: number; vocab: VocabCard[]; savedTerms: string[]; hasProgress: boolean; progress: ListenProgress; mainIdea: MainIdeaQuestion | null; mcq: McqPublicQuestion[]; firstRating: number | null } | { kind: "not-found" } | { kind: "error" };
+type LearnResult = { kind: "ok"; lesson: PlayerLesson; positionMs: number; version: number; vocab: VocabCard[]; savedTerms: string[]; hasProgress: boolean; progress: ListenProgress; mainIdea: MainIdeaQuestion | null; mcq: McqPublicQuestion[]; gaps: GapPublicItem[]; firstRating: number | null } | { kind: "not-found" } | { kind: "error" };
 export async function getLearnLesson(userId: string, slug: string): Promise<LearnResult> {
   if (slug.length > 80 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return { kind: "not-found" };
   try {
@@ -27,7 +28,7 @@ export async function getLearnLesson(userId: string, slug: string): Promise<Lear
       let audioUrl: string;
       try { audioUrl = lessonMediaUrl(content!.media.audio as string); } catch { return { kind: "not-found" }; }
       const q = mainIdeaFrom((content?.payload as { tests?: unknown } | undefined)?.tests);
-      return { kind: "ok", progress: { step: progress?.step === "test" ? "test" : "listen", listenPasses: progress?.listen_passes ?? 0 }, mainIdea: q ? { question: q.question, options: q.options } : null, mcq: publicMcqFrom(content?.payload), firstRating: first?.self_rating ?? null, lesson: { slug: lesson.slug, title: lesson.title, durationMs: lesson.duration_ms, audioUrl, ...segments }, positionMs: progress?.position_ms ?? 0, version, vocab: sortCards(vocabFromPayload(content?.payload), segments.segments.map(s => s.id)), savedTerms: saved.map(v => v.term), hasProgress: progress !== null };
+      return { kind: "ok", progress: { step: progress?.step === "test" ? "test" : "listen", listenPasses: progress?.listen_passes ?? 0 }, mainIdea: q ? { question: q.question, options: q.options } : null, mcq: publicMcqFrom(content?.payload), gaps: publicGapsFrom(content?.payload), firstRating: first?.self_rating ?? null, lesson: { slug: lesson.slug, title: lesson.title, durationMs: lesson.duration_ms, audioUrl, ...segments }, positionMs: progress?.position_ms ?? 0, version, vocab: sortCards(vocabFromPayload(content?.payload), segments.segments.map(s => s.id)), savedTerms: saved.map(v => v.term), hasProgress: progress !== null };
     });
   } catch { return { kind: "error" }; }
 }

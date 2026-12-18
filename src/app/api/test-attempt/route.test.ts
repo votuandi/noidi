@@ -57,6 +57,24 @@ const SAMPLE_PAYLOAD = {
         endMs: 5000,
       },
     ],
+    gaps: [
+      {
+        id: "g1",
+        segmentId: "s1",
+        wordStart: 2,
+        wordCount: 1,
+        kind: "final-ed",
+        answers: ["finished", "completed"],
+      },
+      {
+        id: "g2",
+        segmentId: "s2",
+        wordStart: 1,
+        wordCount: 1,
+        kind: "proper-noun",
+        answers: ["Singapore"],
+      },
+    ],
   },
 };
 
@@ -66,6 +84,13 @@ const VALID_BODY = {
   version: 1,
   practiceMode: false,
   answers: { q1: 0, q2: 2 },
+};
+
+const VALID_GAP_BODY = {
+  type: "gap",
+  slug: "standup-delay-b1",
+  version: 1,
+  answers: { g1: "completed", g2: "Singapre" },
 };
 
 function makeRequest(body: unknown = VALID_BODY, origin: string | null = "http://localhost:8050") {
@@ -106,10 +131,10 @@ describe("POST /api/test-attempt", () => {
     expect(mock.getCurrentUser).not.toHaveBeenCalled();
   });
 
-  it("requires authentication and limits payload size to 4096 bytes", async () => {
+  it("requires authentication and limits payload size to 8192 bytes", async () => {
     mock.getCurrentUser.mockResolvedValueOnce(null);
     expect((await POST(makeRequest())).status).toBe(401);
-    expect((await POST(makeRequest("a".repeat(4097)))).status).toBe(413);
+    expect((await POST(makeRequest("a".repeat(8193)))).status).toBe(413);
   });
 
   it("rejects malformed JSON, extra score field, bad indices, and bad slug", async () => {
@@ -197,5 +222,104 @@ describe("POST /api/test-attempt", () => {
     const res = await POST(makeRequest());
     expect(res.status).toBe(500);
     expect(await res.text()).toBe("");
+  });
+
+  describe("type: gap", () => {
+    it("grades gap answers on server using pinned version and persists byGroup", async () => {
+      setupDb(SAMPLE_PAYLOAD, { content_version: 2, completed_at: null }, 2);
+
+      const res = await POST(makeRequest(VALID_GAP_BODY));
+      expect(res.status).toBe(200);
+      expect(res.headers.get("cache-control")).toBe("no-store");
+
+      const data = await res.json();
+      expect(data).toMatchObject({
+        score: 100,
+        correctCount: 1,
+        nearCount: 1,
+        wrongCount: 0,
+        totalCount: 2,
+        byGroup: {
+          "final-sound": { correct: 1, near: 0, wrong: 0, total: 1, accuracy: 100 },
+          "number-name": { correct: 0, near: 1, wrong: 0, total: 1, accuracy: 100 },
+        },
+      });
+      expect(data.results[0]).toMatchObject({
+        id: "g1",
+        status: "correct",
+        canonicalAnswer: "finished",
+        acceptedAnswers: ["finished", "completed"],
+      });
+      expect(data.results[1]).toMatchObject({
+        id: "g2",
+        status: "near",
+        canonicalAnswer: "Singapore",
+      });
+
+      expect(mock.one).toHaveBeenLastCalledWith(
+        expect.stringContaining("from public.lesson_content"),
+        ["lesson-1", 2],
+      );
+      expect(mock.query).toHaveBeenCalledWith(
+        expect.stringContaining("'gap'"),
+        [
+          "user-1",
+          "lesson-1",
+          JSON.stringify({
+            version: 2,
+            items: [
+              {
+                id: "g1",
+                segmentId: "s1",
+                kind: "final-ed",
+                group: "final-sound",
+                input: "completed",
+                status: "correct",
+              },
+              {
+                id: "g2",
+                segmentId: "s2",
+                kind: "proper-noun",
+                group: "number-name",
+                input: "Singapre",
+                status: "near",
+              },
+            ],
+            byGroup: {
+              "final-sound": { correct: 1, near: 0, wrong: 0, total: 1, accuracy: 100 },
+              "number-name": { correct: 0, near: 1, wrong: 0, total: 1, accuracy: 100 },
+            },
+          }),
+          100,
+        ],
+      );
+    });
+
+    it("rejects extra score field, overlong strings, and missing/extra gap ids", async () => {
+      expect((await POST(makeRequest({ ...VALID_GAP_BODY, score: 100 }))).status).toBe(400);
+      expect(
+        (await POST(makeRequest({ ...VALID_GAP_BODY, answers: { g1: "a".repeat(121), g2: "" } })))
+          .status,
+      ).toBe(400);
+
+      setupDb();
+      expect((await POST(makeRequest({ ...VALID_GAP_BODY, answers: { g1: "finished" } }))).status).toBe(
+        400,
+      );
+
+      setupDb();
+      expect(
+        (await POST(makeRequest({ ...VALID_GAP_BODY, answers: { g1: "finished", g2: "Singapore", g3: "x" } })))
+          .status,
+      ).toBe(400);
+    });
+
+    it("returns 404 when lesson is draft or has no gaps", async () => {
+      mock.one.mockReset().mockResolvedValueOnce(null);
+      expect((await POST(makeRequest(VALID_GAP_BODY))).status).toBe(404);
+
+      setupDb({ segments: SAMPLE_PAYLOAD.segments, tests: { mcq: SAMPLE_PAYLOAD.tests.mcq, gaps: [] } });
+      expect((await POST(makeRequest(VALID_GAP_BODY))).status).toBe(404);
+    });
   });
 });
