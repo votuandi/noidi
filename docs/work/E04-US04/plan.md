@@ -1,6 +1,6 @@
 ---
 id: E04-US04
-status: draft
+status: approved
 updated: 2026-12-18
 ---
 
