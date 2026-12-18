@@ -3,6 +3,7 @@ id: E04-US06
 status: implemented
 implementer: antigravity
 updated: 2026-12-18
+pr: https://github.com/votuandi/noidi/pull/33
 ---
 
 # Cooking · E04-US06 · Admin: cài đặt AI và bộ kiểm thử chấm tóm tắt
