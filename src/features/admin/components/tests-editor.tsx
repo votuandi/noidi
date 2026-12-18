@@ -5,7 +5,9 @@ import { saveTests, startTests } from "@/app/admin/lessons/actions";
 import { Button } from "@/components/ui/button";
 import { buttonBase, buttonTones } from "@/components/ui/button-tones";
 import { adminCopy } from "@/content/admin";
+import { GapTest } from "@/features/tests/components/gap-test";
 import { McqTest } from "@/features/tests/components/mcq-test";
+import { gradeGaps } from "@/features/tests/gaps";
 import { gradeMcq, type McqFullQuestion } from "@/features/tests/mcq";
 import type { ActionState } from "../pipeline/types";
 import { issuesFor, TESTS_PARTS, type Issue, type TestsEdits, type TestsPart } from "../tests-state";
@@ -79,13 +81,53 @@ function McqSection({ value, onChange, segments, issues, editable, audioUrl, dur
     </div>)}</section>;
 }
 
-function GapsSection({ value, onChange, segments, issues, editable }: SectionProps<"gaps">) {
-  return <section aria-labelledby="tests-gaps" className="flex flex-col gap-4"><Heading id="tests-gaps" part="gaps" issues={issues} editable={editable} />
+function GapsSection({ value, onChange, segments, issues, editable, audioUrl }: SectionProps<"gaps"> & { audioUrl: string | null }) {
+  const [trying, setTrying] = useState(false);
+  return <section aria-labelledby="tests-gaps" className="flex flex-col gap-4">
+    <Heading id="tests-gaps" part="gaps" issues={issues} editable={editable} extra={<Button tone="mist" onClick={() => setTrying((v) => !v)}>{trying ? copy.closeTryGaps : copy.tryGaps}</Button>} />
+    {trying ? <GapTest
+      mode="preview"
+      audioUrl={audioUrl}
+      segments={segments}
+      gaps={value.map(({ id, segmentId, wordStart, wordCount }) => ({ id, segmentId, wordStart, wordCount }))}
+      onSubmit={async (answers) => gradeGaps(value, answers)}
+    /> : null}
     {value.map((g, i) => {
       const words = segments.find((s) => s.id === g.segmentId)?.words ?? [];
+      const maxCount = Math.max(1, words.length - g.wordStart);
       return <div key={g.id} className={`${card} flex flex-col gap-4`}>
         <ItemTitle title={g.id} issues={issues} part="gaps" id={g.id} />
         <p lang="en" className="text-base text-ink">{words.slice(0, g.wordStart).join(" ")} <mark className="rounded-md bg-sun/60 px-1 text-ink">{words.slice(g.wordStart, g.wordStart + g.wordCount).join(" ")}</mark> {words.slice(g.wordStart + g.wordCount).join(" ")}</p>
+        <div className="grid gap-3 sm:grid-cols-[1fr_10rem_7rem]">
+          <SegmentSelect
+            label={copy.gapSegment}
+            value={g.segmentId}
+            segments={segments}
+            disabled={!editable}
+            onChange={(nextId) => {
+              const nextWords = segments.find((s) => s.id === nextId)?.words ?? [];
+              const nextStart = Math.min(g.wordStart, Math.max(0, nextWords.length - 1));
+              const nextCount = Math.min(g.wordCount, Math.max(1, nextWords.length - nextStart));
+              onChange(replaceAt(value, i, { segmentId: nextId, wordStart: nextStart, wordCount: nextCount }));
+            }}
+          />
+          <label className="block text-sm font-semibold text-ink">{copy.gapWordStart}<select
+            value={g.wordStart}
+            disabled={!editable || words.length === 0}
+            className={field}
+            onChange={(e) => {
+              const nextStart = Number(e.target.value);
+              const nextCount = Math.min(g.wordCount, Math.max(1, words.length - nextStart));
+              onChange(replaceAt(value, i, { wordStart: nextStart, wordCount: nextCount }));
+            }}
+          >{words.map((w, wi) => <option key={wi} value={wi}>{copy.gapWordOption(wi, w)}</option>)}</select></label>
+          <label className="block text-sm font-semibold text-ink">{copy.gapWordCount}<select
+            value={g.wordCount}
+            disabled={!editable || words.length === 0}
+            className={field}
+            onChange={(e) => onChange(replaceAt(value, i, { wordCount: Number(e.target.value) }))}
+          >{[1, 2, 3, 4].filter((n) => n <= maxCount).map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
+        </div>
         <label className="block text-sm font-semibold text-ink">{copy.gapKind}<select value={g.kind} disabled={!editable} className={field} onChange={(e) => onChange(replaceAt(value, i, { kind: e.target.value as typeof g.kind }))}>
           {Object.entries(copy.gapKinds).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select></label>
         <label className="block text-sm font-semibold text-ink">{copy.gapAnswers}<input defaultValue={g.answers.join(", ")} disabled={!editable} className={field}
@@ -147,7 +189,7 @@ export function TestsEditor({ slug, initial, segments, audioUrl, durationMs, iss
     <form onSubmit={(event) => { event.preventDefault(); const data = new FormData(event.currentTarget); startTransition(() => action(data)); }} className="flex flex-col gap-8">
       <input type="hidden" name="slug" value={slug} /><input type="hidden" name="payload" value={JSON.stringify(edits)} />
       <McqSection value={edits.mcq} onChange={set("mcq")} audioUrl={audioUrl} durationMs={durationMs} {...common} />
-      <GapsSection value={edits.gaps} onChange={set("gaps")} {...common} />
+      <GapsSection value={edits.gaps} onChange={set("gaps")} audioUrl={audioUrl} {...common} />
       <DictationSection value={edits.dictation} onChange={set("dictation")} {...common} />
       <SummarySection value={edits.summary} onChange={set("summary")} {...common} />
       <ShadowSection value={edits.shadow} onChange={set("shadow")} {...common} />
