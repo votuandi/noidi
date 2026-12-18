@@ -1,3 +1,4 @@
+import type { LlmProviderName } from "../../lib/llm/providers";
 import benchmarkData from "./summary-benchmark.json";
 import {
   gradeSummaryWithLlm,
@@ -67,6 +68,10 @@ function percentile95(values: number[]): number {
 
 export async function runSummaryBenchmark(options: {
   runsPerCase?: number;
+  provider?: LlmProviderName;
+  model?: string;
+  concurrency?: number;
+  onCaseDone?: (done: number, total: number) => Promise<void> | void;
   env?: Record<string, string | undefined>;
   fetchImpl?: typeof fetch;
   cases?: BenchmarkCase[];
@@ -76,61 +81,84 @@ export async function runSummaryBenchmark(options: {
   const runsPerCase = options.runsPerCase ?? 3;
   const cases = options.cases ?? defaults.cases;
   const lessons = options.lessons ?? defaults.lessons;
+  const concurrency = Math.max(1, Math.min(options.concurrency ?? 4, Math.max(1, cases.length)));
 
-  const results: BenchmarkCaseResult[] = [];
+  const results: BenchmarkCaseResult[] = new Array(cases.length);
+  let nextIndex = 0;
+  let doneCount = 0;
+
+  async function worker() {
+    while (true) {
+      const idx = nextIndex;
+      nextIndex += 1;
+      if (idx >= cases.length) return;
+
+      const item = cases[idx];
+      const lesson = lessons[item.lessonSlug];
+      if (!lesson) {
+        throw new Error(`Missing benchmark lesson: ${item.lessonSlug}`);
+      }
+
+      const scores: number[] = [];
+      const latenciesMs: number[] = [];
+      let caseSchemaErrors = 0;
+
+      for (let run = 0; run < runsPerCase; run += 1) {
+        const started = Date.now();
+        const graded = await gradeSummaryWithLlm({
+          summary: lesson.summary,
+          transcript: lesson.transcript,
+          lang: item.lang,
+          text: item.text,
+          provider: options.provider,
+          model: options.model,
+          env: options.env,
+          fetchImpl: options.fetchImpl,
+        });
+        const elapsed = Date.now() - started;
+        latenciesMs.push(graded.latencyMs ?? elapsed);
+
+        if (graded.ok) {
+          scores.push(graded.score);
+        } else {
+          caseSchemaErrors += 1;
+        }
+      }
+
+      const minScore = scores.length > 0 ? Math.min(...scores) : 0;
+      const maxScore = scores.length > 0 ? Math.max(...scores) : 0;
+      const diff = round1(maxScore - minScore);
+
+      results[idx] = {
+        id: item.id,
+        lessonSlug: item.lessonSlug,
+        lang: item.lang,
+        tier: item.tier,
+        scores,
+        minScore,
+        maxScore,
+        diff,
+        schemaErrors: caseSchemaErrors,
+        latenciesMs,
+      };
+
+      doneCount += 1;
+      if (options.onCaseDone) {
+        await options.onCaseDone(doneCount, cases.length);
+      }
+    }
+  }
+
+  await Promise.all(Array.from({ length: concurrency }, () => worker()));
+
   const allScores: number[] = [];
   const allLatencies: number[] = [];
   let totalSchemaErrors = 0;
 
-  for (const item of cases) {
-    const lesson = lessons[item.lessonSlug];
-    if (!lesson) {
-      throw new Error(`Missing benchmark lesson: ${item.lessonSlug}`);
-    }
-
-    const scores: number[] = [];
-    const latenciesMs: number[] = [];
-    let caseSchemaErrors = 0;
-
-    for (let run = 0; run < runsPerCase; run += 1) {
-      const started = Date.now();
-      const graded = await gradeSummaryWithLlm({
-        summary: lesson.summary,
-        transcript: lesson.transcript,
-        lang: item.lang,
-        text: item.text,
-        env: options.env,
-        fetchImpl: options.fetchImpl,
-      });
-      const elapsed = Date.now() - started;
-      latenciesMs.push(graded.ok ? graded.latencyMs : elapsed);
-      allLatencies.push(graded.ok ? graded.latencyMs : elapsed);
-
-      if (graded.ok) {
-        scores.push(graded.score);
-        allScores.push(graded.score);
-      } else {
-        caseSchemaErrors += 1;
-        totalSchemaErrors += 1;
-      }
-    }
-
-    const minScore = scores.length > 0 ? Math.min(...scores) : 0;
-    const maxScore = scores.length > 0 ? Math.max(...scores) : 0;
-    const diff = round1(maxScore - minScore);
-
-    results.push({
-      id: item.id,
-      lessonSlug: item.lessonSlug,
-      lang: item.lang,
-      tier: item.tier,
-      scores,
-      minScore,
-      maxScore,
-      diff,
-      schemaErrors: caseSchemaErrors,
-      latenciesMs,
-    });
+  for (const r of results) {
+    allScores.push(...r.scores);
+    allLatencies.push(...r.latenciesMs);
+    totalSchemaErrors += r.schemaErrors;
   }
 
   const maxDiff = results.reduce((acc, r) => Math.max(acc, r.diff), 0);

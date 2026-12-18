@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   completeJson,
+  DEFAULT_CONTENT_MODELS,
   DEFAULT_SUMMARY_MODELS,
+  listAvailableAiProviders,
   LlmClientError,
   resolveSummaryLlmConfig,
   type LlmJsonRequest,
@@ -219,5 +221,32 @@ describe("completeJson", () => {
         fetchImpl: timeoutFetch as unknown as typeof fetch,
       }),
     ).rejects.toMatchObject({ code: "timeout" });
+  });
+});
+
+describe("listAvailableAiProviders", () => {
+  it("returns empty array when no API keys or fake mode are set", () => {
+    expect(listAvailableAiProviders({})).toEqual([]);
+    expect(listAvailableAiProviders({ ANTHROPIC_API_KEY: "   ", NOIDI_LLM_FAKE: "0" })).toEqual([]);
+  });
+
+  it("returns only configured providers and never leaks API key strings", () => {
+    const env = {
+      ANTHROPIC_API_KEY: "sk-ant-super-secret-xyz",
+      GEMINI_API_KEY: "gm-super-secret-abc",
+    };
+    const list = listAvailableAiProviders(env);
+    expect(list.map((p) => p.name)).toEqual(["anthropic", "gemini"]);
+    expect(list[0].defaultContentModel).toBe(DEFAULT_CONTENT_MODELS.anthropic);
+    expect(list[0].defaultSummaryModel).toBe(DEFAULT_SUMMARY_MODELS.anthropic);
+    const serialized = JSON.stringify(list);
+    expect(serialized).not.toContain("sk-ant-super-secret-xyz");
+    expect(serialized).not.toContain("gm-super-secret-abc");
+  });
+
+  it("includes fake only when NOIDI_LLM_FAKE === '1'", () => {
+    expect(listAvailableAiProviders({ NOIDI_LLM_FAKE: "true" })).toEqual([]);
+    const list = listAvailableAiProviders({ NOIDI_LLM_FAKE: "1" });
+    expect(list.map((p) => p.name)).toEqual(["fake"]);
   });
 });
