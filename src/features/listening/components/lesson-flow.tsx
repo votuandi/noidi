@@ -6,6 +6,12 @@ import type { PlayerLesson } from "@/features/player/controls";
 import { VocabStep, type VocabStepData } from "@/features/vocab/components/vocab-step";
 import { useVocabSave } from "@/features/vocab/use-vocab-save";
 import { TestStep } from "@/features/tests/components/test-step";
+import {
+  gradeDictation,
+  type DictationGradeResponse,
+  type DictationPublicItem,
+  type DictationSegment,
+} from "@/features/tests/dictation";
 import { gradeGaps, type GapFullItem, type GapGradeResponse, type GapPublicItem, type GapSegment } from "@/features/tests/gaps";
 import { gradeMcq, type McqFullQuestion, type McqGradeResponse, type McqPublicQuestion } from "@/features/tests/mcq";
 import { track } from "@/lib/analytics/track";
@@ -14,8 +20,8 @@ import { currentPass, initialView, type LessonStepId, type ListenProgress, type 
 import { StepBar } from "./step-bar";
 import { ListenPassView } from "./listen-pass-view";
 import { SoonStep } from "./soon-step";
-export function LessonFlow({ mode, lesson, version, vocab, progress: initialProgress, hasProgress, wantsVocab, positionMs, mainIdea, previewAnswer = null, mcq, previewMcq, gaps, previewGaps, firstRating: initialRating, shadowing, pass2Player }: {
-  mode: "learner" | "preview"; lesson: PlayerLesson; version: number | null; vocab: VocabStepData | null; progress: ListenProgress; hasProgress: boolean; wantsVocab: boolean; positionMs: number; mainIdea: MainIdeaQuestion | null; previewAnswer?: number | null; mcq: McqPublicQuestion[]; previewMcq?: McqFullQuestion[]; gaps: GapPublicItem[]; previewGaps?: GapFullItem[]; firstRating: number | null; shadowing: ReactNode; pass2Player?: ReactNode;
+export function LessonFlow({ mode, lesson, version, vocab, progress: initialProgress, hasProgress, wantsVocab, positionMs, mainIdea, previewAnswer = null, mcq, previewMcq, gaps, previewGaps, dictation, firstRating: initialRating, shadowing, pass2Player }: {
+  mode: "learner" | "preview"; lesson: PlayerLesson; version: number | null; vocab: VocabStepData | null; progress: ListenProgress; hasProgress: boolean; wantsVocab: boolean; positionMs: number; mainIdea: MainIdeaQuestion | null; previewAnswer?: number | null; mcq: McqPublicQuestion[]; previewMcq?: McqFullQuestion[]; gaps: GapPublicItem[]; previewGaps?: GapFullItem[]; dictation: DictationPublicItem[]; firstRating: number | null; shadowing: ReactNode; pass2Player?: ReactNode;
 }) {
   const hasVocab = vocab !== null && vocab.cards.length > 0;
   const [progress, setProgress] = useState(initialProgress);
@@ -107,8 +113,41 @@ export function LessonFlow({ mode, lesson, version, vocab, progress: initialProg
       })),
     [lesson.segments],
   );
+  const dictationSegments = useMemo<DictationSegment[]>(
+    () =>
+      lesson.segments.map((s) => ({
+        id: s.id,
+        speaker: s.speakerLabel,
+        text: s.text,
+        startMs: s.startMs,
+        endMs: s.endMs,
+        words: s.words.map(({ t, s: start, e, weak }) => ({ t, s: start, e, weak })),
+      })),
+    [lesson.segments],
+  );
+  async function submitDictation(answers: Record<string, string>): Promise<DictationGradeResponse> {
+    if (mode === "preview") {
+      return Promise.resolve(gradeDictation(dictation, dictationSegments, answers));
+    }
+    const response = await fetch("/api/test-attempt", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "dictation", slug: lesson.slug, version, answers }),
+    });
+    if (!response.ok) throw new Error("submit failed");
+    const graded = (await response.json()) as DictationGradeResponse;
+    if (version !== null) {
+      track("test_submitted", {
+        lesson_slug: lesson.slug,
+        lesson_version: version,
+        type: "dictation",
+        score: graded.score,
+      });
+    }
+    return graded;
+  }
   const pass = view.startsWith("listen-") ? Number(view.slice(-1)) as PassNumber : null;
   return <div className="flex flex-col gap-6"><StepBar progress={progress} mode={mode} view={view} onView={setView} />{mode === "preview" ? <p className="text-sm text-ink-soft">{copy.preview}</p> : null}<motion.div ref={region} key={view} initial={{ opacity: 0, y: reduced ? 0 : 8 }} animate={{ opacity: 1, y: 0 }} transition={reduced ? { duration: 0.2 } : { type: "spring", bounce: 0, duration: 0.4 }}>
-    {view === "vocab" ? hasVocab && vocab ? <VocabStep data={vocab} mode={mode} onDone={goCurrent} saveState={saveState} /> : <section><h2 tabIndex={-1} className="font-display text-2xl font-bold text-ink">{copy.steps.vocab}</h2></section> : pass ? <ListenPassView key={view} pass={pass} mode={mode} lesson={lesson} version={version} initialMs={resumable && pass === currentPass(initialProgress) ? positionMs : 0} current={pass === currentPass(progress)} firstRating={firstRating} mainIdea={mainIdea} previewAnswer={previewAnswer} player={pass === 2 ? pass2Player : undefined} vocabCards={vocab?.cards} saveState={saveState} onComplete={complete} onSkip={skip} onBack={goCurrent} /> : view === "shadowing" ? shadowing : view === "test" ? <TestStep questions={mcq} gaps={gaps} segments={gapSegments} audioUrl={lesson.audioUrl} durationMs={lesson.durationMs} mode={mode} onSubmitMcq={submitMcq} onSubmitGaps={submitGaps} /> : <SoonStep step="summary" />}
+    {view === "vocab" ? hasVocab && vocab ? <VocabStep data={vocab} mode={mode} onDone={goCurrent} saveState={saveState} /> : <section><h2 tabIndex={-1} className="font-display text-2xl font-bold text-ink">{copy.steps.vocab}</h2></section> : pass ? <ListenPassView key={view} pass={pass} mode={mode} lesson={lesson} version={version} initialMs={resumable && pass === currentPass(initialProgress) ? positionMs : 0} current={pass === currentPass(progress)} firstRating={firstRating} mainIdea={mainIdea} previewAnswer={previewAnswer} player={pass === 2 ? pass2Player : undefined} vocabCards={vocab?.cards} saveState={saveState} onComplete={complete} onSkip={skip} onBack={goCurrent} /> : view === "shadowing" ? shadowing : view === "test" ? <TestStep questions={mcq} gaps={gaps} segments={gapSegments} dictation={dictation} dictationSegments={dictationSegments} audioUrl={lesson.audioUrl} durationMs={lesson.durationMs} mode={mode} onSubmitMcq={submitMcq} onSubmitGaps={submitGaps} onSubmitDictation={submitDictation} /> : <SoonStep step="summary" />}
   </motion.div></div>;
 }
