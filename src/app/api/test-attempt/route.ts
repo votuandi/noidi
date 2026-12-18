@@ -10,6 +10,12 @@ import {
   parseMcqAttemptBody,
   type StoredMcqAnswers,
 } from "../../../features/tests/mcq";
+import {
+  fullGapsFrom,
+  gradeGaps,
+  parseGapAttemptBody,
+  type StoredGapAnswers,
+} from "../../../features/tests/gaps";
 
 const headers = { "Cache-Control": "no-store" };
 const reply = (status: number) => new Response(null, { status, headers });
@@ -21,10 +27,10 @@ export async function POST(request: Request): Promise<Response> {
   const user = await getCurrentUser();
   if (!user) return reply(401);
 
-  const text = await readLimited(request, 4096);
+  const text = await readLimited(request, 8192);
   if (text === null) return reply(413);
 
-  const body = parseMcqAttemptBody(text);
+  const body = parseMcqAttemptBody(text) ?? parseGapAttemptBody(text);
   if (!body) {
     try {
       const value: unknown = JSON.parse(text);
@@ -71,33 +77,68 @@ export async function POST(request: Request): Promise<Response> {
       );
       if (!content) return reply(400);
 
-      const questions = fullMcqFrom(content.payload);
-      if (questions.length === 0) return reply(404);
+      if (body.type === "mcq") {
+        const questions = fullMcqFrom(content.payload);
+        if (questions.length === 0) return reply(404);
+
+        const answerKeys = Object.keys(body.answers);
+        if (
+          answerKeys.length !== questions.length ||
+          questions.some((q) => !Object.prototype.hasOwnProperty.call(body.answers, q.id))
+        ) {
+          return reply(400);
+        }
+
+        const segments = segmentsFromPayload(content.payload)?.segments ?? [];
+        const result = gradeMcq(questions, body.answers, segments);
+
+        const stored: StoredMcqAnswers = {
+          version: pinnedVersion,
+          practiceMode: body.practiceMode,
+          items: result.results.map((r) => ({
+            id: r.id,
+            selected: r.selected,
+            correct: r.correct,
+            segmentId: r.segmentId,
+          })),
+        };
+
+        await db.query(
+          "insert into public.test_attempt (user_id, lesson_id, type, answers, score) values ($1, $2, 'mcq', $3::jsonb, $4)",
+          [user.id, lesson.id, JSON.stringify(stored), result.score],
+        );
+
+        return Response.json(result, { status: 200, headers });
+      }
+
+      const gaps = fullGapsFrom(content.payload);
+      if (gaps.length === 0) return reply(404);
 
       const answerKeys = Object.keys(body.answers);
       if (
-        answerKeys.length !== questions.length ||
-        questions.some((q) => !Object.prototype.hasOwnProperty.call(body.answers, q.id))
+        answerKeys.length !== gaps.length ||
+        gaps.some((g) => !Object.prototype.hasOwnProperty.call(body.answers, g.id))
       ) {
         return reply(400);
       }
 
-      const segments = segmentsFromPayload(content.payload)?.segments ?? [];
-      const result = gradeMcq(questions, body.answers, segments);
+      const result = gradeGaps(gaps, body.answers);
 
-      const stored: StoredMcqAnswers = {
+      const stored: StoredGapAnswers = {
         version: pinnedVersion,
-        practiceMode: body.practiceMode,
         items: result.results.map((r) => ({
           id: r.id,
-          selected: r.selected,
-          correct: r.correct,
           segmentId: r.segmentId,
+          kind: r.kind,
+          group: r.group,
+          input: r.input,
+          status: r.status,
         })),
+        byGroup: result.byGroup,
       };
 
       await db.query(
-        "insert into public.test_attempt (user_id, lesson_id, type, answers, score) values ($1, $2, 'mcq', $3::jsonb, $4)",
+        "insert into public.test_attempt (user_id, lesson_id, type, answers, score) values ($1, $2, 'gap', $3::jsonb, $4)",
         [user.id, lesson.id, JSON.stringify(stored), result.score],
       );
 
