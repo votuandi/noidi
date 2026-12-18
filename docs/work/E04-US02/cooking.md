@@ -3,6 +3,7 @@ id: E04-US02
 status: implemented
 implementer: antigravity
 updated: 2026-12-18
+pr: https://github.com/votuandi/noidi/pull/29
 ---
 
 # Cooking · E04-US02 · Điền từ vào chỗ trống
