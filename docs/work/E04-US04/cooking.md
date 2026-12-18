@@ -1,6 +1,6 @@
 ---
 id: E04-US04
-status: approved
+status: implemented
 implementer: story-implementer
 updated: 2026-12-18
 ---
@@ -194,7 +194,7 @@ Wireframe (375 px):
 
 ### Bước 1 — Adapter LLM đa nhà cung cấp (`src/lib/llm/`)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/lib/llm/types.ts` (tạo), `src/lib/llm/providers.ts` (tạo), `src/lib/llm/providers.test.ts` (tạo)
 - **Tạo ra:**
   - `LlmProviderName = "anthropic" | "openai" | "gemini" | "fake"`
@@ -222,7 +222,7 @@ Wireframe (375 px):
 
 ### Bước 2 — Logic thuần chấm tóm tắt, rubric & chống prompt injection (`src/features/tests/summary.ts`)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/tests/summary.ts` (tạo), `src/features/tests/summary.test.ts` (tạo)
 - **Dùng:** `completeJson`, `LlmJsonRequest`, `LlmClientError` từ `@/lib/llm/providers`
 - **Tạo ra:**
@@ -259,7 +259,7 @@ Wireframe (375 px):
 
 ### Bước 3 — Bộ kiểm thử 20 bài tóm tắt mẫu & runner (`summary-benchmark`)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/tests/summary-benchmark.json` (tạo), `src/features/tests/summary-benchmark.ts` (tạo), `src/features/tests/summary-benchmark.test.ts` (tạo), `scripts/summary-benchmark.mjs` (tạo)
 - **Dùng:** `gradeSummaryWithLlm`, `SummaryFull` từ `@/features/tests/summary`
 - **Làm gì:**
@@ -274,7 +274,7 @@ Wireframe (375 px):
 
 ### Bước 4 — Route `POST /api/summary-grade` (Người học)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/api/summary-grade/route.ts` (tạo), `src/app/api/summary-grade/route.test.ts` (tạo)
 - **Dùng:** `resolveAppOrigin`, `getCurrentUser`, `withUser`, `readLimited`, `segmentsFromPayload`, `createInFlightCoordinator`, `parseSummaryGradeBody`, `fullSummaryFrom`, `gradeSummaryWithLlm`, `SUMMARY_DAILY_LIMIT`
 - **Làm gì:**
@@ -301,7 +301,7 @@ Wireframe (375 px):
 
 ### Bước 5 — Route `POST /api/admin/summary-grade` (Admin Làm thử)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/api/admin/summary-grade/route.ts` (tạo), `src/app/api/admin/summary-grade/route.test.ts` (tạo)
 - **Dùng:** `resolveAppOrigin`, `getCurrentUser`, `readLimited`, `parseAdminSummaryGradeBody`, `gradeSummaryWithLlm`
 - **Làm gì:**
@@ -316,7 +316,7 @@ Wireframe (375 px):
 
 ### Bước 6 — UI Người học (`SummaryTest`, `TestStep`, `LessonFlow`, `getLearnLesson`)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/content/tests.ts` (sửa), `src/features/tests/components/summary-test.tsx` (tạo), `src/features/tests/components/test-step.tsx` (sửa), `src/features/player/data.ts` (sửa), `src/features/listening/components/lesson-flow.tsx` (sửa), `src/app/(app)/lesson/[slug]/learn/page.tsx` (sửa)
 - **Skill:** `react-best-practices`: `async-parallel`, `rerender-derived-state-no-effect`, `rendering-conditional-render`
 - **Code hiện tại liên quan:**
@@ -355,7 +355,7 @@ Wireframe (375 px):
 
 ### Bước 7 — UI Admin Làm thử & Preview (`SummaryTryPanel`, `TestsEditor`, `getPreviewLesson`)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/content/admin.ts` (sửa), `src/features/admin/components/summary-try-panel.tsx` (tạo), `src/features/admin/components/tests-editor.tsx` (sửa), `src/features/admin/data.ts` (sửa), `src/app/admin/lessons/[slug]/preview/page.tsx` (sửa)
 - **Skill:** `composition-patterns`: tránh phình props boolean; tách `SummaryTryPanel` thành component độc lập gắn trong `SummarySection`.
 - **Code hiện tại liên quan:**
@@ -376,7 +376,7 @@ Wireframe (375 px):
 
 ### Bước 8 — Cập nhật tài liệu & kiểm tra toàn diện
 
-- [ ] Xong
+- [x] Xong
 - **File:** `.env.example` (sửa), `docs/context/architecture.md` (sửa)
 - **Làm gì:**
   - Thêm `NOIDI_SUMMARY_PROVIDER` và `NOIDI_SUMMARY_MODEL` (có chú thích tiếng Việt rõ ràng) vào `.env.example`.
