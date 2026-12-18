@@ -3,6 +3,7 @@ id: E04-US03
 status: implemented
 implementer: story-implementer
 updated: 2026-12-18
+pr: https://github.com/votuandi/noidi/pull/30
 ---
 
 # Cooking · E04-US03 · Chép chính tả từng câu
