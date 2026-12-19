@@ -40,9 +40,9 @@ NOIDI_SPEECH_FAKE=1 npm run dev
 ### Trước khi merge
 
 - [ ] Đã xem link preview
-- [ ] Review đạt (PR đã bỏ nháp) — không merge PR nháp
+- [x] Review đạt (PR đã bỏ nháp) — không merge PR nháp
 - [ ] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
 
 ### Review
 
-Đang chờ review (Pha 5).
+`approved` sau 2 vòng review độc lập (đóng trọn 8/8 phát hiện vòng 1). Xem chi tiết tại `docs/work/E05-US02/review.md`.
