@@ -40,9 +40,9 @@ NOIDI_SPEECH_FAKE=1 npm run dev
 ### Trước khi merge
 
 - [ ] Đã xem link preview
-- [ ] Review đạt (PR đã bỏ nháp) — không merge PR nháp
+- [x] Review đạt (PR đã bỏ nháp) — không merge PR nháp
 - [ ] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
 
 ### Review
 
-Đang chờ review vòng 1 (Pha 5).
+`approved` (vòng 1 — 0 blocker, 0 major; đã sửa cả 3 minor, hoãn 1 nit nhỏ về tách hằng số server/client). Chi tiết: [review.md](https://github.com/votuandi/noidi/blob/story/e06-us02-hien-thi-loi-theo-tu-va-am/docs/work/E06-US02/review.md).
