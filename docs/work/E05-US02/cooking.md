@@ -3,6 +3,7 @@ id: E05-US02
 status: implemented
 implementer: story-implementer
 updated: 2026-12-19
+pr: https://github.com/votuandi/noidi/pull/36
 ---
 
 # Cooking · E05-US02 · Nghe – nhắc lại từng câu
