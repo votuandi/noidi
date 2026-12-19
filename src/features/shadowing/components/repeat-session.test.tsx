@@ -463,4 +463,95 @@ describe("RepeatSession & createRepeatController", () => {
       revokeSpy.mockRestore();
     }
   });
+
+  it("mở So sánh dừng autoCountdown, lưu lastWavBytes & savedRecordings và đóng khi chuyển câu/thử lại", async () => {
+    const { controller, assessMock, getLastClipOpts, getLastStartOpts } = makeHarness();
+
+    const savedPair = {
+      first: {
+        attemptId: "att-1",
+        overall: 88,
+        audioUrl: "/media/recordings/u1/att-1.wav?expires=9999&sig=aaa",
+        createdAt: "2026-12-19T12:00:00.000Z",
+        words: [],
+      },
+      best: {
+        attemptId: "att-1",
+        overall: 88,
+        audioUrl: "/media/recordings/u1/att-1.wav?expires=9999&sig=aaa",
+        createdAt: "2026-12-19T12:00:00.000Z",
+        words: [],
+      },
+    };
+    assessMock.mockResolvedValueOnce({ ...makeResult(88), attemptId: "att-1", savedRecordings: savedPair });
+
+    controller.startCurrent();
+    getLastClipOpts()?.onEnded?.();
+    await flushMicrotasks();
+
+    const wav = new Uint8Array([10, 20, 30, 40]);
+    getLastStartOpts()?.onAutoStop?.({
+      wavBytes: wav,
+      blob: new Blob([wav], { type: "audio/wav" }),
+      durationMs: 1200,
+      hadSpeech: true,
+      stopReason: "silence",
+    });
+    await flushMicrotasks();
+
+    expect(controller.getState().phase).toBe("result");
+    expect(controller.getState().autoCountdownSec).toBe(2);
+    expect(controller.getState().lastWavBytes).toEqual(wav);
+    expect(controller.getState().savedRecordings["s1-full"]).toEqual(savedPair);
+
+    // Mở So sánh -> phải hủy autoCountdown
+    controller.openCompare();
+    expect(controller.getState().compareOpen).toBe(true);
+    expect(controller.getState().autoCountdownSec).toBeNull();
+
+    // Sau 3 giây vẫn ở câu 1 (không bị tự chuyển câu khi đang nghe So sánh)
+    vi.advanceTimersByTime(3000);
+    expect(controller.getState().index).toBe(0);
+    expect(controller.getState().compareOpen).toBe(true);
+
+    // Đóng So sánh
+    controller.closeCompare();
+    expect(controller.getState().compareOpen).toBe(false);
+
+    // Mở lại rồi chuyển câu -> tự đóng So sánh và xóa lastWavBytes
+    controller.openCompare();
+    controller.goNext();
+    expect(controller.getState().compareOpen).toBe(false);
+    expect(controller.getState().lastWavBytes).toBeNull();
+  });
+
+  it("chế độ preview không gửi persist khi chấm nhưng vẫn mở được So sánh với bản ghi tạm", async () => {
+    const { controller, assessMock, getLastClipOpts, getLastStartOpts } = makeHarness({
+      mode: "preview",
+    });
+
+    assessMock.mockResolvedValueOnce(makeResult(70));
+
+    controller.startCurrent();
+    getLastClipOpts()?.onEnded?.();
+    await flushMicrotasks();
+
+    const wav = new Uint8Array([7, 8, 9]);
+    getLastStartOpts()?.onAutoStop?.({
+      wavBytes: wav,
+      blob: new Blob([wav], { type: "audio/wav" }),
+      durationMs: 900,
+      hadSpeech: true,
+      stopReason: "silence",
+    });
+    await flushMicrotasks();
+
+    expect(assessMock).toHaveBeenCalledTimes(1);
+    const assessOpts = assessMock.mock.calls[0][3];
+    expect(assessOpts?.persist).toBeUndefined();
+    expect(controller.getState().lastWavBytes).toEqual(wav);
+
+    controller.openCompare();
+    expect(controller.getState().compareOpen).toBe(true);
+  });
 });

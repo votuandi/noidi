@@ -310,9 +310,13 @@ export function createClientScoringAdapter(opts?: {
           const data = (await res.json()) as {
             result: AssessmentResult;
             quota?: SpeechQuota;
+            savedRecordings?: AssessmentResult["savedRecordings"];
           };
           if (data.quota) lastQuota = data.quota;
           currentProvider = data.result.provider;
+          if (data.savedRecordings && !data.result.savedRecordings) {
+            return { ...data.result, savedRecordings: data.savedRecordings };
+          }
           return data.result;
         }
 

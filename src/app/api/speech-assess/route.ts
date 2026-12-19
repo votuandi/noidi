@@ -15,8 +15,19 @@ import {
   recordSpeechUsage,
   type SpeechUsageStatus,
 } from "../../../lib/scoring/quota";
+import {
+  DEFAULT_RECORDING_RETENTION_DAYS,
+  decideRecordingStorage,
+  normalizeRetentionDays,
+  selectFirstAndBestRecordings,
+  speechItemKey,
+  toSavedRecordingPair,
+  type StoredAttemptRow,
+} from "../../../lib/scoring/recordings";
 import { verifySpeechToken } from "../../../lib/scoring/token";
 import { MAX_ASSESS_WAV_BYTES, parseWavInfo } from "../../../lib/scoring/wav";
+import { deleteObject, putObject } from "../../../lib/storage/objects";
+import { recordingPath } from "../../../lib/storage/recordings";
 
 const HEADERS = { "Cache-Control": "no-store" };
 const LOCALE_PATTERN = /^[a-z]{2,3}(-[A-Z]{2})?$/;
@@ -244,18 +255,22 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     let timezone = DEFAULT_TIMEZONE;
+    let retentionDays = DEFAULT_RECORDING_RETENTION_DAYS;
     try {
       const profile = await withUser(user, (db) =>
-        db.one<{ timezone: string | null }>(
-          "select timezone from public.profile where user_id = $1",
+        db.one<{ timezone: string | null; recording_retention_days?: number | null }>(
+          "select timezone, recording_retention_days from public.profile where user_id = $1",
           [user.id],
         ),
       );
       if (profile?.timezone?.trim()) {
         timezone = profile.timezone.trim();
       }
+      if (profile && profile.recording_retention_days !== undefined && profile.recording_retention_days !== null) {
+        retentionDays = normalizeRetentionDays(profile.recording_retention_days);
+      }
     } catch {
-      // Fallback Asia/Ho_Chi_Minh
+      // Fallback Asia/Ho_Chi_Minh và mặc định 30 ngày
     }
 
     const config = await getActiveSpeechConfig();
@@ -374,20 +389,65 @@ export async function POST(request: Request): Promise<Response> {
       if (persistReq.chunkIndex !== null) rawMeta.chunkIndex = persistReq.chunkIndex;
       if (persistReq.chunkTotal !== null) rawMeta.chunkTotal = persistReq.chunkTotal;
 
+      const itemKey = speechItemKey(persistReq.segmentId, rawMeta);
+      const nowMs = Date.now();
+
+      let matchingExisting: StoredAttemptRow[] = [];
+      let existingPair: { first: StoredAttemptRow | null; best: StoredAttemptRow | null } = {
+        first: null,
+        best: null,
+      };
+
       try {
-        const inserted = await withUser(user, (db) =>
-          db.one<{ id: string }>(
+        const existingRows = await withUser(user, (db) =>
+          db.query<StoredAttemptRow>(
+            `select id, segment_id, overall, audio_path, audio_expires_at, words, raw, created_at
+             from public.speech_attempt
+             where user_id = $1 and lesson_id = $2 and segment_id = $3 and mode = 'repeat' and audio_path is not null`,
+            [user.id, persistedLessonId, persistReq.segmentId],
+          ),
+        );
+        matchingExisting = existingRows.filter(
+          (row) => speechItemKey(row.segment_id ?? persistReq.segmentId, row.raw) === itemKey,
+        );
+        existingPair = selectFirstAndBestRecordings(matchingExisting, nowMs);
+      } catch {
+        matchingExisting = [];
+        existingPair = { first: null, best: null };
+      }
+
+      const decision = decideRecordingStorage(existingPair, result.overall, retentionDays);
+      let audioPath: string | null = null;
+      let audioExpiresAt: string | null = null;
+
+      if (decision.shouldStore) {
+        try {
+          const candidatePath = recordingPath(user.id, `${randomUUID()}.wav`);
+          await putObject("recordings", candidatePath, audioBytes);
+          audioPath = candidatePath;
+          audioExpiresAt = new Date(nowMs + retentionDays * 86_400_000).toISOString();
+        } catch {
+          audioPath = null;
+          audioExpiresAt = null;
+        }
+      }
+
+      try {
+        const persisted = await withUser(user, async (db) => {
+          const inserted = await db.one<{ id: string; created_at?: string | Date }>(
             `insert into public.speech_attempt (
-               user_id, lesson_id, segment_id, mode, audio_path,
+               user_id, lesson_id, segment_id, mode, audio_path, audio_expires_at,
                overall, accuracy, fluency, completeness, prosody,
                words, raw
-             ) values ($1, $2, $3, $4, null, $5, $6, $7, $8, $9, $10::jsonb, $11::jsonb)
-             returning id`,
+             ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13::jsonb)
+             returning id, created_at`,
             [
               user.id,
               persistedLessonId,
               persistReq.segmentId,
               persistReq.mode,
+              audioPath,
+              audioExpiresAt,
               result.overall,
               result.accuracy,
               result.fluency,
@@ -396,19 +456,69 @@ export async function POST(request: Request): Promise<Response> {
               JSON.stringify(result.words),
               JSON.stringify(rawMeta),
             ],
-          ),
+          );
+
+          let prunedAttemptId: string | null = null;
+          let prunedAudioPath: string | null = null;
+          if (audioPath !== null && decision.pruneAttemptId && decision.pruneAudioPath) {
+            await db.query(
+              `update public.speech_attempt
+               set audio_path = null, audio_expires_at = null
+               where id = $1 and user_id = $2`,
+              [decision.pruneAttemptId, user.id],
+            );
+            prunedAttemptId = decision.pruneAttemptId;
+            prunedAudioPath = decision.pruneAudioPath;
+          }
+
+          return { inserted, prunedAttemptId, prunedAudioPath };
+        });
+
+        if (persisted.prunedAudioPath) {
+          await deleteObject("recordings", persisted.prunedAudioPath).catch(() => undefined);
+        }
+
+        const attemptId = persisted.inserted?.id;
+        const createdAt = persisted.inserted?.created_at ?? new Date(nowMs).toISOString();
+
+        const updatedRows: StoredAttemptRow[] = matchingExisting.filter(
+          (row) => row.id !== persisted.prunedAttemptId,
+        );
+        if (attemptId && audioPath !== null) {
+          updatedRows.push({
+            id: attemptId,
+            segment_id: persistReq.segmentId,
+            overall: result.overall,
+            audio_path: audioPath,
+            audio_expires_at: audioExpiresAt,
+            words: result.words,
+            raw: rawMeta,
+            created_at: createdAt,
+          });
+        }
+
+        const savedRecordings = toSavedRecordingPair(
+          user.id,
+          selectFirstAndBestRecordings(updatedRows, nowMs),
         );
 
-        const attemptId = inserted?.id;
         return jsonReply(
           {
-            result: attemptId ? { ...result, attemptId } : result,
+            result: {
+              ...result,
+              ...(attemptId ? { attemptId } : {}),
+              savedRecordings,
+            },
             quota: updatedQuota,
             ...(attemptId ? { attemptId } : {}),
+            savedRecordings,
           },
           200,
         );
       } catch {
+        if (audioPath !== null) {
+          await deleteObject("recordings", audioPath).catch(() => undefined);
+        }
         return jsonReply(
           {
             code: "provider_error",

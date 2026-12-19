@@ -10,6 +10,7 @@ import type { PlayerLesson } from "@/features/player/controls";
 import type { MissedSentenceView } from "@/features/tests/results";
 import { useClipPlayer } from "@/features/vocab/use-clip-player";
 import type { CefrLevel, SpeechColorThresholds } from "@/lib/scoring/thresholds";
+import type { SavedRecordingPair } from "@/lib/scoring/types";
 import { buildPracticePlan } from "../chunks";
 import { SHADOW_MODES, modeAvailability } from "../mic-check";
 import { buildRepeatQueue } from "../queue";
@@ -27,6 +28,7 @@ export function ShadowingStep({
   learnerLevel = null,
   speechThresholds,
   initialPreviousScores,
+  initialSavedRecordings,
 }: {
   lesson?: PlayerLesson;
   version?: number | null;
@@ -37,6 +39,7 @@ export function ShadowingStep({
   learnerLevel?: CefrLevel | null;
   speechThresholds?: SpeechColorThresholds;
   initialPreviousScores?: Record<string, number>;
+  initialSavedRecordings?: Record<string, SavedRecordingPair>;
 }) {
   const { phase, result, level, start } = useMicCheck();
   const availability = modeAvailability(phase === "done" ? result : null);
@@ -83,6 +86,7 @@ export function ShadowingStep({
           learnerLevel={learnerLevel}
           speechThresholds={speechThresholds}
           initialPreviousScores={initialPreviousScores}
+          initialSavedRecordings={initialSavedRecordings}
           onExit={() => setActiveMode("none")}
         />
       ) : (

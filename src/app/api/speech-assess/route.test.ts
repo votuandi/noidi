@@ -11,6 +11,8 @@ const {
   recordSpeechUsageMock,
   createServerScoringAdapterMock,
   assessMock,
+  putObjectMock,
+  deleteObjectMock,
 } = vi.hoisted(() => ({
   getCurrentUserMock: vi.fn(),
   withUserMock: vi.fn(),
@@ -19,6 +21,8 @@ const {
   recordSpeechUsageMock: vi.fn(),
   createServerScoringAdapterMock: vi.fn(),
   assessMock: vi.fn(),
+  putObjectMock: vi.fn(),
+  deleteObjectMock: vi.fn(),
 }));
 
 vi.mock("../../../lib/auth/session", () => ({
@@ -51,7 +55,20 @@ vi.mock("../../../lib/scoring/quota", async () => {
   };
 });
 
+vi.mock("../../../lib/storage/objects", async () => {
+  const actual = await vi.importActual<typeof import("../../../lib/storage/objects")>(
+    "../../../lib/storage/objects",
+  );
+  return {
+    ...actual,
+    putObject: putObjectMock,
+    deleteObject: deleteObjectMock,
+  };
+});
+
 import { POST } from "./route";
+
+const TEST_USER_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
 const SAMPLE_RESULT: AssessmentResult = {
   provider: "fake",
@@ -111,10 +128,10 @@ describe("POST /api/speech-assess", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     process.env.AUTH_SECRET = "test-secret-for-speech-assess-route";
-    validToken = signSpeechToken({ userId: "user-1", provider: "fake" }).token;
+    validToken = signSpeechToken({ userId: TEST_USER_ID, provider: "fake" }).token;
 
-    getCurrentUserMock.mockResolvedValue({ id: "user-1", email: "learner@noidi.vn" });
-    withUserMock.mockResolvedValue({ timezone: "Asia/Ho_Chi_Minh" });
+    getCurrentUserMock.mockResolvedValue({ id: TEST_USER_ID, email: "learner@noidi.vn" });
+    withUserMock.mockResolvedValue({ timezone: "Asia/Ho_Chi_Minh", recording_retention_days: 30 });
     getActiveSpeechConfigMock.mockResolvedValue({ provider: "fake", dailyLimitSeconds: 30 });
     getUserSpeechQuotaMock.mockResolvedValue({
       usedSeconds: 10,
@@ -123,6 +140,8 @@ describe("POST /api/speech-assess", () => {
       exceeded: false,
     });
     recordSpeechUsageMock.mockResolvedValue(undefined);
+    putObjectMock.mockResolvedValue(undefined);
+    deleteObjectMock.mockResolvedValue(undefined);
     assessMock.mockResolvedValue(SAMPLE_RESULT);
     createServerScoringAdapterMock.mockReturnValue({
       provider: "fake",
@@ -201,7 +220,7 @@ describe("POST /api/speech-assess", () => {
     });
     expect(recordSpeechUsageMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        userId: "user-1",
+        userId: TEST_USER_ID,
         provider: "fake",
         audioSeconds: 2,
         status: "ok",
@@ -245,7 +264,7 @@ describe("POST /api/speech-assess", () => {
     expect(res.status).toBe(504);
     expect(recordSpeechUsageMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        userId: "user-1",
+        userId: TEST_USER_ID,
         status: "timeout",
       }),
     );
@@ -268,6 +287,7 @@ describe("POST /api/speech-assess", () => {
 
     withUserMock.mockImplementation(async (_user, fn) => {
       const db = {
+        query: vi.fn(async () => []),
         one: vi.fn(async (sql: string, params: unknown[]) => {
           if (sql.includes("from public.lesson where slug")) {
             return { id: "lesson-uuid-1", published: 2 };
@@ -279,11 +299,11 @@ describe("POST /api/speech-assess", () => {
             return { payload: lessonPayload };
           }
           if (sql.includes("from public.profile")) {
-            return { timezone: "Asia/Ho_Chi_Minh" };
+            return { timezone: "Asia/Ho_Chi_Minh", recording_retention_days: 30 };
           }
           if (sql.includes("insert into public.speech_attempt")) {
             insertCalls.push({ sql, params });
-            return { id: "attempt-uuid-99" };
+            return { id: "attempt-uuid-99", created_at: "2026-12-19T12:00:00.000Z" };
           }
           return null;
         }),
@@ -314,6 +334,10 @@ describe("POST /api/speech-assess", () => {
     expect(data.attemptId).toBe("attempt-uuid-99");
     expect(data.result.attemptId).toBe("attempt-uuid-99");
     expect(data.result.overall).toBe(88);
+    expect(putObjectMock).toHaveBeenCalledTimes(1);
+    expect(data.savedRecordings.first.attemptId).toBe("attempt-uuid-99");
+    expect(data.savedRecordings.first.audioUrl).toContain(`/media/recordings/${TEST_USER_ID}/`);
+    expect(data.savedRecordings.first.audioUrl).toContain("&sig=");
 
     // Đảm bảo chỉ truyền audio + referenceText + locale + timeoutMs lên adapter (không rò lessonSlug/userId)
     expect(assessMock).toHaveBeenCalledTimes(1);
@@ -324,18 +348,16 @@ describe("POST /api/speech-assess", () => {
 
     // Đảm bảo insert speech_attempt dùng đúng điểm từ server (88, 90, 86, 100, 85), không phải 100 giả từ client
     expect(insertCalls).toHaveLength(1);
-    expect(insertCalls[0].params.slice(0, 9)).toEqual([
-      "user-1",
+    expect(insertCalls[0].params.slice(0, 4)).toEqual([
+      TEST_USER_ID,
       "lesson-uuid-1",
       "s1",
       "repeat",
-      88,
-      90,
-      86,
-      100,
-      85,
     ]);
-    expect(JSON.parse(String(insertCalls[0].params[10]))).toMatchObject({
+    expect(insertCalls[0].params[4]).toMatch(new RegExp(`^${TEST_USER_ID}/.+\\.wav$`));
+    expect(typeof insertCalls[0].params[5]).toBe("string");
+    expect(insertCalls[0].params.slice(6, 11)).toEqual([88, 90, 86, 100, 85]);
+    expect(JSON.parse(String(insertCalls[0].params[12]))).toMatchObject({
       provider: "fake",
       chunkIndex: 0,
       chunkTotal: 2,
@@ -446,7 +468,159 @@ describe("POST /api/speech-assess", () => {
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data.attemptId).toBeUndefined();
+    expect(data.savedRecordings).toBeUndefined();
     expect(insertCalls).toHaveLength(0);
+    expect(putObjectMock).not.toHaveBeenCalled();
+  });
+
+  it("persist=1 với recording_retention_days=0: không gọi putObject và lưu audio_path=null", async () => {
+    const insertCalls: Array<{ params: unknown[] }> = [];
+    const lessonPayload = {
+      segments: [
+        {
+          id: "s1",
+          speaker: "A",
+          startMs: 0,
+          endMs: 2000,
+          text: "Hello world",
+          words: [{ t: "Hello", s: 0, e: 1000 }, { t: "world", s: 1000, e: 2000 }],
+        },
+      ],
+    };
+
+    withUserMock.mockImplementation(async (_user, fn) => {
+      const db = {
+        query: vi.fn(async () => []),
+        one: vi.fn(async (sql: string, params: unknown[]) => {
+          if (sql.includes("from public.lesson where slug")) {
+            return { id: "lesson-uuid-1", published: 1 };
+          }
+          if (sql.includes("from public.lesson_progress")) return null;
+          if (sql.includes("from public.lesson_content")) return { payload: lessonPayload };
+          if (sql.includes("from public.profile")) {
+            return { timezone: "Asia/Ho_Chi_Minh", recording_retention_days: 0 };
+          }
+          if (sql.includes("insert into public.speech_attempt")) {
+            insertCalls.push({ params });
+            return { id: "attempt-no-audio", created_at: "2026-12-19T12:00:00.000Z" };
+          }
+          return null;
+        }),
+      };
+      return fn(db);
+    });
+
+    const res = await POST(
+      makeRequest({
+        token: validToken,
+        audio: makeWavBlob(1),
+        referenceText: "Hello world",
+        extra: {
+          persist: "1",
+          lessonSlug: "daily-standup",
+          segmentId: "s1",
+          mode: "repeat",
+        },
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(putObjectMock).not.toHaveBeenCalled();
+    expect(insertCalls).toHaveLength(1);
+    expect(insertCalls[0].params[4]).toBeNull();
+    expect(insertCalls[0].params[5]).toBeNull();
+  });
+
+  it("persist=1 vượt best cũ: cắt tỉa bản best cũ và vẫn trả 200 khi deleteObject lỗi", async () => {
+    const updateCalls: Array<{ params: unknown[] }> = [];
+    const lessonPayload = {
+      segments: [
+        {
+          id: "s1",
+          speaker: "A",
+          startMs: 0,
+          endMs: 2000,
+          text: "Hello world",
+          words: [{ t: "Hello", s: 0, e: 1000 }, { t: "world", s: 1000, e: 2000 }],
+        },
+      ],
+    };
+
+    deleteObjectMock.mockRejectedValueOnce(new Error("storage unavailable"));
+
+    withUserMock.mockImplementation(async (_user, fn) => {
+      const db = {
+        query: vi.fn(async (sql: string, params: unknown[]) => {
+          if (sql.includes("from public.speech_attempt")) {
+            return [
+              {
+                id: "attempt-first",
+                segment_id: "s1",
+                overall: 60,
+                audio_path: `${TEST_USER_ID}/first.wav`,
+                audio_expires_at: "2027-01-18T12:00:00.000Z",
+                words: [],
+                raw: {},
+                created_at: "2026-12-19T08:00:00.000Z",
+              },
+              {
+                id: "attempt-old-best",
+                segment_id: "s1",
+                overall: 78,
+                audio_path: `${TEST_USER_ID}/old-best.wav`,
+                audio_expires_at: "2027-01-18T12:00:00.000Z",
+                words: [],
+                raw: {},
+                created_at: "2026-12-19T09:00:00.000Z",
+              },
+            ];
+          }
+          if (sql.includes("update public.speech_attempt")) {
+            updateCalls.push({ params });
+            return [];
+          }
+          return [];
+        }),
+        one: vi.fn(async (sql: string) => {
+          if (sql.includes("from public.lesson where slug")) {
+            return { id: "lesson-uuid-1", published: 1 };
+          }
+          if (sql.includes("from public.lesson_progress")) return null;
+          if (sql.includes("from public.lesson_content")) return { payload: lessonPayload };
+          if (sql.includes("from public.profile")) {
+            return { timezone: "Asia/Ho_Chi_Minh", recording_retention_days: 30 };
+          }
+          if (sql.includes("insert into public.speech_attempt")) {
+            return { id: "attempt-new-best", created_at: "2026-12-19T12:00:00.000Z" };
+          }
+          return null;
+        }),
+      };
+      return fn(db);
+    });
+
+    const res = await POST(
+      makeRequest({
+        token: validToken,
+        audio: makeWavBlob(1),
+        referenceText: "Hello world",
+        extra: {
+          persist: "1",
+          lessonSlug: "daily-standup",
+          segmentId: "s1",
+          mode: "repeat",
+        },
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(putObjectMock).toHaveBeenCalledTimes(1);
+    expect(updateCalls).toHaveLength(1);
+    expect(updateCalls[0].params).toEqual(["attempt-old-best", TEST_USER_ID]);
+    expect(deleteObjectMock).toHaveBeenCalledWith("recordings", `${TEST_USER_ID}/old-best.wav`);
+    expect(data.savedRecordings.first.attemptId).toBe("attempt-first");
+    expect(data.savedRecordings.best.attemptId).toBe("attempt-new-best");
   });
 
   it("persist=1: nếu insert speech_attempt lỗi DB thì trả 500 và chỉ ghi speech_usage_log 1 lần với status='ok'", async () => {
@@ -465,6 +639,7 @@ describe("POST /api/speech-assess", () => {
 
     withUserMock.mockImplementation(async (_user, fn) => {
       const db = {
+        query: vi.fn(async () => []),
         one: vi.fn(async (sql: string) => {
           if (sql.includes("from public.lesson where slug")) {
             return { id: "lesson-uuid-1", published: 1 };
@@ -476,7 +651,7 @@ describe("POST /api/speech-assess", () => {
             return { payload: lessonPayload };
           }
           if (sql.includes("from public.profile")) {
-            return { timezone: "Asia/Ho_Chi_Minh" };
+            return { timezone: "Asia/Ho_Chi_Minh", recording_retention_days: 30 };
           }
           if (sql.includes("insert into public.speech_attempt")) {
             throw new Error("DB connection lost");
@@ -505,7 +680,7 @@ describe("POST /api/speech-assess", () => {
     expect(recordSpeechUsageMock).toHaveBeenCalledTimes(1);
     expect(recordSpeechUsageMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        userId: "user-1",
+        userId: TEST_USER_ID,
         status: "ok",
       }),
     );

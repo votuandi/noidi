@@ -144,6 +144,7 @@ export type Database = {
       reminder_time: string | null;
       created_at: string;
       updated_at: string;
+      recording_retention_days: number;
     };
     score_report: {
       id: string;
@@ -168,6 +169,7 @@ export type Database = {
       words: Json | null;
       raw: Json | null;
       created_at: string;
+      audio_expires_at: string | null;
     };
     speech_usage_log: {
       id: string;

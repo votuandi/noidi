@@ -17,6 +17,19 @@ export interface WordScore {
   phonemes: PhonemeScore[];
 }
 
+export interface SavedRecordingView {
+  attemptId: string;
+  overall: number;
+  audioUrl: string;
+  createdAt: string;
+  words: WordScore[];
+}
+
+export interface SavedRecordingPair {
+  first: SavedRecordingView | null;
+  best: SavedRecordingView | null;
+}
+
 export interface AssessmentResult {
   provider: SpeechProviderName;
   referenceText: string;
@@ -30,6 +43,7 @@ export interface AssessmentResult {
   latencyMs: number;
   audioSeconds: number;
   attemptId?: string;
+  savedRecordings?: SavedRecordingPair;
 }
 
 export interface SpeechQuota {
