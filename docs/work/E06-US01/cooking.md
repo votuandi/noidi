@@ -3,6 +3,7 @@ id: E06-US01
 status: implemented
 implementer: story-implementer
 updated: 2026-12-19
+pr: https://github.com/votuandi/noidi/pull/35
 ---
 
 # Cooking · E06-US01 · Chấm điểm câu qua lớp adapter
