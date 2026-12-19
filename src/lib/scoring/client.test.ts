@@ -130,4 +130,59 @@ describe("createClientScoringAdapter", () => {
       code: "network",
     });
   });
+
+  it("gửi kèm persist, lessonSlug, segmentId, mode, chunkIndex/chunkTotal khi truyền options.persist", async () => {
+    let capturedForm: FormData | null = null;
+    const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
+      const url = String(input);
+      if (url === "/api/speech-token") {
+        return new Response(
+          JSON.stringify({
+            token: "tok-persist",
+            expiresAt: new Date(Date.now() + 600_000).toISOString(),
+            ttlSeconds: 600,
+            provider: "fake",
+            usedSeconds: 0,
+            dailyLimitSeconds: 300,
+            remainingSeconds: 300,
+          }),
+          { status: 200 },
+        );
+      }
+      capturedForm = init?.body as FormData;
+      return new Response(
+        JSON.stringify({
+          result: { ...SAMPLE_RESULT, attemptId: "att-123" },
+          attemptId: "att-123",
+          quota: {
+            usedSeconds: 2,
+            dailyLimitSeconds: 300,
+            remainingSeconds: 298,
+            exceeded: false,
+          },
+        }),
+        { status: 200 },
+      );
+    });
+
+    const adapter = createClientScoringAdapter({ fetchFn: fetchMock });
+    const res = await adapter.assess(new Uint8Array([1, 2, 3]), "Hello world", "en-US", {
+      persist: {
+        lessonSlug: "daily-standup",
+        segmentId: "s3",
+        mode: "repeat",
+        chunkIndex: 1,
+        chunkTotal: 2,
+      },
+    });
+
+    expect(res.attemptId).toBe("att-123");
+    expect(capturedForm).toBeInstanceOf(FormData);
+    expect(capturedForm!.get("persist")).toBe("1");
+    expect(capturedForm!.get("lessonSlug")).toBe("daily-standup");
+    expect(capturedForm!.get("segmentId")).toBe("s3");
+    expect(capturedForm!.get("mode")).toBe("repeat");
+    expect(capturedForm!.get("chunkIndex")).toBe("1");
+    expect(capturedForm!.get("chunkTotal")).toBe("2");
+  });
 });

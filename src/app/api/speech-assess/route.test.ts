@@ -78,11 +78,17 @@ function makeRequest(opts: {
   audio?: Blob;
   referenceText?: string;
   locale?: string;
+  extra?: Record<string, string>;
 }): Request {
   const form = new FormData();
   if (opts.audio) form.set("audio", opts.audio, "rec.wav");
   if (opts.referenceText !== undefined) form.set("referenceText", opts.referenceText);
   if (opts.locale !== undefined) form.set("locale", opts.locale);
+  if (opts.extra) {
+    for (const [k, v] of Object.entries(opts.extra)) {
+      form.set(k, v);
+    }
+  }
 
   const headers: Record<string, string> = {
     origin: opts.origin ?? "http://localhost:3000",
@@ -243,5 +249,203 @@ describe("POST /api/speech-assess", () => {
         status: "timeout",
       }),
     );
+  });
+
+  it("persist=1: xác thực bài published + segmentId, lưu đúng điểm server tính, bỏ qua điểm giả từ client và không rò PII lên adapter", async () => {
+    const insertCalls: Array<{ sql: string; params: unknown[] }> = [];
+    const lessonPayload = {
+      segments: [
+        {
+          id: "s1",
+          speaker: "A",
+          startMs: 0,
+          endMs: 2000,
+          text: "Hello world",
+          words: [{ t: "Hello", s: 0, e: 1000 }, { t: "world", s: 1000, e: 2000 }],
+        },
+      ],
+    };
+
+    withUserMock.mockImplementation(async (_user, fn) => {
+      const db = {
+        one: vi.fn(async (sql: string, params: unknown[]) => {
+          if (sql.includes("from public.lesson where slug")) {
+            return { id: "lesson-uuid-1", published: 2 };
+          }
+          if (sql.includes("from public.lesson_progress")) {
+            return { content_version: 2, completed_at: null };
+          }
+          if (sql.includes("from public.lesson_content")) {
+            return { payload: lessonPayload };
+          }
+          if (sql.includes("from public.profile")) {
+            return { timezone: "Asia/Ho_Chi_Minh" };
+          }
+          if (sql.includes("insert into public.speech_attempt")) {
+            insertCalls.push({ sql, params });
+            return { id: "attempt-uuid-99" };
+          }
+          return null;
+        }),
+      };
+      return fn(db);
+    });
+
+    const res = await POST(
+      makeRequest({
+        token: validToken,
+        audio: makeWavBlob(2),
+        referenceText: "Hello world",
+        extra: {
+          persist: "1",
+          lessonSlug: "daily-standup",
+          segmentId: "s1",
+          mode: "repeat",
+          chunkIndex: "0",
+          chunkTotal: "2",
+          overall: "100",
+          accuracy: "100",
+        },
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.attemptId).toBe("attempt-uuid-99");
+    expect(data.result.attemptId).toBe("attempt-uuid-99");
+    expect(data.result.overall).toBe(88);
+
+    // Đảm bảo chỉ truyền audio + referenceText + locale + timeoutMs lên adapter (không rò lessonSlug/userId)
+    expect(assessMock).toHaveBeenCalledTimes(1);
+    const [, refTextArg, localeArg, optsArg] = assessMock.mock.calls[0];
+    expect(refTextArg).toBe("Hello world");
+    expect(localeArg).toBe("en-US");
+    expect(optsArg).toEqual({ timeoutMs: 8000 });
+
+    // Đảm bảo insert speech_attempt dùng đúng điểm từ server (88, 90, 86, 100, 85), không phải 100 giả từ client
+    expect(insertCalls).toHaveLength(1);
+    expect(insertCalls[0].params.slice(0, 9)).toEqual([
+      "user-1",
+      "lesson-uuid-1",
+      "s1",
+      "repeat",
+      88,
+      90,
+      86,
+      100,
+      85,
+    ]);
+    expect(JSON.parse(String(insertCalls[0].params[10]))).toMatchObject({
+      provider: "fake",
+      chunkIndex: 0,
+      chunkTotal: 2,
+    });
+  });
+
+  it("persist=1: trả 404 khi bài không tồn tại hoặc chưa published, không gọi adapter", async () => {
+    withUserMock.mockImplementationOnce(async (_user, fn) => {
+      const db = {
+        one: vi.fn(async () => null),
+      };
+      return fn(db);
+    });
+
+    const res = await POST(
+      makeRequest({
+        token: validToken,
+        audio: makeWavBlob(1),
+        referenceText: "Hello",
+        extra: {
+          persist: "1",
+          lessonSlug: "draft-lesson",
+          segmentId: "s1",
+          mode: "repeat",
+        },
+      }),
+    );
+
+    expect(res.status).toBe(404);
+    expect(assessMock).not.toHaveBeenCalled();
+    expect(recordSpeechUsageMock).not.toHaveBeenCalled();
+  });
+
+  it("persist=1: trả 400 khi segmentId không thuộc bài, không gọi adapter", async () => {
+    withUserMock.mockImplementationOnce(async (_user, fn) => {
+      const db = {
+        one: vi.fn(async (sql: string) => {
+          if (sql.includes("from public.lesson where slug")) {
+            return { id: "lesson-uuid-1", published: 1 };
+          }
+          if (sql.includes("from public.lesson_progress")) {
+            return null;
+          }
+          if (sql.includes("from public.lesson_content")) {
+            return {
+              payload: {
+                segments: [
+                  {
+                    id: "s1",
+                    speaker: "A",
+                    startMs: 0,
+                    endMs: 1000,
+                    text: "Hello",
+                    words: [{ t: "Hello", s: 0, e: 1000 }],
+                  },
+                ],
+              },
+            };
+          }
+          return null;
+        }),
+      };
+      return fn(db);
+    });
+
+    const res = await POST(
+      makeRequest({
+        token: validToken,
+        audio: makeWavBlob(1),
+        referenceText: "Hello",
+        extra: {
+          persist: "1",
+          lessonSlug: "daily-standup",
+          segmentId: "s99",
+          mode: "repeat",
+        },
+      }),
+    );
+
+    expect(res.status).toBe(400);
+    expect(assessMock).not.toHaveBeenCalled();
+    expect(recordSpeechUsageMock).not.toHaveBeenCalled();
+  });
+
+  it("persist=0 (preview admin): chấm thật nhưng không chèn speech_attempt", async () => {
+    const insertCalls: string[] = [];
+    withUserMock.mockImplementation(async (_user, fn) => {
+      const db = {
+        one: vi.fn(async (sql: string) => {
+          if (sql.includes("insert into public.speech_attempt")) {
+            insertCalls.push(sql);
+          }
+          return { timezone: "Asia/Ho_Chi_Minh" };
+        }),
+      };
+      return fn(db);
+    });
+
+    const res = await POST(
+      makeRequest({
+        token: validToken,
+        audio: makeWavBlob(1),
+        referenceText: "Hello",
+        extra: { persist: "0" },
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.attemptId).toBeUndefined();
+    expect(insertCalls).toHaveLength(0);
   });
 });

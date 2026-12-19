@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { segmentsFromPayload } from "../../../features/player/controls";
 import { createInFlightCoordinator } from "../../../features/vocab/lookup-provider";
 import { resolveAppOrigin } from "../../../lib/auth/origin";
 import { getCurrentUser } from "../../../lib/auth/session";
@@ -19,9 +20,31 @@ import { MAX_ASSESS_WAV_BYTES, parseWavInfo } from "../../../lib/scoring/wav";
 
 const HEADERS = { "Cache-Control": "no-store" };
 const LOCALE_PATTERN = /^[a-z]{2,3}(-[A-Z]{2})?$/;
+const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const SEGMENT_ID_PATTERN = /^s[1-9][0-9]*$/;
 const MAX_REFERENCE_TEXT_LEN = 500;
+const MAX_SLUG_LEN = 80;
 
 const coordinator = createInFlightCoordinator(1);
+
+type PersistRequest = {
+  lessonSlug: string;
+  segmentId: string;
+  mode: "repeat";
+  chunkIndex: number | null;
+  chunkTotal: number | null;
+};
+
+function parseOptionalInt(raw: FormDataEntryValue | null, min: number): number | null | "invalid" {
+  if (raw === null) return null;
+  if (typeof raw !== "string") return "invalid";
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) return null;
+  if (!/^\d+$/.test(trimmed)) return "invalid";
+  const value = Number(trimmed);
+  if (!Number.isSafeInteger(value) || value < min) return "invalid";
+  return value;
+}
 
 function jsonReply(body: unknown, status: number): Response {
   return Response.json(body, { status, headers: HEADERS });
@@ -98,6 +121,55 @@ export async function POST(request: Request): Promise<Response> {
     return jsonReply({ code: "invalid", message: "Mã ngôn ngữ (locale) không hợp lệ." }, 400);
   }
 
+  const rawPersist = formData.get("persist");
+  const persistFlag =
+    rawPersist === null || (typeof rawPersist === "string" && rawPersist.trim() === "")
+      ? "0"
+      : typeof rawPersist === "string"
+        ? rawPersist.trim()
+        : null;
+  if (persistFlag !== "0" && persistFlag !== "1") {
+    return jsonReply({ code: "invalid", message: "Tham số persist không hợp lệ." }, 400);
+  }
+
+  let persistReq: PersistRequest | null = null;
+  if (persistFlag === "1") {
+    const rawSlug = formData.get("lessonSlug");
+    const lessonSlug = typeof rawSlug === "string" ? rawSlug.trim() : "";
+    const rawSegmentId = formData.get("segmentId");
+    const segmentId = typeof rawSegmentId === "string" ? rawSegmentId.trim() : "";
+    const rawMode = formData.get("mode");
+    const mode = typeof rawMode === "string" ? rawMode.trim() : "";
+
+    if (
+      lessonSlug.length === 0 ||
+      lessonSlug.length > MAX_SLUG_LEN ||
+      !SLUG_PATTERN.test(lessonSlug)
+    ) {
+      return jsonReply({ code: "invalid", message: "Mã bài học không hợp lệ." }, 400);
+    }
+    if (!SEGMENT_ID_PATTERN.test(segmentId)) {
+      return jsonReply({ code: "invalid", message: "Mã câu không hợp lệ." }, 400);
+    }
+    if (mode !== "repeat") {
+      return jsonReply({ code: "invalid", message: "Chế độ luyện không hợp lệ." }, 400);
+    }
+
+    const chunkIndex = parseOptionalInt(formData.get("chunkIndex"), 0);
+    const chunkTotal = parseOptionalInt(formData.get("chunkTotal"), 1);
+    if (chunkIndex === "invalid" || chunkTotal === "invalid") {
+      return jsonReply({ code: "invalid", message: "Thông tin cụm câu không hợp lệ." }, 400);
+    }
+
+    persistReq = {
+      lessonSlug,
+      segmentId,
+      mode: "repeat",
+      chunkIndex,
+      chunkTotal,
+    };
+  }
+
   const audioField = formData.get("audio");
   if (!(audioField instanceof Blob)) {
     return jsonReply({ code: "invalid_audio", message: "Thiếu tệp âm thanh WAV." }, 400);
@@ -125,6 +197,52 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const runResult = await coordinator.run(user.id, randomUUID(), async () => {
+    let persistedLessonId: string | null = null;
+    if (persistReq) {
+      const check = await withUser(user, async (db) => {
+        const lesson = await db.one<{ id: string; published: number }>(
+          "select id, coalesce(published_version, version) as published from public.lesson where slug = $1 and status = 'published'",
+          [persistReq.lessonSlug],
+        );
+        if (!lesson) return { kind: "not_found" as const };
+
+        const progress = await db.one<{
+          content_version: number | null;
+          completed_at: string | null;
+        }>(
+          "select content_version, completed_at from public.lesson_progress where user_id = $1 and lesson_id = $2",
+          [user.id, lesson.id],
+        );
+        const pinnedVersion =
+          progress &&
+          progress.completed_at === null &&
+          progress.content_version !== null &&
+          progress.content_version <= lesson.published
+            ? progress.content_version
+            : lesson.published;
+
+        const content = await db.one<{ payload: unknown }>(
+          "select payload from public.lesson_content where lesson_id = $1 and version = $2",
+          [lesson.id, pinnedVersion],
+        );
+        const parsed = segmentsFromPayload(content?.payload);
+        const hasSegment = parsed?.segments.some((s) => s.id === persistReq.segmentId) ?? false;
+        if (!hasSegment) return { kind: "invalid_segment" as const };
+        return { kind: "ok" as const, lessonId: lesson.id };
+      });
+
+      if (check.kind === "not_found") {
+        return jsonReply({ code: "not_found", message: "Không tìm thấy bài học." }, 404);
+      }
+      if (check.kind === "invalid_segment") {
+        return jsonReply(
+          { code: "invalid", message: "Câu không thuộc bài học này." },
+          400,
+        );
+      }
+      persistedLessonId = check.lessonId;
+    }
+
     let timezone = DEFAULT_TIMEZONE;
     try {
       const profile = await withUser(user, (db) =>
@@ -207,6 +325,52 @@ export async function POST(request: Request): Promise<Response> {
         quota.usedSeconds + wavInfo.audioSeconds,
         config.dailyLimitSeconds,
       );
+
+      if (persistReq && persistedLessonId) {
+        const rawMeta: Record<string, unknown> = {
+          provider: result.provider,
+          locale: result.locale,
+          referenceText: result.referenceText,
+          latencyMs: result.latencyMs,
+          audioSeconds: result.audioSeconds,
+        };
+        if (persistReq.chunkIndex !== null) rawMeta.chunkIndex = persistReq.chunkIndex;
+        if (persistReq.chunkTotal !== null) rawMeta.chunkTotal = persistReq.chunkTotal;
+
+        const inserted = await withUser(user, (db) =>
+          db.one<{ id: string }>(
+            `insert into public.speech_attempt (
+               user_id, lesson_id, segment_id, mode, audio_path,
+               overall, accuracy, fluency, completeness, prosody,
+               words, raw
+             ) values ($1, $2, $3, $4, null, $5, $6, $7, $8, $9, $10::jsonb, $11::jsonb)
+             returning id`,
+            [
+              user.id,
+              persistedLessonId,
+              persistReq.segmentId,
+              persistReq.mode,
+              result.overall,
+              result.accuracy,
+              result.fluency,
+              result.completeness,
+              result.prosody,
+              JSON.stringify(result.words),
+              JSON.stringify(rawMeta),
+            ],
+          ),
+        );
+
+        const attemptId = inserted?.id;
+        return jsonReply(
+          {
+            result: attemptId ? { ...result, attemptId } : result,
+            quota: updatedQuota,
+            ...(attemptId ? { attemptId } : {}),
+          },
+          200,
+        );
+      }
 
       return jsonReply({ result, quota: updatedQuota }, 200);
     } catch (err) {
