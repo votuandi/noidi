@@ -1,6 +1,6 @@
 ---
 id: E06-US05
-status: approved
+status: implemented
 implementer: antigravity
 updated: 2026-12-19
 ---
@@ -263,7 +263,7 @@ Wireframe (1280 px):
 
 ### Bước 1 — Migration DB, RLS và pgTAP
 
-- [ ] Xong
+- [x] Xong
 - **File:** `db/migrations/20261219223000_vn_error_rules_admin.sql` (tạo), `db/tests/01_lessons.test.sql` (sửa), `db/tests/18_vn_error_rule.test.sql` (tạo), `src/lib/db/types.ts` (cập nhật)
 - **Làm gì:**
   - Tạo migration đúng SQL ở mục 4.
@@ -278,7 +278,7 @@ Wireframe (1280 px):
 
 ### Bước 2 — Logic dùng chung `src/lib/scoring/error-rules.ts`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/lib/scoring/error-rules.ts` (tạo), `src/lib/scoring/error-rules.test.ts` (tạo)
 - **Dùng:** `normalizePhonemeToIpa` (`./phonemes`), `isConsonantPhoneme` (`../../features/scoring/feedback` hoặc giữ tập phụ âm/nguyên âm thuần trong `error-rules.ts` để `src/lib/scoring/` không phụ thuộc ngược vào `src/features/`), `AssessmentResult`, `WordScore` (`./types`), `LevelThreshold` (`./thresholds`).
 - **Tạo ra:**
@@ -295,7 +295,7 @@ Wireframe (1280 px):
 
 ### Bước 3 — Bộ 22 luật khởi đầu & lệnh seed
 
-- [ ] Xong
+- [x] Xong
 - **File:** `db/seed/vn-error-rules.json` (tạo), `db/scripts/seed-error-rules.mjs` (tạo), `db/scripts/seed.mjs` (sửa), `package.json` (sửa), `src/lib/scoring/error-rules-seed.test.ts` (tạo)
 - **Làm gì:**
   - Tạo `db/seed/vn-error-rules.json` gồm 22 luật tiếng Việt chất lượng cao phủ đầy đủ các nhóm âm của E06-US03: âm cuối `/s/, /z/, /t/, /d/, /k/, /v/, /l/`, cụm phụ âm đầu & cuối, `/θ/` đầu & cuối, `/ð/` đầu, `/ʃ/–/s/` đầu & cuối, `/ʒ/`, `/dʒ/`, `/tʃ/`, `/r/–/l/` đầu từ, nguyên âm dài–ngắn `/i/–/ɪ/`, `/u/–/ʊ/`, `/æ/–/ɛ/`, trọng âm từ nhiều âm tiết. Mỗi luật có đủ `slug`, `priority`, `match`, `titleVi`, `explainVi` (≤ 2 câu), `tipVi`, ≥ 1 cặp từ tối thiểu có IPA, đúng 3 câu luyện ngữ cảnh công việc.
@@ -307,7 +307,7 @@ Wireframe (1280 px):
 
 ### Bước 4 — Storage `.mp3` & TTS server (`POST /api/admin/error-rules/tts`)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/lib/storage/objects.ts` (sửa), `src/lib/storage/objects.test.ts` (sửa), `src/lib/tts/error-rule-tts.ts` (tạo), `src/lib/tts/error-rule-tts.test.ts` (tạo), `src/app/api/admin/error-rules/tts/route.ts` (tạo), `src/app/api/admin/error-rules/tts/route.test.ts` (tạo)
 - **Làm gì:**
   - `src/lib/storage/objects.ts`: thêm `".mp3": "audio/mpeg"` vào `CONTENT_TYPES` và `".mp3"` vào `ALLOWED.lessons` (KHÔNG thêm `.wav` vào `lessons`).
@@ -326,7 +326,7 @@ Wireframe (1280 px):
 
 ### Bước 5 — Admin DAL, Server Actions, Nav & Copy
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/admin/error-rules.ts` (tạo), `src/app/admin/error-rules/actions.ts` (tạo), `src/app/admin/error-rules/actions.test.ts` (tạo), `src/features/admin/nav.ts` (sửa), `src/content/admin.ts` (sửa)
 - **Làm gì:**
   - `src/features/admin/error-rules.ts`:
@@ -343,7 +343,7 @@ Wireframe (1280 px):
 
 ### Bước 6 — Giao diện `/admin/error-rules`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/admin/error-rules/page.tsx` (tạo), `src/features/admin/components/error-rules-client.tsx` (tạo), `src/features/admin/components/error-rule-editor.tsx` (tạo), `src/features/admin/components/error-rule-tester.tsx` (tạo)
 - **Skill:** `react-best-practices`: `async-suspense-boundaries`, `rerender-derived-state-no-effect`, `rendering-conditional-render`; `composition-patterns`: `architecture-avoid-boolean-props`
 - **Làm gì:**
@@ -363,7 +363,7 @@ Wireframe (1280 px):
 
 ### Bước 7 — Cập nhật tài liệu kiến trúc
 
-- [ ] Xong
+- [x] Xong
 - **File:** `docs/context/architecture.md` (sửa)
 - **Làm gì:** Cập nhật mục Hiện trạng repo ghi ngắn gọn về `/admin/error-rules`, mở rộng `vn_error_rule` + `vn_error_rule_match_log`, `src/lib/scoring/error-rules.ts`, TTS REST `/api/admin/error-rules/tts`, và lệnh `npm run db:seed:error-rules`.
 - **Kiểm tra xong bước:** `node scripts/agents/verify.mjs` → tất cả đạt.
