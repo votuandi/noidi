@@ -1,6 +1,6 @@
 ---
 id: E06-US05
-status: draft
+status: approved
 updated: 2026-12-19
 ---
 
