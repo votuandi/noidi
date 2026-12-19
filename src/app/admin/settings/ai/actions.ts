@@ -298,7 +298,7 @@ export async function saveSpeechSettingsAction(
     const warnVal = readField(formData, warnField);
     thresholdInput[goodField] = goodVal;
     thresholdInput[warnField] = warnVal;
-    if (goodVal !== "" || warnVal !== "") {
+    if (formData.has(goodField) || formData.has(warnField)) {
       hasThresholdInput = true;
     }
   }

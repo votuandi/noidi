@@ -148,6 +148,11 @@ export function PronunciationFeedback({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [selectedIndex, refPlayer, userPlayer]);
 
+  useEffect(() => {
+    refPlayer.stop();
+    userPlayer.stop();
+  }, [result, refPlayer, userPlayer]);
+
   function toggleWord(index: number) {
     refPlayer.stop();
     userPlayer.stop();
@@ -174,6 +179,7 @@ export function PronunciationFeedback({
   const canPlayUser = Boolean(
     userAudioUrl &&
       selectedWord &&
+      selectedWord.errorType !== "omission" &&
       selectedWord.startMs !== null &&
       selectedWord.endMs !== null &&
       selectedWord.endMs > selectedWord.startMs,
@@ -206,12 +212,18 @@ export function PronunciationFeedback({
 
   return (
     <div className="flex flex-col gap-4">
-      {referenceAudioUrl ? (
-        <audio ref={refAudioRef} src={referenceAudioUrl} preload="metadata" className="hidden" />
-      ) : null}
-      {userAudioUrl ? (
-        <audio ref={userAudioRef} src={userAudioUrl} preload="metadata" className="hidden" />
-      ) : null}
+      <audio
+        ref={refAudioRef}
+        src={referenceAudioUrl ?? undefined}
+        preload="metadata"
+        className="hidden"
+      />
+      <audio
+        ref={userAudioRef}
+        src={userAudioUrl ?? undefined}
+        preload="metadata"
+        className="hidden"
+      />
 
       {/* Hàng 1: Điểm tổng to + chênh lệch + trạng thái đạt + ngưỡng */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
