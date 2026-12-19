@@ -1,6 +1,6 @@
 ---
 id: E06-US01
-status: approved
+status: implemented
 implementer: story-implementer
 updated: 2026-12-19
 ---
@@ -227,7 +227,7 @@ grant execute on function public.admin_speech_stats(text) to noidi_app;
 
 ### Bước 1 — Migration DB, pgTAP và kiểu DB
 
-- [ ] Xong
+- [x] Xong
 - **File:** `db/migrations/20261219160000_speech_scoring.sql` (tạo), `db/tests/16_speech_scoring.test.sql` (tạo), `src/lib/db/types.ts` (sửa).
 - **Làm gì:**
   - Tạo migration đúng như mục 4.
@@ -238,7 +238,7 @@ grant execute on function public.admin_speech_stats(text) to noidi_app;
 
 ### Bước 2 — Kiểu chuẩn, chuẩn hóa IPA, parser/encoder WAV và Speech Token
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/lib/scoring/types.ts`, `src/lib/scoring/phonemes.ts`, `src/lib/scoring/phonemes.test.ts`, `src/lib/scoring/wav.ts`, `src/lib/scoring/wav.test.ts`, `src/lib/scoring/token.ts`, `src/lib/scoring/token.test.ts` (tất cả tạo mới).
 - **Tạo ra:**
   - `types.ts`:
@@ -266,7 +266,7 @@ grant execute on function public.admin_speech_stats(text) to noidi_app;
 
 ### Bước 3 — Adapter Azure, Adapter Fake, Quota server và Client Adapter
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/lib/scoring/azure.ts`, `src/lib/scoring/azure.test.ts`, `src/lib/scoring/fake.ts`, `src/lib/scoring/fake.test.ts`, `src/lib/scoring/quota.ts`, `src/lib/scoring/quota.test.ts`, `src/lib/scoring/index.ts`, `src/lib/scoring/client.ts`, `src/lib/scoring/client.test.ts` (tất cả tạo mới).
 - **Dùng:** Bước 2 (`PronunciationAdapter`, `parseWavInfo`, `normalizePhonemeToIpa`, `ScoringError`).
 - **Làm gì:**
@@ -292,7 +292,7 @@ grant execute on function public.admin_speech_stats(text) to noidi_app;
 
 ### Bước 4 — API routes (`/api/speech-token`, `/api/speech-assess`, `/api/dev/spike-recording`)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/api/speech-token/route.ts` + `.test.ts`, `src/app/api/speech-assess/route.ts` + `.test.ts`, `src/app/api/dev/spike-recording/route.ts` + `.test.ts` (tất cả tạo mới).
 - **Dùng:** Bước 2–3, `resolveAppOrigin`, `getCurrentUser`, `withUser`, `createInFlightCoordinator`.
 - **Làm gì:**
@@ -308,7 +308,7 @@ grant execute on function public.admin_speech_stats(text) to noidi_app;
 
 ### Bước 5 — Admin: Cài đặt Chấm phát âm (`/admin/settings/ai`) và Thống kê Dashboard (`/admin/dashboard`)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/admin/ai-settings.ts` + `.test.ts`, `src/app/admin/settings/ai/actions.ts` + `.test.ts`, `src/features/admin/components/ai-settings-client.tsx`, `src/features/admin/data.ts`, `src/app/admin/dashboard/page.tsx`, `src/content/admin.ts` (đều sửa).
 - **Skill:** `react-best-practices`: `async-parallel`, `rerender-memo` (tách `SpeechSettingsSection` độc lập trong `ai-settings-client.tsx`).
 - **Làm gì:**
@@ -323,7 +323,7 @@ grant execute on function public.admin_speech_stats(text) to noidi_app;
 
 ### Bước 6 — Trang dev `/dev/scoring`, bộ ghi WAV 16 kHz mono và tài liệu
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/scoring/recorder.ts` (tạo), `src/app/dev/scoring/page.tsx` (tạo), `src/app/dev/scoring/scoring-dev-client.tsx` (tạo), `.env.example` (sửa), `docs/context/architecture.md` (sửa).
 - **Skill:** `react-best-practices`: `rerender-functional-setstate`; `apple-design`: phản hồi tức thì khi nhấn ghi/dừng, tôn trọng `useReducedMotion`.
 - **Làm gì:**
