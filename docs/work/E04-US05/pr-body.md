@@ -45,9 +45,9 @@ npm run dev
 ### Trước khi merge
 
 - [ ] Đã xem link preview
-- [ ] Review đạt (PR đã bỏ nháp) — không merge PR nháp
+- [x] Review đạt (PR đã bỏ nháp) — không merge PR nháp
 - [ ] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
 
 ### Review
 
-Đang chờ review (Pha 5).
+`approved` sau 2 vòng review độc lập (đã sửa dứt điểm 1 blocker `ON CONFLICT DO NOTHING`, 1 major `testsCopy.audioError`, và 7 minor/nit). Xem [review.md](https://github.com/votuandi/noidi/blob/story/e04-us05-ket-qua-bai-nghe/docs/work/E04-US05/review.md).
