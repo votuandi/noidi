@@ -2,13 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertCircle,
-  CheckCircle2,
   Download,
   Loader2,
   Mic,
-  MinusCircle,
-  PlusCircle,
   RotateCcw,
   Save,
   Sparkles,
@@ -18,14 +14,18 @@ import {
 import { Button } from "@/components/ui/button";
 import { buttonBase, buttonTones } from "@/components/ui/button-tones";
 import { StateNotice } from "@/features/admin/components/state-notice";
+import { PronunciationFeedback } from "@/features/scoring/components/pronunciation-feedback";
+import {
+  CLIENT_THRESHOLD_LEVEL_KEYS,
+  resolveClientThresholds,
+} from "@/features/scoring/feedback";
 import { createWavRecorder, type RecordedWav, type WavRecorder } from "@/features/scoring/recorder";
 import { createClientScoringAdapter } from "@/lib/scoring/client";
+import type { SpeechColorThresholds, ThresholdLevelKey } from "@/lib/scoring/thresholds";
 import {
   ScoringError,
   type AssessmentResult,
   type SpeechQuota,
-  type WordErrorType,
-  type WordScore,
 } from "@/lib/scoring/types";
 
 export interface PlannedError {
@@ -63,58 +63,12 @@ function usePrefersReducedMotion(): boolean {
   return reduced;
 }
 
-function wordStatusMeta(word: WordScore): {
-  label: string;
-  className: string;
-  kind: "good" | "warn" | "bad";
-  errorType: WordErrorType;
-} {
-  if (word.errorType === "omission") {
-    return {
-      label: "Thiếu",
-      className: "bg-bad/10 text-bad border-bad/25",
-      kind: "bad",
-      errorType: "omission",
-    };
-  }
-  if (word.errorType === "insertion") {
-    return {
-      label: "Thừa",
-      className: "bg-warn/10 text-warn border-warn/25",
-      kind: "warn",
-      errorType: "insertion",
-    };
-  }
-  if (word.errorType === "mispronunciation" || (word.score !== null && word.score < 60)) {
-    return {
-      label: "Sai",
-      className: "bg-bad/10 text-bad border-bad/25",
-      kind: "bad",
-      errorType: "mispronunciation",
-    };
-  }
-  if (word.score !== null && word.score < 80) {
-    return {
-      label: "Cần chỉnh",
-      className: "bg-warn/10 text-warn border-warn/25",
-      kind: "warn",
-      errorType: "none",
-    };
-  }
-  return {
-    label: "Đúng",
-    className: "bg-good/10 text-good border-good/25",
-    kind: "good",
-    errorType: "none",
-  };
-}
-
-function WordStatusIcon({ errorType, kind }: { errorType: WordErrorType; kind: "good" | "warn" | "bad" }) {
-  if (errorType === "omission") return <MinusCircle className="size-3.5 shrink-0" aria-hidden />;
-  if (errorType === "insertion") return <PlusCircle className="size-3.5 shrink-0" aria-hidden />;
-  if (kind === "good") return <CheckCircle2 className="size-3.5 shrink-0" aria-hidden />;
-  return <AlertCircle className="size-3.5 shrink-0" aria-hidden />;
-}
+const LEVEL_OPTION_LABELS: Record<ThresholdLevelKey, string> = {
+  default: "Mặc định",
+  A2: "A2",
+  B1: "B1",
+  B2: "B2",
+};
 
 function formatSeconds(sec: number): string {
   return Number.isInteger(sec) ? String(sec) : sec.toFixed(1);
@@ -123,9 +77,11 @@ function formatSeconds(sec: number): string {
 export function ScoringDevClient({
   sentences,
   canSaveToSpike,
+  speechThresholds,
 }: {
   sentences: SpikeSentence[];
   canSaveToSpike: boolean;
+  speechThresholds?: SpeechColorThresholds;
 }) {
   const prefersReducedMotion = usePrefersReducedMotion();
   const adapter = useMemo(() => createClientScoringAdapter(), []);
@@ -148,6 +104,14 @@ export function ScoringDevClient({
   const [isScoring, setIsScoring] = useState(false);
   const [scoreError, setScoreError] = useState<string | null>(null);
   const [result, setResult] = useState<AssessmentResult | null>(null);
+  const [selectedLevelKey, setSelectedLevelKey] = useState<ThresholdLevelKey>("default");
+  const [previousScoresByText, setPreviousScoresByText] = useState<Record<string, number>>({});
+  const [lastPreviousScore, setLastPreviousScore] = useState<number | null>(null);
+
+  const { levelKey, threshold } = resolveClientThresholds(
+    speechThresholds,
+    selectedLevelKey === "default" ? null : selectedLevelKey,
+  );
 
   // Tab 2: 40 bản Spike
   const [selectedSentenceId, setSelectedSentenceId] = useState<string>(sentences[0]?.id ?? "s01");
@@ -317,6 +281,9 @@ export function ScoringDevClient({
     setScoreError(null);
     try {
       const res = await adapter.assess(recordedWav.wavBytes, text, "en-US");
+      const prev = previousScoresByText[text] ?? null;
+      setLastPreviousScore(prev);
+      setPreviousScoresByText((map) => ({ ...map, [text]: res.overall }));
       setResult(res);
       const latestQuota = adapter.getLastQuota();
       if (latestQuota) setQuota(latestQuota);
@@ -613,20 +580,42 @@ export function ScoringDevClient({
           {/* Kết quả chấm phát âm */}
           {result ? (
             <div className="flex flex-col gap-5 border-t border-ink/10 pt-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-display text-xl font-bold text-ink">Kết quả chấm</h2>
-                <span className="text-xs tabular-nums text-ink-soft">
-                  Nhà cung cấp: {result.provider} · {result.latencyMs} ms · {result.audioSeconds} s
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-display text-xl font-bold text-ink">Kết quả chấm</h2>
+                  <span className="text-xs tabular-nums text-ink-soft">
+                    Nhà cung cấp: {result.provider} · {result.latencyMs} ms · {result.audioSeconds} s
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <label htmlFor="dev-threshold-level" className="text-xs font-semibold text-ink-soft">
+                    Ngưỡng trình độ:
+                  </label>
+                  <select
+                    id="dev-threshold-level"
+                    value={selectedLevelKey}
+                    onChange={(e) => setSelectedLevelKey(e.target.value as ThresholdLevelKey)}
+                    className="min-h-11 rounded-xl border border-ink/15 bg-white px-3 text-sm font-semibold text-ink focus:border-azure"
+                  >
+                    {CLIENT_THRESHOLD_LEVEL_KEYS.map((key) => (
+                      <option key={key} value={key}>
+                        {LEVEL_OPTION_LABELS[key]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
-              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-                <li className="rounded-2xl bg-mist p-4">
-                  <p className="text-xs text-ink-soft">Tổng</p>
-                  <p className="mt-1 font-display text-3xl font-extrabold tabular-nums text-ink">
-                    {result.overall}
-                  </p>
-                </li>
+              <PronunciationFeedback
+                result={result}
+                threshold={threshold}
+                levelKey={levelKey}
+                previousScore={lastPreviousScore}
+                userAudioUrl={audioUrl}
+              />
+
+              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <li className="rounded-2xl bg-mist p-4">
                   <p className="text-xs text-ink-soft">Chính xác</p>
                   <p className="mt-1 font-display text-3xl font-extrabold tabular-nums text-ink">
@@ -652,56 +641,6 @@ export function ScoringDevClient({
                   </p>
                 </li>
               </ul>
-
-              <div className="flex flex-col gap-3">
-                <h3 className="text-sm font-semibold text-ink">Chi tiết từng từ và âm vị IPA</h3>
-                <ul className="grid gap-3 sm:grid-cols-2">
-                  {result.words.map((word) => {
-                    const meta = wordStatusMeta(word);
-                    return (
-                      <li
-                        key={`${word.index}-${word.word}`}
-                        className="rounded-2xl border border-ink/10 bg-white p-4"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span lang="en" className="text-lg font-bold text-ink">
-                            {word.word}
-                          </span>
-                          <span
-                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${meta.className}`}
-                          >
-                            <WordStatusIcon errorType={meta.errorType} kind={meta.kind} />
-                            {meta.label}
-                            {word.score !== null ? ` · ${Math.round(word.score)}` : ""}
-                          </span>
-                        </div>
-
-                        {word.startMs !== null && word.endMs !== null ? (
-                          <p className="mt-1 text-xs tabular-nums text-ink-soft">
-                            {word.startMs}–{word.endMs} ms
-                          </p>
-                        ) : null}
-
-                        {word.phonemes.length > 0 ? (
-                          <div className="mt-2 flex flex-wrap gap-1.5">
-                            {word.phonemes.map((p, idx) => (
-                              <span
-                                key={`${p.phoneme}-${idx}`}
-                                className="rounded-lg bg-mist px-2 py-0.5 text-xs tabular-nums text-ink"
-                              >
-                                <span lang="en" className="font-mono">
-                                  /{p.phoneme}/
-                                </span>{" "}
-                                {p.score !== null ? Math.round(p.score) : "—"}
-                              </span>
-                            ))}
-                          </div>
-                        ) : null}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
             </div>
           ) : null}
         </section>

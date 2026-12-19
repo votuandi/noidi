@@ -1,4 +1,4 @@
-export type PlayerWord = { t: string; s: number; e: number; stress: boolean; weak: boolean; linkNext: boolean };
+export type PlayerWord = { t: string; s: number; e: number; stress: boolean; weak: boolean; linkNext: boolean; ipa?: string };
 export type PlayerSegment = { id: string; speaker: string; speakerLabel: string; startMs: number; endMs: number; text: string; vi: string | null; words: PlayerWord[] };
 export type PlayerLesson = { slug: string; title: string; audioUrl: string; durationMs: number; annotated: boolean; segments: PlayerSegment[] };
 export const SPEEDS = [0.5, 0.75, 0.9, 1, 1.1, 1.25] as const;
@@ -39,7 +39,7 @@ export function segmentsFromPayload(payload: unknown): { segments: PlayerSegment
     for (const word of words) {
       if (!word || typeof word !== "object" || typeof word.t !== "string" || !word.t.trim() || !Number.isSafeInteger(word.s) || !Number.isSafeInteger(word.e) || word.s < 0 || word.e < 0 || (word.ipa !== undefined && typeof word.ipa !== "string") || (word.weak !== undefined && typeof word.weak !== "boolean") || (word.linkNext !== undefined && typeof word.linkNext !== "boolean")) return null;
       if (word.ipa !== undefined) annotated = true;
-      parsed.push({ t: word.t, s: word.s, e: word.e, stress: word.ipa?.includes("ˈ") ?? false, weak: word.weak ?? false, linkNext: word.linkNext ?? false });
+      parsed.push({ t: word.t, s: word.s, e: word.e, stress: word.ipa?.includes("ˈ") ?? false, weak: word.weak ?? false, linkNext: word.linkNext ?? false, ...(word.ipa !== undefined ? { ipa: word.ipa } : {}) });
     }
     if (endMs > startMs) segments.push({ id, speaker, speakerLabel: speakers.find(s => s.id === speaker)?.name ?? `Người nói ${speaker}`, startMs, endMs, text, vi: vi ?? null, words: parsed });
   }

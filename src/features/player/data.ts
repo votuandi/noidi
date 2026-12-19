@@ -21,6 +21,12 @@ import { sortCards, vocabFromPayload, type VocabCard } from "../vocab/cards";
 import { extractShadowSegmentIds } from "../shadowing/queue";
 import "server-only";
 import { withUser } from "@/lib/db";
+import {
+  getActiveSpeechThresholds,
+  isCefrLevel,
+  type CefrLevel,
+  type SpeechColorThresholds,
+} from "@/lib/scoring/thresholds";
 import { lessonMediaUrl } from "@/lib/storage/objects";
 import { segmentsFromPayload, type PlayerLesson } from "./controls";
 
@@ -105,6 +111,9 @@ type LearnResult =
       firstRating: number | null;
       listeningResult: ListeningResultPayload;
       shadowSegmentIds: string[];
+      learnerLevel: CefrLevel | null;
+      speechThresholds: SpeechColorThresholds;
+      previousSpeechScores: Record<string, number>;
     }
   | { kind: "not-found" }
   | { kind: "error" };
@@ -112,173 +121,224 @@ type LearnResult =
 export async function getLearnLesson(userId: string, slug: string): Promise<LearnResult> {
   if (slug.length > 80 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) return { kind: "not-found" };
   try {
-    return await withUser({ id: userId }, async db => {
-      const [lesson, progress, profile] = await Promise.all([
-        db.one<{ id: string; version: number; slug: string; title: string; duration_ms: number; media: { audio?: unknown } }>(
-          "select id, coalesce(published_version, version) as version, slug, title, duration_ms, media from public.lesson where slug = $1 and status = 'published'",
-          [slug],
-        ),
-        db.one<{ position_ms: number; content_version: number | null; completed_at: string | null; step: string; listen_passes: ListenProgress["listenPasses"] }>(
-          "select p.step, p.listen_passes, p.position_ms, p.content_version, p.completed_at from public.lesson_progress p join public.lesson l on l.id = p.lesson_id where l.slug = $1 and l.status = 'published' and p.user_id = $2",
-          [slug, userId],
-        ),
-        db.one<{ timezone: string | null }>("select timezone from public.profile where user_id = $1", [userId]),
-      ]);
-      if (!lesson) return { kind: "not-found" };
-      const timezone = normalizeTimezone(profile?.timezone);
-      const version =
-        progress &&
-        progress.completed_at === null &&
-        progress.content_version !== null &&
-        progress.content_version <= lesson.version
-          ? progress.content_version
-          : lesson.version;
+    const [speechThresholds, learnData] = await Promise.all([
+      getActiveSpeechThresholds(),
+      withUser({ id: userId }, async db => {
+        const [lesson, progress, profile] = await Promise.all([
+          db.one<{ id: string; version: number; slug: string; title: string; duration_ms: number; media: { audio?: unknown } }>(
+            "select id, coalesce(published_version, version) as version, slug, title, duration_ms, media from public.lesson where slug = $1 and status = 'published'",
+            [slug],
+          ),
+          db.one<{ position_ms: number; content_version: number | null; completed_at: string | null; step: string; listen_passes: ListenProgress["listenPasses"] }>(
+            "select p.step, p.listen_passes, p.position_ms, p.content_version, p.completed_at from public.lesson_progress p join public.lesson l on l.id = p.lesson_id where l.slug = $1 and l.status = 'published' and p.user_id = $2",
+            [slug, userId],
+          ),
+          db.one<{ timezone: string | null; speak_level: string | null; listen_level: string | null }>(
+            "select timezone, speak_level, listen_level from public.profile where user_id = $1",
+            [userId],
+          ),
+        ]);
+        if (!lesson) return { kind: "not-found" as const };
+        const timezone = normalizeTimezone(profile?.timezone);
+        const learnerLevel: CefrLevel | null = isCefrLevel(profile?.speak_level)
+          ? profile.speak_level
+          : isCefrLevel(profile?.listen_level)
+            ? profile.listen_level
+            : null;
+        const version =
+          progress &&
+          progress.completed_at === null &&
+          progress.content_version !== null &&
+          progress.content_version <= lesson.version
+            ? progress.content_version
+            : lesson.version;
 
-      const [
-        content,
-        saved,
-        first,
-        summaryUsage,
-        resultRows,
-        recentRows,
-        latestTestParts,
-        latestSummary,
-      ] = await Promise.all([
-        db.one<{ payload: unknown; media: { audio?: unknown } }>(
-          "select c.payload, coalesce(c.media, l.media) as media from public.lesson_content c join public.lesson l on l.id = c.lesson_id where c.lesson_id = $1 and c.version = $2",
-          [lesson.id, version],
-        ),
-        db.query<{ term: string }>(
-          "select term from public.vocab_item where user_id = $1 and lesson_id = $2",
-          [userId, lesson.id],
-        ),
-        db.one<{ self_rating: number | null }>(
-          "select self_rating from public.listen_pass where user_id=$1 and lesson_id=$2 and pass=1 order by completed_at desc limit 1",
-          [userId, lesson.id],
-        ),
-        db.one<{ count: number }>(
-          "select count(*)::int as count from public.summary_attempt where user_id = $1 and (created_at at time zone $2)::date = (now() at time zone $2)::date",
-          [userId, timezone],
-        ),
-        db.query<DbListeningResultRow>(
-          `select id, attempt_no, mcq_score, gap_score, dictation_score, summary_score,
-                  overall_score, error_stats, missed_segment_ids, missed_details, created_at
-           from public.listening_test_result
-           where user_id = $1 and lesson_id = $2
-           order by attempt_no asc`,
-          [userId, lesson.id],
-        ),
-        db.query<{ error_stats: unknown }>(
-          `select error_stats from (
-             select distinct on (lesson_id) lesson_id, error_stats, created_at
+        const [
+          content,
+          saved,
+          first,
+          summaryUsage,
+          resultRows,
+          recentRows,
+          latestTestParts,
+          latestSummary,
+          speechAttemptRows,
+        ] = await Promise.all([
+          db.one<{ payload: unknown; media: { audio?: unknown } }>(
+            "select c.payload, coalesce(c.media, l.media) as media from public.lesson_content c join public.lesson l on l.id = c.lesson_id where c.lesson_id = $1 and c.version = $2",
+            [lesson.id, version],
+          ),
+          db.query<{ term: string }>(
+            "select term from public.vocab_item where user_id = $1 and lesson_id = $2",
+            [userId, lesson.id],
+          ),
+          db.one<{ self_rating: number | null }>(
+            "select self_rating from public.listen_pass where user_id=$1 and lesson_id=$2 and pass=1 order by completed_at desc limit 1",
+            [userId, lesson.id],
+          ),
+          db.one<{ count: number }>(
+            "select count(*)::int as count from public.summary_attempt where user_id = $1 and (created_at at time zone $2)::date = (now() at time zone $2)::date",
+            [userId, timezone],
+          ),
+          db.query<DbListeningResultRow>(
+            `select id, attempt_no, mcq_score, gap_score, dictation_score, summary_score,
+                    overall_score, error_stats, missed_segment_ids, missed_details, created_at
              from public.listening_test_result
-             where user_id = $1 and lesson_id <> $2
-             order by lesson_id, attempt_no desc, created_at desc
-           ) recent
-           order by created_at desc
-           limit 5`,
-          [userId, lesson.id],
-        ),
-        db.query<{ type: "mcq" | "gap" | "dictation"; last_at: string | Date }>(
-          `select type, max(created_at) as last_at
-           from public.test_attempt
-           where user_id = $1 and lesson_id = $2 and type in ('mcq', 'gap', 'dictation')
-           group by type`,
-          [userId, lesson.id],
-        ),
-        db.one<{ last_at: string | Date | null }>(
-          `select max(created_at) as last_at
-           from public.summary_attempt
-           where user_id = $1 and lesson_id = $2 and score is not null`,
-          [userId, lesson.id],
-        ),
-      ]);
+             where user_id = $1 and lesson_id = $2
+             order by attempt_no asc`,
+            [userId, lesson.id],
+          ),
+          db.query<{ error_stats: unknown }>(
+            `select error_stats from (
+               select distinct on (lesson_id) lesson_id, error_stats, created_at
+               from public.listening_test_result
+               where user_id = $1 and lesson_id <> $2
+               order by lesson_id, attempt_no desc, created_at desc
+             ) recent
+             order by created_at desc
+             limit 5`,
+            [userId, lesson.id],
+          ),
+          db.query<{ type: "mcq" | "gap" | "dictation"; last_at: string | Date }>(
+            `select type, max(created_at) as last_at
+             from public.test_attempt
+             where user_id = $1 and lesson_id = $2 and type in ('mcq', 'gap', 'dictation')
+             group by type`,
+            [userId, lesson.id],
+          ),
+          db.one<{ last_at: string | Date | null }>(
+            `select max(created_at) as last_at
+             from public.summary_attempt
+             where user_id = $1 and lesson_id = $2 and score is not null`,
+            [userId, lesson.id],
+          ),
+          db.query<{ segment_id: string | null; overall: number | string | null; raw: unknown }>(
+            `select segment_id, overall, raw
+             from public.speech_attempt
+             where user_id = $1 and lesson_id = $2 and mode = 'repeat'
+             order by created_at desc`,
+            [userId, lesson.id],
+          ),
+        ]);
 
-      const segments = segmentsFromPayload(content?.payload);
-      if (!lesson || !segments || typeof content?.media?.audio !== "string") {
-        return { kind: "not-found" };
-      }
-      let audioUrl: string;
-      try {
-        audioUrl = lessonMediaUrl(content!.media.audio as string);
-      } catch {
-        return { kind: "not-found" };
-      }
+        const segments = segmentsFromPayload(content?.payload);
+        if (!lesson || !segments || typeof content?.media?.audio !== "string") {
+          return { kind: "not-found" as const };
+        }
+        let audioUrl: string;
+        try {
+          audioUrl = lessonMediaUrl(content!.media.audio as string);
+        } catch {
+          return { kind: "not-found" as const };
+        }
 
-      const snapshots = resultRows.map(mapResultRow);
-      const history = summarizeAttemptHistory(snapshots);
-      const cutoffMs = history.latest ? toTimestampMs(history.latest.createdAt) : null;
+        const previousSpeechScores: Record<string, number> = {};
+        for (const row of speechAttemptRows) {
+          if (!row.segment_id) continue;
+          const overall = toNumber(row.overall);
+          if (overall === null) continue;
+          const rawObj =
+            row.raw && typeof row.raw === "object" && !Array.isArray(row.raw)
+              ? (row.raw as Record<string, unknown>)
+              : null;
+          const chunkIndex = rawObj ? toNumber(rawObj.chunkIndex) : null;
+          const chunkTotal = rawObj ? toNumber(rawObj.chunkTotal) : null;
+          const key =
+            chunkIndex !== null &&
+            chunkTotal !== null &&
+            chunkTotal > 1 &&
+            chunkIndex >= 0 &&
+            chunkIndex < chunkTotal
+              ? `${row.segment_id}-chunk-${chunkIndex}`
+              : `${row.segment_id}-full`;
+          if (previousSpeechScores[key] === undefined) {
+            previousSpeechScores[key] = overall;
+          }
+        }
 
-      const partTimes = new Map<ListeningPartKey, number>();
-      for (const row of latestTestParts) {
-        const ms = toTimestampMs(row.last_at);
-        if (ms !== null) partTimes.set(row.type, ms);
-      }
-      const summaryMs = toTimestampMs(latestSummary?.last_at);
-      if (summaryMs !== null) partTimes.set("summary", summaryMs);
+        const snapshots = resultRows.map(mapResultRow);
+        const history = summarizeAttemptHistory(snapshots);
+        const cutoffMs = history.latest ? toTimestampMs(history.latest.createdAt) : null;
 
-      const pendingParts: ListeningPartKey[] = (
-        ["mcq", "gap", "dictation", "summary"] as const
-      ).filter(part => {
-        const ts = partTimes.get(part);
-        if (ts === undefined) return false;
-        return cutoffMs === null ? true : ts > cutoffMs;
-      });
+        const partTimes = new Map<ListeningPartKey, number>();
+        for (const row of latestTestParts) {
+          const ms = toTimestampMs(row.last_at);
+          if (ms !== null) partTimes.set(row.type, ms);
+        }
+        const summaryMs = toTimestampMs(latestSummary?.last_at);
+        if (summaryMs !== null) partTimes.set("summary", summaryMs);
 
-      const recentStats = recentRows.map(r => normalizeErrorStats(r.error_stats));
-      const comparison = history.latest
-        ? compareWithRecentLessons(history.latest.errorStats, recentStats)
-        : { recentLessonCount: recentStats.length, items: [] };
-      const missedSentences = history.latest
-        ? hydrateMissedSentences(history.latest.missedDetails, segments.segments)
-        : [];
+        const pendingParts: ListeningPartKey[] = (
+          ["mcq", "gap", "dictation", "summary"] as const
+        ).filter(part => {
+          const ts = partTimes.get(part);
+          if (ts === undefined) return false;
+          return cutoffMs === null ? true : ts > cutoffMs;
+        });
 
-      const listeningResult: ListeningResultPayload = {
-        latest: history.latest,
-        first: history.first,
-        best: history.best,
-        totalAttempts: history.totalAttempts,
-        recentLessonCount: comparison.recentLessonCount,
-        recentComparison: comparison.items,
-        missedSentences,
-        pendingParts,
-      };
+        const recentStats = recentRows.map(r => normalizeErrorStats(r.error_stats));
+        const comparison = history.latest
+          ? compareWithRecentLessons(history.latest.errorStats, recentStats)
+          : { recentLessonCount: recentStats.length, items: [] };
+        const missedSentences = history.latest
+          ? hydrateMissedSentences(history.latest.missedDetails, segments.segments)
+          : [];
 
-      const q = mainIdeaFrom((content?.payload as { tests?: unknown } | undefined)?.tests);
-      const summaryRemainingToday = Math.max(0, SUMMARY_DAILY_LIMIT - (summaryUsage?.count ?? 0));
+        const listeningResult: ListeningResultPayload = {
+          latest: history.latest,
+          first: history.first,
+          best: history.best,
+          totalAttempts: history.totalAttempts,
+          recentLessonCount: comparison.recentLessonCount,
+          recentComparison: comparison.items,
+          missedSentences,
+          pendingParts,
+        };
 
-      return {
-        kind: "ok",
-        progress: {
-          step: progress?.step === "test" ? "test" : "listen",
-          listenPasses: progress?.listen_passes ?? 0,
-        },
-        mainIdea: q ? { question: q.question, options: q.options } : null,
-        mcq: publicMcqFrom(content?.payload),
-        gaps: publicGapsFrom(content?.payload),
-        dictation: publicDictationFrom(content?.payload),
-        summary: publicSummaryFrom(content?.payload),
-        summaryRemainingToday,
-        firstRating: first?.self_rating ?? null,
-        listeningResult,
-        shadowSegmentIds: extractShadowSegmentIds(content?.payload),
-        lesson: {
-          slug: lesson.slug,
-          title: lesson.title,
-          durationMs: lesson.duration_ms,
-          audioUrl,
-          ...segments,
-        },
-        positionMs: progress?.position_ms ?? 0,
-        version,
-        vocab: sortCards(
-          vocabFromPayload(content?.payload),
-          segments.segments.map(s => s.id),
-        ),
-        savedTerms: saved.map(v => v.term),
-        hasProgress: progress !== null,
-      };
-    });
+        const q = mainIdeaFrom((content?.payload as { tests?: unknown } | undefined)?.tests);
+        const summaryRemainingToday = Math.max(0, SUMMARY_DAILY_LIMIT - (summaryUsage?.count ?? 0));
+
+        return {
+          kind: "ok" as const,
+          progress: {
+            step: progress?.step === "test" ? ("test" as const) : ("listen" as const),
+            listenPasses: progress?.listen_passes ?? 0,
+          },
+          mainIdea: q ? { question: q.question, options: q.options } : null,
+          mcq: publicMcqFrom(content?.payload),
+          gaps: publicGapsFrom(content?.payload),
+          dictation: publicDictationFrom(content?.payload),
+          summary: publicSummaryFrom(content?.payload),
+          summaryRemainingToday,
+          firstRating: first?.self_rating ?? null,
+          listeningResult,
+          shadowSegmentIds: extractShadowSegmentIds(content?.payload),
+          learnerLevel,
+          previousSpeechScores,
+          lesson: {
+            slug: lesson.slug,
+            title: lesson.title,
+            durationMs: lesson.duration_ms,
+            audioUrl,
+            ...segments,
+          },
+          positionMs: progress?.position_ms ?? 0,
+          version,
+          vocab: sortCards(
+            vocabFromPayload(content?.payload),
+            segments.segments.map(s => s.id),
+          ),
+          savedTerms: saved.map(v => v.term),
+          hasProgress: progress !== null,
+        };
+      }),
+    ]);
+
+    if (learnData.kind !== "ok") return learnData;
+    return {
+      ...learnData,
+      speechThresholds,
+    };
   } catch {
     return { kind: "error" };
   }

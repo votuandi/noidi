@@ -1,3 +1,4 @@
+import type { PlayerWord } from "../player/controls";
 import type { QueueSource, QueuedSentence } from "./queue";
 
 export const CHUNK_WORD_THRESHOLD = 12;
@@ -15,6 +16,7 @@ export interface PracticeItem {
   startMs: number;
   endMs: number;
   wordCount: number;
+  words?: PlayerWord[];
 }
 
 const MIN_CHUNK_WORDS = 4;
@@ -128,6 +130,7 @@ export function splitIntoChunks(item: QueuedSentence): PracticeItem[] {
         startMs: segment.startMs,
         endMs: segment.endMs,
         wordCount: words.length,
+        words,
       },
     ];
   }
@@ -162,6 +165,7 @@ export function splitIntoChunks(item: QueuedSentence): PracticeItem[] {
       startMs,
       endMs,
       wordCount: slice.length,
+      words: slice,
     };
   });
 
@@ -178,6 +182,7 @@ export function splitIntoChunks(item: QueuedSentence): PracticeItem[] {
     startMs: segment.startMs,
     endMs: segment.endMs,
     wordCount: words.length,
+    words,
   });
 
   return items;
