@@ -1,5 +1,6 @@
 // Nạp các bài mẫu còn thiếu (db/seed/lessons) vào DB mà không xóa schema, rồi đồng bộ media seed lên kho (local hoặc S3).
 import { connect, listSeedLessons, main } from "./lib.mjs";
+import { seedErrorRules } from "./seed-error-rules.mjs";
 import { seedStorage } from "./seed-storage.mjs";
 
 await main(async () => {
@@ -39,5 +40,6 @@ await main(async () => {
   } finally {
     await client.end();
   }
+  await seedErrorRules();
   await seedStorage();
 });
