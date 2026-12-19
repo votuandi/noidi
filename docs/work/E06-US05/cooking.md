@@ -3,6 +3,7 @@ id: E06-US05
 status: implemented
 implementer: antigravity
 updated: 2026-12-19
+pr: https://github.com/votuandi/noidi/pull/39
 ---
 
 # Cooking · E06-US05 · Admin: bảng lỗi phát âm của người Việt
