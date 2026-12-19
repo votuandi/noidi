@@ -97,6 +97,7 @@ export function LessonFlow({
   previewSummary = null,
   firstRating: initialRating,
   initialListeningResult,
+  shadowSegmentIds = [],
   shadowing,
   pass2Player,
 }: {
@@ -120,6 +121,7 @@ export function LessonFlow({
   previewSummary?: SummaryFull | null;
   firstRating: number | null;
   initialListeningResult?: ListeningResultPayload;
+  shadowSegmentIds?: string[];
   shadowing?: ReactNode;
   pass2Player?: ReactNode;
 }) {
@@ -602,7 +604,11 @@ export function LessonFlow({
         ) : view === "shadowing" ? (
           shadowing ?? (
             <ShadowingStep
+              lesson={lesson}
+              version={version}
+              mode={mode}
               prioritySegments={listeningResult.missedSentences}
+              shadowSegmentIds={shadowSegmentIds}
               audioUrl={lesson.audioUrl}
             />
           )
