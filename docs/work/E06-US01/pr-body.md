@@ -50,9 +50,9 @@ NOIDI_SPEECH_FAKE=1 npm run dev
 ### Trước khi merge
 
 - [ ] Đã xem link preview
-- [ ] Review đạt (PR đã bỏ nháp) — không merge PR nháp
+- [x] Review đạt (PR đã bỏ nháp) — không merge PR nháp
 - [ ] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
 
 ### Review
 
-Đang chờ vòng review Pha 5.
+`approved` sau 2 vòng review độc lập (`story-reviewer`, 0 blocker / 0 major / 0 minor còn lại; đã vá blocker chống giả WAV header + 4 điểm minor/nit từ vòng 1). Chi tiết: [review.md](https://github.com/votuandi/noidi/blob/story/e06-us01-cham-diem-cau-qua-lop-adapter/docs/work/E06-US01/review.md).
