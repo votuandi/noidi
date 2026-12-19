@@ -11,12 +11,15 @@ import {
   type ComparePlaybackSnapshot,
 } from "./compare-panel";
 
-function makeFakeAudio(opts?: { rejectPlay?: boolean }) {
-  const listeners: Record<"ended" | "timeupdate", Set<() => void>> = {
+function makeFakeAudio(opts?: { rejectPlay?: boolean; readyState?: number }) {
+  const listeners: Record<"ended" | "timeupdate" | "loadedmetadata" | "error", Set<() => void>> = {
     ended: new Set(),
     timeupdate: new Set(),
+    loadedmetadata: new Set(),
+    error: new Set(),
   };
   let playing = false;
+  let readyState = opts?.readyState ?? 4;
   const playCalls: number[] = [];
   let pauseCount = 0;
 
@@ -25,10 +28,14 @@ function makeFakeAudio(opts?: { rejectPlay?: boolean }) {
     readonly playCalls: number[];
     readonly pauseCount: number;
     triggerEnded: () => void;
+    triggerLoadedMetadata: () => void;
     advanceToMs: (ms: number) => void;
   } = {
     currentTime: 0,
     ended: false,
+    get readyState() {
+      return readyState;
+    },
     get isPlaying() {
       return playing;
     },
@@ -59,6 +66,10 @@ function makeFakeAudio(opts?: { rejectPlay?: boolean }) {
     triggerEnded() {
       playing = false;
       for (const cb of [...listeners.ended]) cb();
+    },
+    triggerLoadedMetadata() {
+      readyState = 1;
+      for (const cb of [...listeners.loadedmetadata]) cb();
     },
     advanceToMs(ms: number) {
       this.currentTime = ms / 1000;
@@ -317,5 +328,56 @@ describe("ComparePanel", () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(states[states.length - 1]).toBe("error");
+  });
+
+  it("đợi loadedmetadata trước khi seek và play khi readyState = 0 với startMs > 0", async () => {
+    const refAudio = makeFakeAudio({ readyState: 0 });
+    const userAudio = makeFakeAudio({ readyState: 4 });
+    const states: ComparePlaybackSnapshot["state"][] = [];
+
+    const ctrl = createComparePlaybackController({
+      getRefAudio: () => refAudio,
+      getUserAudio: () => userAudio,
+      getRefUrl: () => "/media/lessons/demo.m4a",
+      getUserUrl: () => "blob:user",
+      getRefRange: () => ({ startMs: 4200, endMs: 6500 }),
+      getUserDurationMs: () => 2000,
+      isLooping: () => false,
+      onUpdate: (snap) => states.push(snap.state),
+      scheduleFrame: () => 0,
+      cancelFrame: () => undefined,
+    });
+
+    ctrl.start(resolveSentenceCompareSteps("ref-first", { startMs: 4200, endMs: 6500 }, 2000));
+    await Promise.resolve();
+    // Chưa gọi play trước khi loadedmetadata
+    expect(refAudio.playCalls).toEqual([]);
+    expect(states[states.length - 1]).toBe("playing_ref");
+
+    // Khi metadata sẵn sàng mới seek đúng 4200ms và play
+    refAudio.triggerLoadedMetadata();
+    await Promise.resolve();
+    expect(refAudio.playCalls).toEqual([4200]);
+    expect(refAudio.isPlaying).toBe(true);
+
+    // Nếu stop() trong lúc chờ metadata ở lượt mới -> loadedmetadata sau đó không được kích hoạt play
+    const refAudio2 = makeFakeAudio({ readyState: 0 });
+    const ctrl2 = createComparePlaybackController({
+      getRefAudio: () => refAudio2,
+      getUserAudio: () => userAudio,
+      getRefUrl: () => "/media/lessons/demo.m4a",
+      getUserUrl: () => "blob:user",
+      getRefRange: () => ({ startMs: 5000, endMs: 7000 }),
+      getUserDurationMs: () => 2000,
+      isLooping: () => false,
+      onUpdate: () => undefined,
+      scheduleFrame: () => 0,
+      cancelFrame: () => undefined,
+    });
+    ctrl2.start(resolveSentenceCompareSteps("ref-first", { startMs: 5000, endMs: 7000 }, 2000));
+    ctrl2.stop();
+    refAudio2.triggerLoadedMetadata();
+    await Promise.resolve();
+    expect(refAudio2.playCalls).toEqual([]);
   });
 });

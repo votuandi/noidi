@@ -983,9 +983,9 @@ export function RepeatSession({
                 threshold={threshold}
                 levelKey={levelKey}
                 previousScore={lastAttemptPreviousScore}
-                referenceAudioUrl={audioUrl}
+                referenceAudioUrl={compareOpen ? null : audioUrl}
                 referenceWords={currentItem.words}
-                userAudioUrl={lastWavUrl}
+                userAudioUrl={compareOpen ? null : lastWavUrl}
                 passScore={PASS_SCORE}
                 headerRight={
                   autoCountdownSec !== null ? (
@@ -1009,6 +1009,7 @@ export function RepeatSession({
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
                     tone={lastResult.overall < PASS_SCORE ? "blue" : "mist"}
+                    aria-expanded={compareOpen}
                     onClick={compareOpen ? controller.closeCompare : controller.openCompare}
                   >
                     <ArrowLeftRight className="size-4" aria-hidden="true" />

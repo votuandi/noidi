@@ -52,10 +52,17 @@ export type ComparePlaybackState =
 export interface CompareAudioLike {
   currentTime: number;
   readonly ended: boolean;
+  readonly readyState?: number;
   play(): Promise<void> | void;
   pause(): void;
-  addEventListener(type: "ended" | "timeupdate", listener: () => void): void;
-  removeEventListener(type: "ended" | "timeupdate", listener: () => void): void;
+  addEventListener(
+    type: "ended" | "timeupdate" | "loadedmetadata" | "error",
+    listener: () => void,
+  ): void;
+  removeEventListener(
+    type: "ended" | "timeupdate" | "loadedmetadata" | "error",
+    listener: () => void,
+  ): void;
 }
 
 export interface ComparePlaybackSnapshot {
@@ -219,20 +226,6 @@ export function createComparePlaybackController(
         }
       };
 
-      targetAudio.addEventListener("ended", onEnded);
-      targetAudio.addEventListener("timeupdate", onTimeUpdate);
-      activeCleanup = () => {
-        targetAudio.removeEventListener("ended", onEnded);
-        targetAudio.removeEventListener("timeupdate", onTimeUpdate);
-      };
-
-      try {
-        targetAudio.currentTime = step.range.startMs / 1000;
-      } catch {
-        // Bỏ qua nếu audio chưa load metadata
-      }
-      updateTrackProgress(step.range.startMs);
-
       const tick = () => {
         if (finished || runId !== myRunId) return;
         const nowMs = targetAudio.currentTime * 1000;
@@ -244,23 +237,72 @@ export function createComparePlaybackController(
         rafId = scheduleFrame(tick);
       };
 
-      const playPromise = targetAudio.play();
-      if (playPromise && typeof playPromise.then === "function") {
-        playPromise
-          .then(() => {
-            if (runId !== myRunId) {
-              targetAudio.pause();
-              return;
-            }
-            rafId = scheduleFrame(tick);
-          })
-          .catch(() => {
-            if (runId === myRunId) {
-              stop("error");
-            }
-          });
+      const seekAndPlay = () => {
+        if (finished || runId !== myRunId) return;
+        try {
+          targetAudio.currentTime = step.range.startMs / 1000;
+        } catch {
+          // Bỏ qua nếu trình duyệt không cho seek trước khi phát
+        }
+        updateTrackProgress(step.range.startMs);
+
+        const playPromise = targetAudio.play();
+        if (playPromise && typeof playPromise.then === "function") {
+          playPromise
+            .then(() => {
+              if (runId !== myRunId) {
+                targetAudio.pause();
+                return;
+              }
+              rafId = scheduleFrame(tick);
+            })
+            .catch(() => {
+              if (runId === myRunId) {
+                stop("error");
+              }
+            });
+        } else {
+          rafId = scheduleFrame(tick);
+        }
+      };
+
+      const needsMetadata =
+        typeof targetAudio.readyState === "number" &&
+        targetAudio.readyState < 1 &&
+        step.range.startMs > 0;
+
+      const onLoadedMetadata = () => {
+        targetAudio.removeEventListener("loadedmetadata", onLoadedMetadata);
+        targetAudio.removeEventListener("error", onMetadataError);
+        seekAndPlay();
+      };
+      const onMetadataError = () => {
+        targetAudio.removeEventListener("loadedmetadata", onLoadedMetadata);
+        targetAudio.removeEventListener("error", onMetadataError);
+        if (runId === myRunId) {
+          stop("error");
+        }
+      };
+
+      targetAudio.addEventListener("ended", onEnded);
+      targetAudio.addEventListener("timeupdate", onTimeUpdate);
+      if (needsMetadata) {
+        targetAudio.addEventListener("loadedmetadata", onLoadedMetadata);
+        targetAudio.addEventListener("error", onMetadataError);
+      }
+      activeCleanup = () => {
+        targetAudio.removeEventListener("ended", onEnded);
+        targetAudio.removeEventListener("timeupdate", onTimeUpdate);
+        if (needsMetadata) {
+          targetAudio.removeEventListener("loadedmetadata", onLoadedMetadata);
+          targetAudio.removeEventListener("error", onMetadataError);
+        }
+      };
+
+      if (needsMetadata) {
+        updateTrackProgress(step.range.startMs);
       } else {
-        rafId = scheduleFrame(tick);
+        seekAndPlay();
       }
     };
 
@@ -513,8 +555,9 @@ export function ComparePanel({
     [activeWords, referenceWords],
   );
 
+  const { startMs: refStartMs, endMs: refEndMs } = referenceRange;
   const refWaveKey = referenceAudioUrl
-    ? `${referenceAudioUrl}:${referenceRange.startMs}:${referenceRange.endMs}`
+    ? `${referenceAudioUrl}:${refStartMs}:${refEndMs}`
     : null;
 
   // Waveform cho câu gốc
@@ -522,7 +565,11 @@ export function ComparePanel({
     if (!referenceAudioUrl || !refWaveKey) return;
     let cancelled = false;
 
-    void loadAudioWaveformPeaks(referenceAudioUrl, referenceRange, DEFAULT_WAVEFORM_BARS).then(
+    void loadAudioWaveformPeaks(
+      referenceAudioUrl,
+      { startMs: refStartMs, endMs: refEndMs },
+      DEFAULT_WAVEFORM_BARS,
+    ).then(
       ({ peaks, durationMs }) => {
         if (cancelled) return;
         setRefWaveResult({ key: refWaveKey, peaks, durationMs });
@@ -532,7 +579,7 @@ export function ComparePanel({
     return () => {
       cancelled = true;
     };
-  }, [referenceAudioUrl, refWaveKey, referenceRange]);
+  }, [referenceAudioUrl, refWaveKey, refStartMs, refEndMs]);
 
   const refPeaks =
     refWaveKey && refWaveResult?.key === refWaveKey ? refWaveResult.peaks : fallbackPeaks;
@@ -540,9 +587,9 @@ export function ComparePanel({
     if (refWaveKey && refWaveResult?.key === refWaveKey && refWaveResult.durationMs !== null) {
       return refWaveResult.durationMs;
     }
-    const span = referenceRange.endMs - referenceRange.startMs;
+    const span = refEndMs - refStartMs;
     return Number.isFinite(span) && span > 0 ? Math.round(span) : null;
-  }, [refWaveKey, refWaveResult, referenceRange]);
+  }, [refWaveKey, refWaveResult, refStartMs, refEndMs]);
 
   const latestSyncPeaks = useMemo(() => {
     if (effectiveSource !== "latest" || !latestWavBytes) return null;
@@ -598,14 +645,16 @@ export function ComparePanel({
       if (w.endMs !== null && w.endMs > maxEnd) maxEnd = w.endMs;
     }
     if (maxEnd > 0) return Math.round(maxEnd);
-    return latestResult.audioSeconds > 0 ? Math.round(latestResult.audioSeconds * 1000) : null;
+    return effectiveSource === "latest" && latestResult.audioSeconds > 0
+      ? Math.round(latestResult.audioSeconds * 1000)
+      : null;
   }, [
     activeUserAudioUrl,
     metadataUserDuration,
     userWaveResult,
     effectiveSource,
     activeWords,
-    latestResult.audioSeconds,
+    latestResult,
   ]);
 
   const userUrlRef = useRef(activeUserAudioUrl);
