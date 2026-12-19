@@ -27,7 +27,7 @@ afterEach(async () => {
 });
 
 describe("đường dẫn object", () => {
-  it.each(["a/v1/audio.m4a", "a/v1/lesson.json", "slug/v2/video.mp4"])("nhận %s trong lessons", (p) => expect(isValidObjectPath("lessons", p)).toBe(true));
+  it.each(["a/v1/audio.m4a", "a/v1/lesson.json", "slug/v2/video.mp4", "error-rules/missing-final-s/d1-1234567890.mp3"])("nhận %s trong lessons", (p) => expect(isValidObjectPath("lessons", p)).toBe(true));
   it.each(["../x.m4a", "a/../b.m4a", "a//b.m4a", "/a.m4a", ".hidden/a.m4a", "a/.a.m4a", "a/b.wav", "a/b.exe", "a\\b.m4a", "a/b c.m4a"])("từ chối %s trong lessons", (p) => expect(isValidObjectPath("lessons", p)).toBe(false));
   it("recordings chỉ nhận wav", () => {
     expect(isValidObjectPath("recordings", "u/a.wav")).toBe(true);
