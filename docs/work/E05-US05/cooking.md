@@ -1,6 +1,6 @@
 ---
 id: E05-US05
-status: approved
+status: implemented
 implementer: antigravity-subagent
 updated: 2026-12-19
 ---
@@ -149,7 +149,7 @@ Wireframe (375 px):
 
 ### Bước 1 — Migration DB & pgTAP test
 
-- [ ] Xong
+- [x] Xong
 - **File:** `db/migrations/20261219213000_speech_recordings_retention.sql` (tạo), `db/tests/17_speech_recordings_retention.test.sql` (tạo)
 - **Làm gì:**
   - Tạo migration đúng SQL ở mục 4.
@@ -163,7 +163,7 @@ Wireframe (375 px):
 
 ### Bước 2 — Server lưu & tải bản ghi `first` / `best`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/lib/scoring/types.ts` (sửa), `src/lib/scoring/recordings.ts` (tạo), `src/lib/scoring/recordings.test.ts` (tạo), `src/app/api/speech-assess/route.ts` (sửa), `src/app/api/speech-assess/route.test.ts` (sửa), `src/lib/scoring/client.ts` (sửa), `src/features/player/data.ts` (sửa)
 - **Tạo ra:**
   - `src/lib/scoring/recordings.ts`:
@@ -191,7 +191,7 @@ Wireframe (375 px):
 
 ### Bước 3 — Module thuần `waveform.ts` và `compare.ts`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/shadowing/waveform.ts` (tạo), `src/features/shadowing/waveform.test.ts` (tạo), `src/features/shadowing/compare.ts` (tạo), `src/features/shadowing/compare.test.ts` (tạo)
 - **Tạo ra:**
   - `src/features/shadowing/waveform.ts`:
@@ -215,7 +215,7 @@ Wireframe (375 px):
 
 ### Bước 4 — Copy tiếng Việt & Component `ComparePanel`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/content/shadowing.ts` (sửa), `src/features/shadowing/components/compare-panel.tsx` (tạo), `src/features/shadowing/components/compare-panel.test.tsx` (tạo)
 - **Dùng:** `waveform.ts`, `compare.ts`, `matchReferenceWords` + `classifyWordByThreshold` (`src/features/scoring/feedback.ts`).
 - **Tạo ra:**
@@ -246,7 +246,7 @@ Wireframe (375 px):
 
 ### Bước 5 — Tích hợp vào `RepeatSession`, `ShadowingStep`, `LessonFlow` và trang học
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/shadowing/components/repeat-session.tsx` (sửa), `src/features/shadowing/components/repeat-session.test.tsx` (sửa), `src/features/shadowing/components/shadowing-step.tsx` (sửa), `src/features/listening/components/lesson-flow.tsx` (sửa), `src/app/(app)/lesson/[slug]/learn/page.tsx` (sửa)
 - **Làm gì:**
   - Trong `createRepeatController` (`repeat-session.tsx`):
