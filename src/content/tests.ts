@@ -4,6 +4,7 @@ export const testsCopy = {
     gaps: "Điền từ",
     dictation: "Chép chính tả",
     summary: "Tóm tắt",
+    result: "Kết quả",
   },
   partNav: "Các phần của bài test",
   soon: "Sắp có",
@@ -133,4 +134,54 @@ export const testsCopy = {
   summarySampleHint:
     "Đọc nhận xét và bản sửa nhẹ trước khi mở bài mẫu để nhớ lâu hơn.",
   summaryRewrite: "Viết lại",
+  result: {
+    heading: "Kết quả bài nghe",
+    overallLabel: "Điểm nghe tổng",
+    firstLabel: "Lần đầu",
+    bestLabel: "Cao nhất",
+    attemptLabel: (n: number) => `Lần ${n}`,
+    skipped: "Bỏ qua",
+    weightHint:
+      "Trọng số: Trắc nghiệm 25% · Điền từ 25% · Chép chính tả 30% · Tóm tắt 20% (phần bỏ qua không tính).",
+    viewResultCta: "Xem kết quả bài nghe",
+    finalizing: "Đang tổng hợp kết quả…",
+    finalizeError: "Chưa tổng hợp được kết quả. Thử lại nhé.",
+    pendingNotice: "Bạn vừa hoàn thành phần mới — bấm để cập nhật kết quả bài nghe.",
+    emptyTitle: "Chưa có kết quả bài nghe",
+    emptyBody:
+      "Hoàn thành ít nhất một phần bài test để xem điểm tổng và các câu bạn nghe sót.",
+    emptyAction: "Làm bài trắc nghiệm",
+    errorStatsHeading: "Nhóm lỗi so với trung bình gần đây",
+    recentBaseline: (n: number) => `So với trung bình ${n} bài gần nhất`,
+    noRecentBaseline:
+      "Chưa có dữ liệu các bài trước — hoàn thành thêm bài để so sánh.",
+    errorCount: (n: number) => `${n} lỗi`,
+    avgCount: (n: number) => `TB ${n}`,
+    trends: {
+      better: "Ít lỗi hơn",
+      worse: "Nhiều lỗi hơn",
+      same: "Tương đương",
+      none: "Bài đầu tiên",
+    },
+    errorGroups: {
+      "final-sound": "Âm cuối",
+      "weak-form": "Từ đọc yếu / chức năng",
+      linking: "Nối âm",
+      "number-name": "Số / Tên riêng",
+      "word-miss": "Nghe sót / sai từ",
+    },
+    missedHeading: "Câu bạn nghe sót",
+    missedSub:
+      "Tối đa 5 câu cần nghe lại nhất — đã được đánh dấu ưu tiên cho bước Shadowing.",
+    missedEmpty: "Tuyệt vời — không có câu nào bị nghe sót ở lượt này.",
+    priorityBadge: "Ưu tiên shadowing",
+    replay: "Nghe lại",
+    stopReplay: "Dừng",
+    commuteSoon: "Nghe khi di chuyển · Sắp có",
+    toShadowing: "Sang shadowing",
+    retakeTest: "Làm lại bài test",
+    shadowPriorityHeading: "Câu ưu tiên từ bài test",
+    shadowPrioritySub:
+      "Những câu bạn nghe sót được đưa lên đầu để luyện shadowing trước.",
+  },
 } as const;

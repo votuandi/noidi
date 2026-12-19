@@ -6,7 +6,7 @@ import { ButtonLink } from "./button-link";
 import { LessonStatusBadge } from "./lesson-status-badge";
 import { StateNotice } from "./state-notice";
 
-const columns = ["lesson", "cefr", "accent", "duration", "status", "version", "updated"] as const;
+const columns = ["lesson", "cefr", "accent", "duration", "status", "avgScore", "version", "updated"] as const;
 function LessonTitle({ lesson }: { lesson: SystemLessonSummary }) {
   return <>
     <Link href={`/admin/lessons/system/${lesson.slug}`} className="inline-flex min-h-11 items-center font-semibold break-words text-ink hover:text-azure">{lesson.title}</Link>
@@ -28,6 +28,11 @@ export async function SystemLessonList({ status }: { status: LessonStatus | null
           <td className="px-4 py-3 align-middle">{lesson.accent}</td>
           <td className="px-4 py-3 align-middle">{formatDurationMs(lesson.duration_ms)}</td>
           <td className="px-4 py-3 align-middle"><LessonStatusBadge status={lesson.status} /></td>
+          <td className="px-4 py-3 align-middle text-sm tabular-nums text-ink">
+            {lesson.avgScore !== null && lesson.learnerCount > 0
+              ? adminCopy.review.listeningStats.scoreWithLearners(lesson.avgScore, lesson.learnerCount)
+              : "—"}
+          </td>
           <td className="px-4 py-3 align-middle">{adminCopy.review.version(lesson.version)}</td>
           <td className="px-4 py-3 align-middle"><time dateTime={lesson.updated_at}>{formatAdminDate(lesson.updated_at)}</time></td>
         </tr>)}</tbody>
@@ -36,7 +41,14 @@ export async function SystemLessonList({ status }: { status: LessonStatus | null
     <ul className="flex flex-col gap-3 md:hidden">{result.data.map((lesson) => <li key={lesson.id} className="rounded-2xl border border-ink/10 p-4">
       <LessonTitle lesson={lesson} />
       <p className="text-sm text-ink-soft">{[lesson.cefr, lesson.accent, formatDurationMs(lesson.duration_ms), adminCopy.review.version(lesson.version)].join(adminCopy.separator)}</p>
-      <div className="mt-2"><LessonStatusBadge status={lesson.status} /></div>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <LessonStatusBadge status={lesson.status} />
+        {lesson.avgScore !== null && lesson.learnerCount > 0 ? (
+          <span className="text-xs font-medium text-ink-soft tabular-nums">
+            {adminCopy.review.columns.avgScore}: {adminCopy.review.listeningStats.scoreWithLearners(lesson.avgScore, lesson.learnerCount)}
+          </span>
+        ) : null}
+      </div>
     </li>)}</ul>
   </>;
 }
