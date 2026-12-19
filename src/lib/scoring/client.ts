@@ -1,6 +1,7 @@
 import {
   ScoringError,
   type AssessOptions,
+  type AssessPersistContext,
   type AssessmentResult,
   type PronunciationAdapter,
   type SpeechProviderName,
@@ -201,11 +202,24 @@ export function createClientScoringAdapter(opts?: {
     referenceText: string,
     locale: string,
     signal: AbortSignal,
+    persist?: AssessPersistContext,
   ): Promise<Response> {
     const form = new FormData();
     form.set("audio", toAudioBlob(audio), "recording.wav");
     form.set("referenceText", referenceText);
     form.set("locale", locale);
+    if (persist) {
+      form.set("persist", "1");
+      form.set("lessonSlug", persist.lessonSlug);
+      form.set("segmentId", persist.segmentId);
+      form.set("mode", persist.mode);
+      if (typeof persist.chunkIndex === "number") {
+        form.set("chunkIndex", String(persist.chunkIndex));
+      }
+      if (typeof persist.chunkTotal === "number") {
+        form.set("chunkTotal", String(persist.chunkTotal));
+      }
+    }
 
     return fetchFn("/api/speech-assess", {
       method: "POST",
@@ -256,7 +270,7 @@ export function createClientScoringAdapter(opts?: {
         let token = await ensureToken(signal);
         let res: Response;
         try {
-          res = await sendAssess(token, audio, referenceText, locale, signal);
+          res = await sendAssess(token, audio, referenceText, locale, signal, options?.persist);
         } catch (err) {
           if (didTimeout() || (err instanceof Error && err.name === "TimeoutError")) {
             throw new ScoringError(
@@ -276,7 +290,7 @@ export function createClientScoringAdapter(opts?: {
           cachedToken = null;
           token = await ensureToken(signal);
           try {
-            res = await sendAssess(token, audio, referenceText, locale, signal);
+            res = await sendAssess(token, audio, referenceText, locale, signal, options?.persist);
           } catch (err) {
             if (didTimeout() || (err instanceof Error && err.name === "TimeoutError")) {
               throw new ScoringError(
@@ -307,6 +321,14 @@ export function createClientScoringAdapter(opts?: {
         if (quota) lastQuota = quota;
 
         if (res.status === 429) {
+          if (body?.code === "rate_limited") {
+            throw new ScoringError(
+              "provider_error",
+              body?.message ||
+                "Đang có một lượt chấm phát âm khác đang xử lý. Vui lòng thử lại sau vài giây.",
+              { status: 429 },
+            );
+          }
           throw new ScoringError(
             "quota_exceeded",
             body?.message ||

@@ -37,6 +37,7 @@ def build_lesson(folder, brief, script, transcript, annotations, tests, issues):
         segments.append(dict({k:line[k] for k in ('id','speaker','startMs','endMs','text')},vi=a['vi'],words=words,shadow=line['id'] in tests['shadow']))
     by_id={s['id']:s for s in segments}
     packed_tests={p:deepcopy(tests[p]) for p in ('mcq','gaps','dictation','summary')}
+    packed_tests['shadow']=list(tests['shadow'])
     for q in packed_tests['mcq']:
         q.pop('evidence',None);q.update(startMs=by_id[q['segmentId']]['startMs'],endMs=by_id[q['segmentId']]['endMs'])
         exp=q.get('explanation')

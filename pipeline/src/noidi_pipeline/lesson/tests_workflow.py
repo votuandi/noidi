@@ -133,9 +133,6 @@ def apply_tests_edits(tests,transcript,edits):
     except (ValueError,TypeError,KeyError,AttributeError):
         raise ValueError('Dữ liệu bài test không hợp lệ.') from None
     result=deepcopy(tests)
-    # Shadowing always follows the lesson's sentence order.
-    order={l['id']:i for i,l in enumerate(transcript['lines'])}
-    edits['shadow'].sort(key=order.__getitem__)
     for p in PARTS:
         if edits[p]!=tests[p]:result['manual'][p]=True
         result[p]=edits[p]

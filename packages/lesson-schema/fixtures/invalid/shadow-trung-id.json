@@ -1,0 +1,7 @@
+{
+  "description": "tests.shadow không được chứa ID câu trùng lặp",
+  "base": "standup-delay-b1.json",
+  "set": { "/tests/shadow": ["s1", "s2", "s1"] },
+  "remove": [],
+  "expectedErrorPath": "/tests/shadow"
+}

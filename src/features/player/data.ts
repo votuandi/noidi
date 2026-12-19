@@ -18,6 +18,7 @@ import {
   type SummaryPublic,
 } from "../tests/summary";
 import { sortCards, vocabFromPayload, type VocabCard } from "../vocab/cards";
+import { extractShadowSegmentIds } from "../shadowing/queue";
 import "server-only";
 import { withUser } from "@/lib/db";
 import { lessonMediaUrl } from "@/lib/storage/objects";
@@ -103,6 +104,7 @@ type LearnResult =
       summaryRemainingToday: number;
       firstRating: number | null;
       listeningResult: ListeningResultPayload;
+      shadowSegmentIds: string[];
     }
   | { kind: "not-found" }
   | { kind: "error" };
@@ -259,6 +261,7 @@ export async function getLearnLesson(userId: string, slug: string): Promise<Lear
         summaryRemainingToday,
         firstRating: first?.self_rating ?? null,
         listeningResult,
+        shadowSegmentIds: extractShadowSegmentIds(content?.payload),
         lesson: {
           slug: lesson.slug,
           title: lesson.title,

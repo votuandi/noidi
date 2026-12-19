@@ -1,6 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useState, type ReactNode } from "react";
+import { ArrowDown, ArrowUp } from "lucide-react";
 import { saveTests, startTests } from "@/app/admin/lessons/actions";
 import { Button } from "@/components/ui/button";
 import { buttonBase, buttonTones } from "@/components/ui/button-tones";
@@ -218,11 +219,66 @@ function SummarySection({ value, onChange, segments, issues, editable }: Section
 }
 
 function ShadowSection({ value, onChange, segments, issues, editable }: SectionProps<"shadow">) {
-  const toggle = (id: string, on: boolean) => onChange(segments.map((s) => s.id).filter((x) => x === id ? on : value.includes(x)));
+  const byId = new Map(segments.map((s) => [s.id, s]));
+  const toggle = (id: string, on: boolean) => {
+    if (on) {
+      if (!value.includes(id)) onChange([...value, id]);
+    } else {
+      onChange(value.filter((x) => x !== id));
+    }
+  };
+  const move = (index: number, delta: -1 | 1) => {
+    const target = index + delta;
+    if (target < 0 || target >= value.length) return;
+    const next = [...value];
+    [next[index], next[target]] = [next[target], next[index]];
+    onChange(next);
+  };
   return <section aria-labelledby="tests-shadow" className="flex flex-col gap-4"><Heading id="tests-shadow" part="shadow" issues={issues} editable={editable} />
-    <div className={`${card} flex flex-col`}>
-      {segments.map((s) => <label key={s.id} className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={value.includes(s.id)} disabled={!editable} className="size-5 shrink-0 accent-azure" onChange={(e) => toggle(s.id, e.target.checked)} /><span lang="en" className="text-base text-ink">{s.id} {s.text}</span></label>)}
-      <p className="mt-2 text-sm text-ink-soft">{copy.shadowCount(value.length)}</p>
+    <div className={`${card} flex flex-col gap-5 bg-white`}>
+      {value.length > 0 ? (
+        <div className="flex flex-col gap-2.5">
+          <h3 className="text-sm font-semibold text-ink">{copy.shadowOrderTitle}</h3>
+          <ol className="flex flex-col gap-2">
+            {value.map((id, index) => {
+              const seg = byId.get(id);
+              return (
+                <li key={id} className="flex items-center justify-between gap-3 rounded-xl border border-ink/10 bg-mist/40 px-3.5 py-2">
+                  <div className="flex min-w-0 items-baseline gap-2">
+                    <span className="text-sm font-bold text-ink-soft">{index + 1}.</span>
+                    <span className="shrink-0 font-mono text-xs font-semibold text-azure">{id}</span>
+                    <span lang="en" className="truncate text-sm text-ink">{seg?.text ?? ""}</span>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={!editable || index === 0}
+                      aria-label={copy.shadowMoveUp(id)}
+                      onClick={() => move(index, -1)}
+                      className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-ink/15 bg-mist/60 text-ink transition hover:bg-mist disabled:opacity-40"
+                    >
+                      <ArrowUp className="size-4" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!editable || index === value.length - 1}
+                      aria-label={copy.shadowMoveDown(id)}
+                      onClick={() => move(index, 1)}
+                      className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-ink/15 bg-mist/60 text-ink transition hover:bg-mist disabled:opacity-40"
+                    >
+                      <ArrowDown className="size-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      ) : null}
+      <div className="flex flex-col border-t border-ink/10 pt-3">
+        {segments.map((s) => <label key={s.id} className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={value.includes(s.id)} disabled={!editable} className="size-5 shrink-0 accent-azure" onChange={(e) => toggle(s.id, e.target.checked)} /><span lang="en" className="text-base text-ink">{s.id} {s.text}</span></label>)}
+        <p className="mt-2 text-sm text-ink-soft">{copy.shadowCount(value.length)}</p>
+      </div>
     </div></section>;
 }
 

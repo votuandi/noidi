@@ -166,3 +166,14 @@ def test_mcq_explanation_save_and_package(context,monkeypatch):
     assert validate_lesson(lesson)==[]
     assert lesson['tests']['mcq'][0]['explanation']=='Câu mở đầu nêu rõ kế hoạch công việc.'
     assert 'explanation' not in lesson['tests']['mcq'][1]
+
+
+def test_shadow_order_preserved(context):
+    _, _, transcript, _ = context
+    tests = generate(context)
+    custom_order = ['s3', 's1', 's5', 's2', 's4']
+    edits = {p: deepcopy(tests[p]) for p in PARTS}
+    edits['shadow'] = list(custom_order)
+    updated = apply_tests_edits(tests, transcript, edits)
+    assert updated['shadow'] == custom_order
+    assert updated['manual']['shadow'] is True

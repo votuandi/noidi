@@ -29,6 +29,7 @@ export interface AssessmentResult {
   words: WordScore[];
   latencyMs: number;
   audioSeconds: number;
+  attemptId?: string;
 }
 
 export interface SpeechQuota {
@@ -38,9 +39,18 @@ export interface SpeechQuota {
   exceeded: boolean;
 }
 
+export interface AssessPersistContext {
+  lessonSlug: string;
+  segmentId: string;
+  mode: "repeat";
+  chunkIndex?: number;
+  chunkTotal?: number;
+}
+
 export interface AssessOptions {
   signal?: AbortSignal;
   timeoutMs?: number;
+  persist?: AssessPersistContext;
 }
 
 export interface PronunciationAdapter {

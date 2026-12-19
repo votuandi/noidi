@@ -529,6 +529,16 @@
         },
         "summary": {
           "$ref": "#/definitions/Summary"
+        },
+        "shadow": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/definitions/SegmentId"
+          },
+          "description": "Thứ tự câu shadowing trọng tâm"
         }
       }
     },
