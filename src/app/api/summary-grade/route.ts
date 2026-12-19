@@ -4,6 +4,10 @@ import { withUser } from "@/lib/db";
 import { resolveAppOrigin } from "../../../lib/auth/origin";
 import { readLimited } from "../../../lib/http/read-limited";
 import { segmentsFromPayload } from "../../../features/player/controls";
+import {
+  getActiveSummaryLlmConfig,
+  recordSummaryGradeLog,
+} from "../../../features/admin/ai-settings";
 import { createInFlightCoordinator } from "../../../features/vocab/lookup-provider";
 import {
   fullSummaryFrom,
@@ -187,14 +191,32 @@ export async function POST(request: Request): Promise<Response> {
       return preflight.response;
     }
 
+    const activeConfig = await getActiveSummaryLlmConfig();
     const graded = await gradeSummaryWithLlm({
       summary: preflight.summary,
       transcript: preflight.transcript,
       lang: body.lang,
       text: body.text,
+      provider: activeConfig?.provider,
+      model: activeConfig?.model,
     });
 
-    if (!graded.ok) {
+    if (graded.ok) {
+      await recordSummaryGradeLog({
+        provider: graded.provider ?? activeConfig?.provider ?? "anthropic",
+        model: graded.modelName ?? activeConfig?.model ?? graded.model,
+        status: "ok",
+        latencyMs: graded.latencyMs,
+        attempts: graded.attempts,
+      });
+    } else {
+      await recordSummaryGradeLog({
+        provider: graded.provider ?? activeConfig?.provider ?? "anthropic",
+        model: graded.model ?? activeConfig?.model ?? "unknown",
+        status: graded.errorKind ?? (graded.code === "unavailable" ? "unavailable" : "upstream_error"),
+        latencyMs: graded.latencyMs ?? 0,
+        attempts: graded.attempts,
+      });
       const status = graded.code === "unavailable" ? 503 : 502;
       return jsonReply({ code: graded.code, message: graded.message }, status);
     }

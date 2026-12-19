@@ -291,4 +291,73 @@ describe("buildSummaryPrompt & gradeSummaryWithLlm", () => {
       expect(res.model).toBe("fake:fake");
     }
   });
+
+  it("supports provider and model overrides and returns errorKind and latencyMs on errors", async () => {
+    const okFetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      expect(body.model).toBe("gpt-4.1");
+      return new Response(
+        JSON.stringify({
+          output: [{ content: [{ type: "output_text", text: VALID_EN_LLM_JSON }] }],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+
+    const okRes = await gradeSummaryWithLlm({
+      summary: SAMPLE_SUMMARY,
+      transcript: "Login flow is done.",
+      lang: "en",
+      text: "The login flow is done and one bug fix is still pending before launch.",
+      provider: "openai",
+      model: "gpt-4.1",
+      env: { OPENAI_API_KEY: "sk-open-1", NOIDI_SUMMARY_PROVIDER: "anthropic" },
+      fetchImpl: okFetch as unknown as typeof fetch,
+    });
+    expect(okRes.ok).toBe(true);
+    if (okRes.ok) {
+      expect(okRes.model).toBe("openai:gpt-4.1");
+      expect(okRes.provider).toBe("openai");
+      expect(okRes.modelName).toBe("gpt-4.1");
+    }
+
+    const timeoutFetch = vi.fn(async () => {
+      const err = new Error("timeout");
+      err.name = "TimeoutError";
+      throw err;
+    });
+    const timeoutRes = await gradeSummaryWithLlm({
+      summary: SAMPLE_SUMMARY,
+      transcript: "Login flow is done.",
+      lang: "en",
+      text: "The login flow is done and one bug fix is still pending before launch.",
+      provider: "openai",
+      model: "gpt-4.1-mini",
+      env: { OPENAI_API_KEY: "sk-open-1" },
+      fetchImpl: timeoutFetch as unknown as typeof fetch,
+    });
+    expect(timeoutRes.ok).toBe(false);
+    if (!timeoutRes.ok) {
+      expect(timeoutRes.errorKind).toBe("timeout");
+      expect(timeoutRes.latencyMs).toBeGreaterThanOrEqual(0);
+      expect(timeoutRes.provider).toBe("openai");
+      expect(timeoutRes.model).toBe("gpt-4.1-mini");
+    }
+
+    const unavailRes = await gradeSummaryWithLlm({
+      summary: SAMPLE_SUMMARY,
+      transcript: "Login flow is done.",
+      lang: "en",
+      text: "The login flow is done and one bug fix is still pending before launch.",
+      provider: "openai",
+      model: "gpt-4.1-mini",
+      env: {},
+    });
+    expect(unavailRes.ok).toBe(false);
+    if (!unavailRes.ok) {
+      expect(unavailRes.code).toBe("unavailable");
+      expect(unavailRes.errorKind).toBe("unavailable");
+      expect(unavailRes.latencyMs).toBeGreaterThanOrEqual(0);
+    }
+  });
 });

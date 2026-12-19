@@ -2,6 +2,7 @@ import {
   completeJson,
   LlmClientError,
   type LlmJsonRequest,
+  type LlmProviderName,
 } from "../../lib/llm/providers";
 import { isValidLessonSlug } from "./mcq";
 
@@ -98,6 +99,12 @@ export type ParsedAdminSummaryGradeBody =
       wordCount?: number;
     };
 
+export type GradeSummaryErrorKind =
+  | "unavailable"
+  | "schema_error"
+  | "timeout"
+  | "upstream_error";
+
 export type GradeSummaryResult =
   | {
       ok: true;
@@ -105,14 +112,20 @@ export type GradeSummaryResult =
       rubric: SummaryRubric;
       feedback: SummaryFeedback;
       model: string;
+      provider: LlmProviderName;
+      modelName: string;
       latencyMs: number;
       attempts: number;
     }
   | {
       ok: false;
       code: "unavailable" | "grading_failed";
+      errorKind: GradeSummaryErrorKind;
       message: string;
+      latencyMs: number;
       attempts: number;
+      provider?: LlmProviderName;
+      model?: string;
     };
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -705,6 +718,8 @@ export async function gradeSummaryWithLlm(input: {
   transcript: string;
   lang: SummaryLang;
   text: string;
+  provider?: LlmProviderName;
+  model?: string;
   env?: Record<string, string | undefined>;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
@@ -721,6 +736,8 @@ export async function gradeSummaryWithLlm(input: {
     });
 
   let lastReason = "invalid_schema";
+  let lastProvider: LlmProviderName | undefined = input.provider;
+  let lastModel: string | undefined = input.model;
 
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     const remainingMs = deadline - Date.now();
@@ -728,9 +745,13 @@ export async function gradeSummaryWithLlm(input: {
       return {
         ok: false,
         code: "grading_failed",
+        errorKind: "schema_error",
         message:
           "AI chưa trả về kết quả hợp lệ. Bạn thử nộp lại sau ít giây nhé — lượt này không bị trừ.",
+        latencyMs: Date.now() - startedAt,
         attempts: 1,
+        provider: lastProvider,
+        model: lastModel,
       };
     }
 
@@ -755,10 +776,15 @@ export async function gradeSummaryWithLlm(input: {
 
     try {
       const response = await completeJson(req, {
+        provider: input.provider,
+        model: input.model,
         env: input.env,
         fetchImpl: input.fetchImpl,
         fakeResponder,
       });
+
+      lastProvider = response.provider;
+      lastModel = response.model;
 
       const evaluated = parseAndComputeRubric(response.rawText, input.summary, input.lang);
       if (evaluated.ok) {
@@ -768,6 +794,8 @@ export async function gradeSummaryWithLlm(input: {
           rubric: evaluated.rubric,
           feedback: evaluated.feedback,
           model: response.modelId,
+          provider: response.provider,
+          modelName: response.model,
           latencyMs: Date.now() - startedAt,
           attempts: attempt,
         };
@@ -779,17 +807,38 @@ export async function gradeSummaryWithLlm(input: {
           return {
             ok: false,
             code: "unavailable",
+            errorKind: "unavailable",
             message: error.message,
+            latencyMs: Date.now() - startedAt,
             attempts: attempt,
+            provider: lastProvider,
+            model: lastModel,
+          };
+        }
+        if (error.code === "timeout") {
+          return {
+            ok: false,
+            code: "grading_failed",
+            errorKind: "timeout",
+            message:
+              "Hệ thống chấm tóm tắt đang bận. Bạn thử nộp lại sau ít giây nhé — lượt này không bị trừ.",
+            latencyMs: Date.now() - startedAt,
+            attempts: attempt,
+            provider: lastProvider,
+            model: lastModel,
           };
         }
       }
       return {
         ok: false,
         code: "grading_failed",
+        errorKind: "upstream_error",
         message:
           "Hệ thống chấm tóm tắt đang bận. Bạn thử nộp lại sau ít giây nhé — lượt này không bị trừ.",
+        latencyMs: Date.now() - startedAt,
         attempts: attempt,
+        provider: lastProvider,
+        model: lastModel,
       };
     }
   }
@@ -797,8 +846,12 @@ export async function gradeSummaryWithLlm(input: {
   return {
     ok: false,
     code: "grading_failed",
+    errorKind: "schema_error",
     message:
       "AI chưa trả về kết quả hợp lệ. Bạn thử nộp lại sau ít giây nhé — lượt này không bị trừ.",
+    latencyMs: Date.now() - startedAt,
     attempts: 2,
+    provider: lastProvider,
+    model: lastModel,
   };
 }

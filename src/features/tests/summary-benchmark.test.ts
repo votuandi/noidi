@@ -40,4 +40,25 @@ describe("summary-benchmark dataset & runner", () => {
       expect(r.maxScore).toBeLessThan(80);
     }
   });
+
+  it("supports concurrency, provider/model override, onCaseDone callback, and preserves case order", async () => {
+    const { cases } = loadDefaultBenchmark();
+    const progressCalls: Array<[number, number]> = [];
+
+    const report = await runSummaryBenchmark({
+      runsPerCase: 3,
+      provider: "fake",
+      model: "fake",
+      concurrency: 4,
+      env: { NOIDI_LLM_FAKE: "1" },
+      onCaseDone: (done, total) => {
+        progressCalls.push([done, total]);
+      },
+    });
+
+    expect(progressCalls).toHaveLength(20);
+    expect(progressCalls[progressCalls.length - 1]).toEqual([20, 20]);
+    expect(report.results.map((r) => r.id)).toEqual(cases.map((c) => c.id));
+    expect(report.passed).toBe(true);
+  });
 });

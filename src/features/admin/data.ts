@@ -21,6 +21,7 @@ import type { AnnotateRunEntry, AudioRunEntry, Report, ScriptRunEntry, TestsRunE
 import { parseTestsCheck } from "./tests-state";
 import type { BriefInput } from "./pipeline/types";
 import { pipelineEnabled } from "./pipeline/flag";
+import { applyContentAiDefaults, getActiveContentAiDefaults } from "./ai-settings";
 import { contentRoot, getPipelineOptions, getVoiceOptions, runPipeline } from "./pipeline/run";
 import { cache } from "react";
 import { requireAdmin } from "@/lib/auth/session";
@@ -149,10 +150,21 @@ export async function getMonitoringLinks() {
 }
 
 
+async function withContentAiDefaults(
+  options: Awaited<ReturnType<typeof getPipelineOptions>> | null,
+) {
+  if (!options || !options.ok) return options;
+  const defaults = await getActiveContentAiDefaults();
+  return { ok: true as const, ...applyContentAiDefaults(options, defaults) };
+}
+
 export async function getPipelineContext(path: string) {
   await requireAdmin(path);
   const enabled = pipelineEnabled();
-  return { enabled, options: enabled ? await getPipelineOptions() : null };
+  return {
+    enabled,
+    options: enabled ? await withContentAiDefaults(await getPipelineOptions()) : null,
+  };
 }
 
 
@@ -221,10 +233,11 @@ export async function getCaptionsTab(slug: string) {
   if (!isValidSlug(slug)) return { lesson: { kind: "not-found" as const }, active: null, history: [], audio: null,
     audioState: "missing" as const, annotations: null, annotationState: "missing" as const, options: null, enabled };
   const root = contentRoot(), folder = path.join(root, slug);
-  const [lesson, runs, transcript, raw, options] = await Promise.all([
+  const [lesson, runs, transcript, raw, rawOptions] = await Promise.all([
     getProductionLesson(slug), readRunState(root, slug, "annotate"), audioJson(path.join(folder, "audio/transcript.json")),
     audioJson(path.join(folder, "annotations.json")), enabled ? getPipelineOptions() : Promise.resolve(null),
   ]);
+  const options = await withContentAiDefaults(rawOptions);
   const audio = parseAudioTranscript(transcript), annotations = parseAnnotations(raw);
   return { lesson, active: runs.active, history: runs.history.filter((r): r is AnnotateRunEntry => r.kind === "annotate"),
     audio, audioState: lesson.kind === "ok" ? lesson.data.audio : "missing" as const, annotations,
@@ -238,11 +251,12 @@ export async function getTestsTab(slug: string) {
     audioUrl: null as string | null, durationMs: 0, annotationsVi: {} as Record<string, string>,
     captionsState: "missing" as const, check: null, options: null, enabled };
   const root = contentRoot(), folder = path.join(root, slug);
-  const [lesson, runs, transcript, rawAnnotations, options] = await Promise.all([
+  const [lesson, runs, transcript, rawAnnotations, rawOptions] = await Promise.all([
     getProductionLesson(slug), readRunState(root, slug, "tests"), audioJson(path.join(folder, "audio/transcript.json")),
     audioJson(path.join(folder, "annotations.json")),
     enabled ? getPipelineOptions() : Promise.resolve(null),
   ]);
+  const options = await withContentAiDefaults(rawOptions);
   const parsedAudio = parseAudioTranscript(transcript);
   const parsedAnnotations = parseAnnotations(rawAnnotations);
   const annotationsVi: Record<string, string> = {};

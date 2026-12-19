@@ -6,10 +6,16 @@ const mock = vi.hoisted(() => ({
   one: vi.fn(),
   query: vi.fn(),
   gradeSummaryWithLlm: vi.fn(),
+  getActiveSummaryLlmConfig: vi.fn(),
+  recordSummaryGradeLog: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/session", () => ({ getCurrentUser: mock.getCurrentUser }));
 vi.mock("@/lib/db", () => ({ withUser: mock.withUser }));
+vi.mock("../../../features/admin/ai-settings", () => ({
+  getActiveSummaryLlmConfig: mock.getActiveSummaryLlmConfig,
+  recordSummaryGradeLog: mock.recordSummaryGradeLog,
+}));
 vi.mock("../../../features/tests/summary", async () => {
   const actual = await vi.importActual<typeof import("../../../features/tests/summary")>(
     "../../../features/tests/summary",
@@ -92,6 +98,8 @@ const FAKE_GRADED = {
     lightEdit: "The developer finished the login flow yesterday, and testing takes two extra days.",
   },
   model: "anthropic:claude-sonnet-4-5",
+  provider: "anthropic" as const,
+  modelName: "claude-sonnet-4-5",
   latencyMs: 420,
   attempts: 1,
 };
@@ -127,6 +135,11 @@ beforeEach(() => {
   );
   mock.query.mockResolvedValue({ rows: [] });
   mock.gradeSummaryWithLlm.mockResolvedValue(FAKE_GRADED);
+  mock.getActiveSummaryLlmConfig.mockResolvedValue({
+    provider: "anthropic",
+    model: "claude-sonnet-4-5",
+  });
+  mock.recordSummaryGradeLog.mockResolvedValue(undefined);
 });
 
 describe("POST /api/summary-grade", () => {
@@ -172,6 +185,43 @@ describe("POST /api/summary-grade", () => {
     const [sql, params] = mock.query.mock.calls[0];
     expect(sql).toContain("insert into public.summary_attempt");
     expect(params[7]).toBe("anthropic:claude-sonnet-4-5");
+
+    expect(mock.recordSummaryGradeLog).toHaveBeenCalledTimes(1);
+    const logArg = mock.recordSummaryGradeLog.mock.calls[0][0];
+    expect(logArg).toEqual({
+      provider: "anthropic",
+      model: "claude-sonnet-4-5",
+      status: "ok",
+      latencyMs: 420,
+      attempts: 1,
+    });
+    expect("text" in logArg).toBe(false);
+    expect("userId" in logArg).toBe(false);
+  });
+
+  it("uses active summary model from ai_setting and stores it in summary_attempt.model", async () => {
+    setupDbForSuccess(1);
+    mock.getActiveSummaryLlmConfig.mockResolvedValueOnce({
+      provider: "openai",
+      model: "gpt-4.1-mini",
+    });
+    mock.gradeSummaryWithLlm.mockResolvedValueOnce({
+      ...FAKE_GRADED,
+      provider: "openai",
+      modelName: "gpt-4.1-mini",
+      model: "openai:gpt-4.1-mini",
+    });
+
+    const res = await POST(makeRequest());
+    expect(res.status).toBe(200);
+    expect(mock.gradeSummaryWithLlm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider: "openai",
+        model: "gpt-4.1-mini",
+      }),
+    );
+    const [, params] = mock.query.mock.calls[0];
+    expect(params[7]).toBe("openai:gpt-4.1-mini");
   });
 
   it("blocks 11th attempt with 429 daily_limit without calling LLM", async () => {
@@ -196,8 +246,12 @@ describe("POST /api/summary-grade", () => {
     mock.gradeSummaryWithLlm.mockResolvedValueOnce({
       ok: false,
       code: "grading_failed",
+      errorKind: "schema_error",
       message: "AI chưa trả về kết quả hợp lệ.",
+      latencyMs: 510,
       attempts: 2,
+      provider: "anthropic",
+      model: "claude-sonnet-4-5",
     });
 
     const res = await POST(makeRequest());
@@ -205,6 +259,13 @@ describe("POST /api/summary-grade", () => {
     const data = await res.json();
     expect(data.code).toBe("grading_failed");
     expect(mock.query).not.toHaveBeenCalled();
+    expect(mock.recordSummaryGradeLog).toHaveBeenCalledWith({
+      provider: "anthropic",
+      model: "claude-sonnet-4-5",
+      status: "schema_error",
+      latencyMs: 510,
+      attempts: 2,
+    });
   });
 
   it("rejects concurrent request from same user with 429 in_flight", async () => {

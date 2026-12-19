@@ -16,6 +16,65 @@ export const DEFAULT_SUMMARY_MODELS: Record<LlmProviderName, string> = {
   fake: "fake",
 };
 
+export const DEFAULT_CONTENT_MODELS: Record<LlmProviderName, string> = {
+  anthropic: "claude-opus-5-5",
+  openai: "gpt-6.1-sol",
+  gemini: "gemini-3.5-flash",
+  fake: "fake",
+};
+
+export const SUGGESTED_SUMMARY_MODELS: Record<LlmProviderName, readonly string[]> = {
+  anthropic: ["claude-sonnet-4-5", "claude-haiku-4-5-20251001", "claude-opus-5-5"],
+  openai: ["gpt-4.1-mini", "gpt-4.1", "gpt-4o-mini"],
+  gemini: ["gemini-2.5-flash", "gemini-2.5-pro"],
+  fake: ["fake"],
+};
+
+export const SUGGESTED_CONTENT_MODELS: Record<LlmProviderName, readonly string[]> = {
+  anthropic: ["claude-opus-5-5", "claude-sonnet-4-5"],
+  openai: ["gpt-6.1-sol", "gpt-4.1"],
+  gemini: ["gemini-3.5-flash", "gemini-2.5-pro"],
+  fake: ["fake"],
+};
+
+export type AvailableAiProvider = {
+  name: LlmProviderName;
+  label: string;
+  defaultSummaryModel: string;
+  defaultContentModel: string;
+  suggestedSummaryModels: readonly string[];
+  suggestedContentModels: readonly string[];
+};
+
+const PROVIDER_LABELS: Record<LlmProviderName, string> = {
+  anthropic: "Anthropic (Claude)",
+  openai: "OpenAI (GPT)",
+  gemini: "Google (Gemini)",
+  fake: "Giả lập (Fake)",
+};
+
+export function listAvailableAiProviders(
+  env: Record<string, string | undefined> = process.env,
+): AvailableAiProvider[] {
+  const candidates: Array<{ name: LlmProviderName; available: boolean }> = [
+    { name: "anthropic", available: Boolean(env.ANTHROPIC_API_KEY?.trim()) },
+    { name: "openai", available: Boolean(env.OPENAI_API_KEY?.trim()) },
+    { name: "gemini", available: Boolean(env.GEMINI_API_KEY?.trim()) },
+    { name: "fake", available: env.NOIDI_LLM_FAKE === "1" },
+  ];
+
+  return candidates
+    .filter((item) => item.available)
+    .map(({ name }) => ({
+      name,
+      label: PROVIDER_LABELS[name],
+      defaultSummaryModel: DEFAULT_SUMMARY_MODELS[name],
+      defaultContentModel: DEFAULT_CONTENT_MODELS[name],
+      suggestedSummaryModels: SUGGESTED_SUMMARY_MODELS[name],
+      suggestedContentModels: SUGGESTED_CONTENT_MODELS[name],
+    }));
+}
+
 const DEFAULT_TIMEOUT_MS = 7500;
 
 function isProviderName(value: string): value is LlmProviderName {

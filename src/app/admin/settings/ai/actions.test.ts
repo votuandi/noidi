@@ -1,0 +1,321 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  requireAdmin: vi.fn(),
+  withUser: vi.fn(),
+  query: vi.fn(),
+  one: vi.fn(),
+  revalidatePath: vi.fn(),
+}));
+
+vi.mock("next/cache", () => ({
+  revalidatePath: mocks.revalidatePath,
+}));
+
+vi.mock("../../../../lib/auth/session", () => ({
+  requireAdmin: mocks.requireAdmin,
+}));
+
+vi.mock("../../../../lib/db/pool", () => ({
+  withUser: mocks.withUser,
+}));
+
+import {
+  activateSummaryModelAction,
+  saveContentAiSettingsAction,
+} from "./actions";
+
+const RUN_ID = "11111111-1111-4111-8111-111111111111";
+
+const origOpenAiKey = process.env.OPENAI_API_KEY;
+const origAnthropicKey = process.env.ANTHROPIC_API_KEY;
+
+function makeForm(entries: Record<string, string>): FormData {
+  const fd = new FormData();
+  for (const [k, v] of Object.entries(entries)) {
+    fd.set(k, v);
+  }
+  return fd;
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  process.env.OPENAI_API_KEY = "sk-open-1";
+  process.env.ANTHROPIC_API_KEY = "sk-ant-1";
+
+  mocks.requireAdmin.mockResolvedValue({
+    id: "admin-1",
+    email: "admin@noidi.vn",
+    isAdmin: true,
+  });
+  mocks.withUser.mockImplementation(
+    async (_user: unknown, fn: (db: { one: typeof mocks.one; query: typeof mocks.query }) => unknown) =>
+      fn({ one: mocks.one, query: mocks.query }),
+  );
+  mocks.query.mockResolvedValue([]);
+});
+
+afterEach(() => {
+  if (origOpenAiKey === undefined) delete process.env.OPENAI_API_KEY;
+  else process.env.OPENAI_API_KEY = origOpenAiKey;
+  if (origAnthropicKey === undefined) delete process.env.ANTHROPIC_API_KEY;
+  else process.env.ANTHROPIC_API_KEY = origAnthropicKey;
+});
+
+describe("saveContentAiSettingsAction", () => {
+  it("propagates requireAdmin redirect for non-admin callers", async () => {
+    mocks.requireAdmin.mockRejectedValueOnce(new Error("NEXT_REDIRECT"));
+    await expect(
+      saveContentAiSettingsAction(
+        { status: "idle" },
+        makeForm({
+          contentProvider: "openai",
+          contentModel: "gpt-6.1-sol",
+          contentEffort: "high",
+        }),
+      ),
+    ).rejects.toThrow("NEXT_REDIRECT");
+  });
+
+  it("rejects provider without key, invalid model, or invalid effort", async () => {
+    const noKey = await saveContentAiSettingsAction(
+      { status: "idle" },
+      makeForm({
+        contentProvider: "gemini",
+        contentModel: "gemini-3.5-flash",
+        contentEffort: "medium",
+      }),
+    );
+    expect(noKey.status).toBe("error");
+
+    const badModel = await saveContentAiSettingsAction(
+      { status: "idle" },
+      makeForm({
+        contentProvider: "openai",
+        contentModel: "bad model!!",
+        contentEffort: "medium",
+      }),
+    );
+    expect(badModel.status).toBe("error");
+
+    const badEffort = await saveContentAiSettingsAction(
+      { status: "idle" },
+      makeForm({
+        contentProvider: "openai",
+        contentModel: "gpt-6.1-sol",
+        contentEffort: "extreme",
+      }),
+    );
+    expect(badEffort.status).toBe("error");
+    expect(mocks.withUser).not.toHaveBeenCalled();
+  });
+
+  it("upserts ai_setting, logs content_default event, and revalidates /admin layout", async () => {
+    mocks.one.mockResolvedValueOnce(null);
+
+    const res = await saveContentAiSettingsAction(
+      { status: "idle" },
+      makeForm({
+        contentProvider: "openai",
+        contentModel: "gpt-6.1-sol",
+        contentEffort: "high",
+      }),
+    );
+
+    expect(res).toEqual({
+      status: "saved",
+      message: "Đã lưu cài đặt sinh nội dung.",
+    });
+    expect(mocks.query).toHaveBeenCalledTimes(2);
+    expect(String(mocks.query.mock.calls[0][0])).toContain("insert into public.ai_setting");
+    expect(String(mocks.query.mock.calls[1][0])).toContain("insert into public.ai_setting_event");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/admin", "layout");
+  });
+});
+
+describe("activateSummaryModelAction", () => {
+  it("propagates requireAdmin redirect for non-admin callers", async () => {
+    mocks.requireAdmin.mockRejectedValueOnce(new Error("NEXT_REDIRECT"));
+    await expect(
+      activateSummaryModelAction(
+        { status: "idle" },
+        makeForm({
+          summaryProvider: "openai",
+          summaryModel: "gpt-4.1-mini",
+          benchmarkRunId: RUN_ID,
+        }),
+      ),
+    ).rejects.toThrow("NEXT_REDIRECT");
+  });
+
+  it("rejects invalid UUID format without querying DB", async () => {
+    const res = await activateSummaryModelAction(
+      { status: "idle" },
+      makeForm({
+        summaryProvider: "openai",
+        summaryModel: "gpt-4.1-mini",
+        benchmarkRunId: "not-a-valid-uuid",
+      }),
+    );
+    expect(res.status).toBe("error");
+    expect(mocks.withUser).not.toHaveBeenCalled();
+  });
+
+  it("blocks activation when benchmark is missing, failed, running, mismatched, or not passed", async () => {
+    // 0. Missing benchmark (null)
+    mocks.one.mockResolvedValueOnce(null);
+    const missingRes = await activateSummaryModelAction(
+      { status: "idle" },
+      makeForm({
+        summaryProvider: "openai",
+        summaryModel: "gpt-4.1-mini",
+        benchmarkRunId: RUN_ID,
+      }),
+    );
+    expect(missingRes.status).toBe("error");
+    expect(mocks.query).not.toHaveBeenCalled();
+
+    // 0b. Failed benchmark
+    mocks.one.mockResolvedValueOnce({
+      id: RUN_ID,
+      provider: "openai",
+      model: "gpt-4.1-mini",
+      status: "failed",
+      passed: false,
+      max_diff: null,
+      schema_errors: 0,
+    });
+    const failedRes = await activateSummaryModelAction(
+      { status: "idle" },
+      makeForm({
+        summaryProvider: "openai",
+        summaryModel: "gpt-4.1-mini",
+        benchmarkRunId: RUN_ID,
+      }),
+    );
+    expect(failedRes.status).toBe("error");
+    expect(mocks.query).not.toHaveBeenCalled();
+
+    // 1. Running benchmark
+    mocks.one.mockResolvedValueOnce({
+      id: RUN_ID,
+      provider: "openai",
+      model: "gpt-4.1-mini",
+      status: "running",
+      passed: false,
+      max_diff: null,
+      schema_errors: 0,
+    });
+    const runningRes = await activateSummaryModelAction(
+      { status: "idle" },
+      makeForm({
+        summaryProvider: "openai",
+        summaryModel: "gpt-4.1-mini",
+        benchmarkRunId: RUN_ID,
+      }),
+    );
+    expect(runningRes.status).toBe("error");
+    expect(mocks.query).not.toHaveBeenCalled();
+
+    // 2. Model mismatch
+    mocks.one.mockResolvedValueOnce({
+      id: RUN_ID,
+      provider: "openai",
+      model: "gpt-4.1",
+      status: "completed",
+      passed: true,
+      max_diff: 1.5,
+      schema_errors: 0,
+    });
+    const mismatchRes = await activateSummaryModelAction(
+      { status: "idle" },
+      makeForm({
+        summaryProvider: "openai",
+        summaryModel: "gpt-4.1-mini",
+        benchmarkRunId: RUN_ID,
+      }),
+    );
+    expect(mismatchRes.status).toBe("error");
+
+    // 3. max_diff > 5
+    mocks.one.mockResolvedValueOnce({
+      id: RUN_ID,
+      provider: "openai",
+      model: "gpt-4.1-mini",
+      status: "completed",
+      passed: false,
+      max_diff: 6.5,
+      schema_errors: 0,
+    });
+    const diffRes = await activateSummaryModelAction(
+      { status: "idle" },
+      makeForm({
+        summaryProvider: "openai",
+        summaryModel: "gpt-4.1-mini",
+        benchmarkRunId: RUN_ID,
+      }),
+    );
+    expect(diffRes.status).toBe("error");
+
+    // 4. schema_errors > 0
+    mocks.one.mockResolvedValueOnce({
+      id: RUN_ID,
+      provider: "openai",
+      model: "gpt-4.1-mini",
+      status: "completed",
+      passed: false,
+      max_diff: 2.0,
+      schema_errors: 1,
+    });
+    const schemaRes = await activateSummaryModelAction(
+      { status: "idle" },
+      makeForm({
+        summaryProvider: "openai",
+        summaryModel: "gpt-4.1-mini",
+        benchmarkRunId: RUN_ID,
+      }),
+    );
+    expect(schemaRes.status).toBe("error");
+    expect(mocks.query).not.toHaveBeenCalled();
+  });
+
+  it("activates model and inserts summary_model event when benchmark passed", async () => {
+    mocks.one
+      .mockResolvedValueOnce({
+        id: RUN_ID,
+        provider: "openai",
+        model: "gpt-4.1-mini",
+        status: "completed",
+        passed: true,
+        max_diff: 2.0,
+        schema_errors: 0,
+      })
+      .mockResolvedValueOnce({
+        id: 1,
+        content_provider: "anthropic",
+        content_model: "claude-opus-5-5",
+        content_effort: "medium",
+        summary_provider: "anthropic",
+        summary_model: "claude-sonnet-4-5",
+      });
+
+    const res = await activateSummaryModelAction(
+      { status: "idle" },
+      makeForm({
+        summaryProvider: "openai",
+        summaryModel: "gpt-4.1-mini",
+        benchmarkRunId: RUN_ID,
+      }),
+    );
+
+    expect(res).toEqual({
+      status: "saved",
+      message: "Đã đổi model chấm tóm tắt.",
+    });
+    expect(mocks.query).toHaveBeenCalledTimes(2);
+    expect(String(mocks.query.mock.calls[0][0])).toContain("insert into public.ai_setting");
+    expect(String(mocks.query.mock.calls[1][0])).toContain("insert into public.ai_setting_event");
+    expect(mocks.query.mock.calls[1][1]).toContain(RUN_ID);
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/admin", "layout");
+  });
+});
