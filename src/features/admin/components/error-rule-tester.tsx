@@ -18,13 +18,50 @@ const t = copy.tester;
 
 type InputMode = "preset" | "json";
 
+const VALID_ERROR_TYPES = new Set(["none", "mispronunciation", "omission", "insertion"]);
+
 function parseAssessmentWords(raw: string): WordScore[] | null {
   try {
     const parsed = JSON.parse(raw) as unknown;
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
-    const words = (parsed as { words?: unknown }).words;
-    if (!Array.isArray(words)) return null;
-    return words as WordScore[];
+    const rawWords = (parsed as { words?: unknown }).words;
+    if (!Array.isArray(rawWords)) return null;
+
+    const normalized: WordScore[] = [];
+    for (let i = 0; i < rawWords.length; i += 1) {
+      const item = rawWords[i];
+      if (!item || typeof item !== "object" || Array.isArray(item)) return null;
+      const w = item as Record<string, unknown>;
+      if (typeof w.word !== "string" || !w.word.trim()) return null;
+      if (!Array.isArray(w.phonemes)) return null;
+
+      const phonemes: WordScore["phonemes"] = [];
+      for (const p of w.phonemes) {
+        if (!p || typeof p !== "object" || Array.isArray(p)) return null;
+        const pr = p as Record<string, unknown>;
+        if (typeof pr.phoneme !== "string") return null;
+        const pScore =
+          typeof pr.score === "number" && Number.isFinite(pr.score) ? pr.score : null;
+        phonemes.push({ phoneme: pr.phoneme, score: pScore });
+      }
+
+      const errorType =
+        typeof w.errorType === "string" && VALID_ERROR_TYPES.has(w.errorType)
+          ? (w.errorType as WordScore["errorType"])
+          : "none";
+
+      normalized.push({
+        index: typeof w.index === "number" && Number.isInteger(w.index) ? w.index : i,
+        word: w.word,
+        score: typeof w.score === "number" && Number.isFinite(w.score) ? w.score : null,
+        errorType,
+        startMs: typeof w.startMs === "number" && Number.isFinite(w.startMs) ? w.startMs : null,
+        endMs: typeof w.endMs === "number" && Number.isFinite(w.endMs) ? w.endMs : null,
+        phonemes,
+      });
+    }
+
+    return normalized;
   } catch {
     return null;
   }

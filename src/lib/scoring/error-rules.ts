@@ -330,6 +330,14 @@ export function slugifyRuleTitle(input: string): string {
   return ascii;
 }
 
+const ERROR_RULE_AUDIO_PATH_REGEX =
+  /^error-rules\/[a-z0-9-]+\/[a-z0-9_-]+(?:-[0-9a-f]{10})?\.mp3$/;
+
+export function isValidErrorRuleAudioPath(audioPath: string): boolean {
+  if (!audioPath || audioPath.length > 200 || audioPath.includes("..")) return false;
+  return ERROR_RULE_AUDIO_PATH_REGEX.test(audioPath);
+}
+
 export function validateErrorRuleInput(
   input: ErrorRuleDraftInput,
 ): ValidationResult<ValidatedErrorRuleInput> {
@@ -393,6 +401,13 @@ export function validateErrorRuleInput(
       const ipaB = pair.ipaB?.trim() || undefined;
       const audioPathA = pair.audioPathA?.trim() || null;
       const audioPathB = pair.audioPathB?.trim() || null;
+      if (
+        (audioPathA && !isValidErrorRuleAudioPath(audioPathA)) ||
+        (audioPathB && !isValidErrorRuleAudioPath(audioPathB))
+      ) {
+        fieldErrors.minimalPairs = `Cặp từ #${i + 1}: đường dẫn audio không hợp lệ.`;
+        break;
+      }
       minimalPairs.push({
         wordA,
         ...(ipaA ? { ipaA } : {}),
@@ -419,6 +434,10 @@ export function validateErrorRuleInput(
       const id = drill?.id?.trim() || `d${i + 1}`;
       const targetWord = drill?.targetWord?.trim() || undefined;
       const audioPath = drill?.audioPath?.trim() || null;
+      if (audioPath && !isValidErrorRuleAudioPath(audioPath)) {
+        fieldErrors.drills = `Câu luyện #${i + 1}: đường dẫn audio không hợp lệ.`;
+        break;
+      }
       drills.push({
         id,
         text,
@@ -562,16 +581,22 @@ function matchWordAgainstRule(
   ruleMatch: ErrorRuleMatch,
   cutoff: number,
 ): MatchedWordEvidence[] {
+  if (!word || typeof word !== "object") return [];
   if (word.errorType === "insertion" || word.errorType === "omission") return [];
   if (!Array.isArray(word.phonemes) || word.phonemes.length === 0) return [];
 
-  const normalized = word.phonemes.map((p) => normalizeRulePhoneme(p.phoneme));
+  const normalized = word.phonemes.map((p) =>
+    p && typeof p.phoneme === "string" ? normalizeRulePhoneme(p.phoneme) : "",
+  );
   const total = word.phonemes.length;
   const evidences: MatchedWordEvidence[] = [];
 
   if (ruleMatch.errorType === "word_stress") {
     const vowelScores = word.phonemes
-      .map((p, idx) => ({ phoneme: normalized[idx] ?? "", score: p.score }))
+      .map((p, idx) => ({
+        phoneme: normalized[idx] ?? "",
+        score: p && typeof p.score === "number" && Number.isFinite(p.score) ? p.score : null,
+      }))
       .filter((item) => isVowelIpa(item.phoneme) && item.score !== null);
 
     if (vowelScores.length < 2) return [];

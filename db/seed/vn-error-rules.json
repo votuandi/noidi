@@ -101,7 +101,7 @@
     "tipVi": "Nâng gốc lưỡi chạm vòm mềm rồi bật nhẹ luồng hơi vô thanh ra ngoài ở cuối từ.",
     "minimalPairs": [
       { "wordA": "back", "ipaA": "/bæk/", "wordB": "bag", "ipaB": "/bæɡ/", "audioPathA": null, "audioPathB": null },
-      { "wordA": "check", "ipaA": "/tʃɛk/", "wordB": "cheque", "ipaB": "/tʃɛk/", "audioPathA": null, "audioPathB": null }
+      { "wordA": "week", "ipaA": "/wiːk/", "wordB": "we", "ipaB": "/wiː/", "audioPathA": null, "audioPathB": null }
     ],
     "drills": [
       { "id": "d1", "text": "Let me check the deck before the sync.", "targetWord": "check", "audioPath": null },
@@ -128,7 +128,7 @@
     "drills": [
       { "id": "d1", "text": "Please save the file on the shared drive.", "targetWord": "save", "audioPath": null },
       { "id": "d2", "text": "We have to move this review to five.", "targetWord": "five", "audioPath": null },
-      { "id": "d3", "text": "Can you give me a quick approve today?", "targetWord": "give", "audioPath": null }
+      { "id": "d3", "text": "Can you give me a quick approval today?", "targetWord": "give", "audioPath": null }
     ]
   },
   {
@@ -300,8 +300,8 @@
     "explainVi": "Âm /ʃ/ ở cuối từ như finish, push, crash dễ bị đọc thành /s/ hoặc bỏ hẳn. Giữ rõ âm /ʃ/ cuối giúp từ sắc nét hơn.",
     "tipVi": "Tròn môi nhẹ ở cuối từ và đẩy hơi êm, dày qua kẽ lưỡi nâng cao.",
     "minimalPairs": [
-      { "wordA": "push", "ipaA": "/pʊʃ/", "wordB": "puss", "ipaB": "/pʊs/", "audioPathA": null, "audioPathB": null },
-      { "wordA": "cash", "ipaA": "/kæʃ/", "wordB": "cass", "ipaB": "/kæs/", "audioPathA": null, "audioPathB": null }
+      { "wordA": "mesh", "ipaA": "/mɛʃ/", "wordB": "mess", "ipaB": "/mɛs/", "audioPathA": null, "audioPathB": null },
+      { "wordA": "wash", "ipaA": "/wɑːʃ/", "wordB": "was", "ipaB": "/wɑːz/", "audioPathA": null, "audioPathB": null }
     ],
     "drills": [
       { "id": "d1", "text": "Please finish the report before we push live.", "targetWord": "finish", "audioPath": null },

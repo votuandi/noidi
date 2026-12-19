@@ -288,4 +288,42 @@ describe("matchErrorRules", () => {
     };
     expect(matchErrorRules(clean, rules)).toEqual([]);
   });
+
+  it("không crash khi gặp phần tử word null hoặc phoneme lỗi cấu trúc", () => {
+    const malformed = {
+      words: [
+        null,
+        { index: 1, word: "works", score: 40, errorType: "mispronunciation" },
+        {
+          index: 2,
+          word: "works",
+          score: 40,
+          errorType: "mispronunciation",
+          phonemes: [null, { phoneme: 123, score: 10 }],
+        },
+      ],
+    } as unknown as { words: Parameters<typeof matchErrorRules>[0]["words"] };
+    expect(() => matchErrorRules(malformed, rules)).not.toThrow();
+    expect(matchErrorRules(malformed, rules)).toEqual([]);
+  });
+
+  it("từ chối audioPath chứa path traversal hoặc sai tiền tố", () => {
+    const bad = validateErrorRuleInput({
+      slug: "missing-final-s",
+      priority: 10,
+      match: { phonemes: ["s"], position: "final", errorType: "missing_sound", maxScore: 60 },
+      titleVi: "Thiếu âm cuối /s/",
+      explainVi: "Bạn thường bỏ sót âm /s/ ở cuối từ.",
+      tipVi: "Khép răng nhẹ và bật luồng hơi ngắn ở cuối từ.",
+      minimalPairs: [
+        { wordA: "work", wordB: "works", audioPathA: "../secret.mp3", audioPathB: null },
+      ],
+      drills: [
+        { id: "d1", text: "He works on Tuesday.", audioPath: null },
+        { id: "d2", text: "She checks the docs.", audioPath: null },
+        { id: "d3", text: "This takes five minutes.", audioPath: null },
+      ],
+    });
+    expect(bad.ok).toBe(false);
+  });
 });

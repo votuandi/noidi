@@ -37,7 +37,13 @@ describe("error-rule-tts", () => {
     expect(ssml).not.toContain("<now>");
   });
 
-  it("fail-closed khi thiếu cả Azure key và NOIDI_TTS_FAKE=1", async () => {
+  it("fail-closed khi thiếu cả Azure key và NOIDI_TTS_FAKE=1 (kể cả khi bằng 0)", async () => {
+    expect(resolveErrorRuleTtsProvider()).toBeNull();
+    await expect(
+      synthesizeErrorRuleAudio({ slug: "missing-final-s", slot: "d1", text: "He works late." }),
+    ).rejects.toMatchObject({ code: "unavailable", status: 503 });
+
+    vi.stubEnv("NOIDI_TTS_FAKE", "0");
     expect(resolveErrorRuleTtsProvider()).toBeNull();
     await expect(
       synthesizeErrorRuleAudio({ slug: "missing-final-s", slot: "d1", text: "He works late." }),

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -132,6 +132,12 @@ export function ErrorRuleEditor({
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
+  useEffect(() => {
+    return () => {
+      audioRef.current?.pause();
+    };
+  }, []);
+
   const sentenceCount = countSentences(explainVi);
   const parsedMaxScore = Number.parseInt(maxScore, 10);
   const matchPreview: ErrorRuleMatch = {
@@ -177,13 +183,18 @@ export function ErrorRuleEditor({
     });
   }
 
-  async function requestTts(slot: string, text: string): Promise<string | null> {
+  async function requestTts(
+    slot: string,
+    text: string,
+    options?: { silentError?: boolean },
+  ): Promise<{ audioPath: string | null; error?: string }> {
     const effectiveSlug = slug.trim() || slugifyRuleTitle(titleVi) || "draft-rule";
     if (!text.trim()) {
-      setErrorMessage("Cần nhập chữ tiếng Anh trước khi tạo audio.");
-      return null;
+      const msg = "Cần nhập chữ tiếng Anh trước khi tạo audio.";
+      if (!options?.silentError) setErrorMessage(msg);
+      return { audioPath: null, error: msg };
     }
-    setErrorMessage(null);
+    if (!options?.silentError) setErrorMessage(null);
     setBusySlot(slot);
     try {
       const response = await fetch("/api/admin/error-rules/tts", {
@@ -195,13 +206,15 @@ export function ErrorRuleEditor({
         | { audioPath?: string; message?: string }
         | null;
       if (!response.ok || !json?.audioPath) {
-        setErrorMessage(json?.message ?? "Không tạo được audio.");
-        return null;
+        const msg = json?.message ?? "Không tạo được audio.";
+        if (!options?.silentError) setErrorMessage(msg);
+        return { audioPath: null, error: msg };
       }
-      return json.audioPath;
+      return { audioPath: json.audioPath };
     } catch {
-      setErrorMessage("Lỗi kết nối khi gọi dịch vụ tạo audio.");
-      return null;
+      const msg = "Lỗi kết nối khi gọi dịch vụ tạo audio.";
+      if (!options?.silentError) setErrorMessage(msg);
+      return { audioPath: null, error: msg };
     } finally {
       setBusySlot(null);
     }
@@ -211,14 +224,14 @@ export function ErrorRuleEditor({
     const pair = minimalPairs[index];
     if (!pair) return;
     const text = side === "A" ? pair.wordA : pair.wordB;
-    const path = await requestTts(`pair_${index}_${side.toLowerCase()}`, text);
-    if (!path) return;
+    const { audioPath } = await requestTts(`pair_${index}_${side.toLowerCase()}`, text);
+    if (!audioPath) return;
     setMinimalPairs((prev) =>
       prev.map((item, i) =>
         i === index
           ? side === "A"
-            ? { ...item, audioPathA: path }
-            : { ...item, audioPathB: path }
+            ? { ...item, audioPathA: audioPath }
+            : { ...item, audioPathB: audioPath }
           : item,
       ),
     );
@@ -227,40 +240,65 @@ export function ErrorRuleEditor({
   async function handleGenerateDrillAudio(index: number) {
     const drill = drills[index];
     if (!drill) return;
-    const path = await requestTts(`d${index + 1}`, drill.text);
-    if (!path) return;
+    const { audioPath } = await requestTts(`d${index + 1}`, drill.text);
+    if (!audioPath) return;
     setDrills((prev) =>
-      prev.map((item, i) => (i === index ? { ...item, audioPath: path } : item)),
+      prev.map((item, i) => (i === index ? { ...item, audioPath } : item)),
     );
   }
 
   async function handleGenerateAllAudio() {
     setGeneratingAll(true);
     setErrorMessage(null);
+    const batchErrors: string[] = [];
+    const pairsSnapshot = minimalPairs;
+    const drillsSnapshot = drills;
+
     try {
-      const nextPairs = [...minimalPairs];
-      for (let i = 0; i < nextPairs.length; i += 1) {
-        const pair = nextPairs[i]!;
+      for (let i = 0; i < pairsSnapshot.length; i += 1) {
+        const pair = pairsSnapshot[i]!;
         if (pair.wordA.trim() && !pair.audioPathA) {
-          const pathA = await requestTts(`pair_${i}_a`, pair.wordA);
-          if (pathA) nextPairs[i] = { ...nextPairs[i]!, audioPathA: pathA };
+          const resA = await requestTts(`pair_${i}_a`, pair.wordA, { silentError: true });
+          if (resA.audioPath) {
+            const pathA = resA.audioPath;
+            setMinimalPairs((prev) =>
+              prev.map((item, idx) => (idx === i ? { ...item, audioPathA: pathA } : item)),
+            );
+          } else if (resA.error) {
+            batchErrors.push(`Cặp từ #${i + 1} (A): ${resA.error}`);
+          }
         }
         if (pair.wordB.trim() && !pair.audioPathB) {
-          const pathB = await requestTts(`pair_${i}_b`, pair.wordB);
-          if (pathB) nextPairs[i] = { ...nextPairs[i]!, audioPathB: pathB };
+          const resB = await requestTts(`pair_${i}_b`, pair.wordB, { silentError: true });
+          if (resB.audioPath) {
+            const pathB = resB.audioPath;
+            setMinimalPairs((prev) =>
+              prev.map((item, idx) => (idx === i ? { ...item, audioPathB: pathB } : item)),
+            );
+          } else if (resB.error) {
+            batchErrors.push(`Cặp từ #${i + 1} (B): ${resB.error}`);
+          }
         }
       }
-      setMinimalPairs(nextPairs);
 
-      const nextDrills = [...drills];
-      for (let i = 0; i < nextDrills.length; i += 1) {
-        const drill = nextDrills[i]!;
+      for (let i = 0; i < drillsSnapshot.length; i += 1) {
+        const drill = drillsSnapshot[i]!;
         if (drill.text.trim() && !drill.audioPath) {
-          const path = await requestTts(`d${i + 1}`, drill.text);
-          if (path) nextDrills[i] = { ...nextDrills[i]!, audioPath: path };
+          const resD = await requestTts(`d${i + 1}`, drill.text, { silentError: true });
+          if (resD.audioPath) {
+            const pathD = resD.audioPath;
+            setDrills((prev) =>
+              prev.map((item, idx) => (idx === i ? { ...item, audioPath: pathD } : item)),
+            );
+          } else if (resD.error) {
+            batchErrors.push(`Câu luyện #${i + 1}: ${resD.error}`);
+          }
         }
       }
-      setDrills(nextDrills);
+
+      if (batchErrors.length > 0) {
+        setErrorMessage(batchErrors[0]!);
+      }
     } finally {
       setGeneratingAll(false);
     }
