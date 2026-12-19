@@ -108,6 +108,22 @@ export type Database = {
       self_rating: number | null;
       completed_at: string;
     };
+    listening_test_result: {
+      id: string;
+      user_id: string;
+      lesson_id: string;
+      content_version: number;
+      attempt_no: number;
+      mcq_score: number | null;
+      gap_score: number | null;
+      dictation_score: number | null;
+      summary_score: number | null;
+      overall_score: number;
+      error_stats: Json;
+      missed_segment_ids: string[];
+      missed_details: Json;
+      created_at: string;
+    };
     phoneme_stat: {
       user_id: string;
       phoneme: string;
