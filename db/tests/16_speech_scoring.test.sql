@@ -1,5 +1,5 @@
 begin;
-select plan(20);
+select plan(24);
 
 -- Dọn sạch dữ liệu sẵn có trong transaction (rollback ở cuối) để test chạy độc lập.
 delete from public.speech_usage_log;
@@ -19,6 +19,29 @@ values (1, 'anthropic', 'claude-opus-5-5', 'medium', 'anthropic', 'claude-haiku-
 
 select is((select speech_provider from public.ai_setting where id = 1), 'azure', 'speech_provider default là azure');
 select is((select speech_daily_limit_seconds from public.ai_setting where id = 1), 300, 'speech_daily_limit_seconds default là 300');
+select is(
+  (
+    select array[
+      speech_color_thresholds -> 'default' ->> 'good',
+      speech_color_thresholds -> 'default' ->> 'warn',
+      speech_color_thresholds -> 'A2' ->> 'good',
+      speech_color_thresholds -> 'A2' ->> 'warn'
+    ]
+    from public.ai_setting
+    where id = 1
+  ),
+  array['80', '60', '70', '50'],
+  'speech_color_thresholds default là 80/60 và A2 là 70/50'
+);
+
+select throws_ok(
+  $$update public.ai_setting set speech_color_thresholds = '{"default":{"good":60,"warn":60},"A2":{"good":70,"warn":50},"B1":{"good":80,"warn":60},"B2":{"good":80,"warn":60}}'::jsonb where id = 1$$,
+  '23514', null, 'chặn speech_color_thresholds có warn >= good'
+);
+select throws_ok(
+  $$update public.ai_setting set speech_color_thresholds = '{"default":{"good":101,"warn":60},"A2":{"good":70,"warn":50},"B1":{"good":80,"warn":60},"B2":{"good":80,"warn":60}}'::jsonb where id = 1$$,
+  '23514', null, 'chặn speech_color_thresholds có good > 100'
+);
 
 select throws_ok(
   $$update public.ai_setting set speech_daily_limit_seconds = -1 where id = 1$$,
@@ -81,6 +104,17 @@ select throws_ok(
 select throws_ok(
   $$select * from public.admin_speech_stats('Asia/Ho_Chi_Minh')$$,
   '42501', null, 'user thường gọi admin_speech_stats bị 42501'
+);
+with updated as (
+  update public.ai_setting
+  set speech_color_thresholds = '{"default":{"good":75,"warn":55},"A2":{"good":65,"warn":45},"B1":{"good":75,"warn":55},"B2":{"good":85,"warn":65}}'::jsonb
+  where id = 1
+  returning 1
+)
+select is(
+  (select count(*)::int from updated),
+  0,
+  'user thường qua noidi_app bị RLS chặn UPDATE speech_color_thresholds'
 );
 
 -- 5. Admin qua noidi_app

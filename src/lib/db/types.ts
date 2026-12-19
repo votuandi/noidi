@@ -21,6 +21,7 @@ export type Database = {
       updated_at: string;
       speech_provider: string;
       speech_daily_limit_seconds: number;
+      speech_color_thresholds: Json;
     };
     ai_setting_event: {
       id: string;
