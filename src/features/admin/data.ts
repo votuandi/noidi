@@ -47,6 +47,44 @@ export async function getListenPassCount(): Promise<{ kind: "ok"; count: number 
   } catch { return { kind: "error" }; }
 }
 
+export type AdminSpeechStats = {
+  secondsToday: number;
+  usersHitLimitToday: number;
+  p95LatencyMs7d: number | null;
+  totalAssessments7d: number;
+};
+
+export async function getAdminSpeechStats(): Promise<
+  { kind: "ok"; data: AdminSpeechStats } | { kind: "error" }
+> {
+  const user = await requireAdmin("/admin/dashboard");
+  try {
+    const row = await withUser(user, (db) =>
+      db.one<{
+        seconds_today: string | number | null;
+        users_hit_limit_today: string | number | null;
+        p95_latency_ms_7d: string | number | null;
+        total_assessments_7d: string | number | null;
+      }>("select * from public.admin_speech_stats($1)", ["Asia/Ho_Chi_Minh"]),
+    );
+    if (!row) return { kind: "error" };
+    return {
+      kind: "ok",
+      data: {
+        secondsToday: toStatNumber(row.seconds_today) ?? 0,
+        usersHitLimitToday: Math.floor(toStatNumber(row.users_hit_limit_today) ?? 0),
+        p95LatencyMs7d:
+          row.p95_latency_ms_7d === null || row.p95_latency_ms_7d === undefined
+            ? null
+            : Math.round(toStatNumber(row.p95_latency_ms_7d) ?? 0),
+        totalAssessments7d: Math.floor(toStatNumber(row.total_assessments_7d) ?? 0),
+      },
+    };
+  } catch {
+    return { kind: "error" };
+  }
+}
+
 export type AdminLessonListeningStats = {
   learnerCount: number;
   avgScore: number | null;

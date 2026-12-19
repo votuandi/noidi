@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { startTransition, useActionState, useEffect, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -15,13 +15,16 @@ import { adminCopy, formatAdminDate } from "@/content/admin";
 import {
   activateSummaryModelAction,
   saveContentAiSettingsAction,
+  saveSpeechSettingsAction,
   type AiSettingsActionState,
 } from "@/app/admin/settings/ai/actions";
 import type {
   AiSettingEventRecord,
   AiSettingsPageData,
   AvailableAiProvider,
+  AvailableSpeechProvider,
   BenchmarkRunRecord,
+  SpeechProviderName,
   SummaryStats7d,
 } from "../ai-settings";
 import type { LlmProviderName } from "@/lib/llm/providers";
@@ -445,6 +448,124 @@ function BenchmarkResultPanel({ run }: { run: BenchmarkRunRecord }) {
   );
 }
 
+function SpeechSettingsSection({
+  speechProviders,
+  initialProvider,
+  initialDailyLimitSeconds,
+}: {
+  speechProviders: AvailableSpeechProvider[];
+  initialProvider: SpeechProviderName;
+  initialDailyLimitSeconds: number;
+}) {
+  const hasProviders = speechProviders.length > 0;
+  const hasMatching = speechProviders.some((p) => p.name === initialProvider);
+  const defaultProvider: SpeechProviderName = hasMatching
+    ? initialProvider
+    : (speechProviders[0]?.name ?? initialProvider);
+
+  const [provider, setProvider] = useState<SpeechProviderName>(defaultProvider);
+  const [dailyLimit, setDailyLimit] = useState<string>(String(initialDailyLimitSeconds));
+  const [state, formAction, isPending] = useActionState(
+    saveSpeechSettingsAction,
+    INITIAL_ACTION_STATE,
+  );
+
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+    startTransition(() => {
+      formAction(formData);
+    });
+  }
+
+  return (
+    <section className={sectionClass}>
+      <h2 className="font-display text-2xl font-bold text-ink">{copy.speechTitle}</h2>
+      <p className="mt-2 text-sm text-ink-soft">{copy.speechDescription}</p>
+
+      {!hasProviders ? (
+        <div className="mt-4">
+          <StateNotice tone="info">{copy.speechNoProviders}</StateNotice>
+        </div>
+      ) : null}
+
+      <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-6">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="flex flex-col gap-2">
+            <label htmlFor="speech-provider" className="text-sm font-semibold text-ink">
+              {copy.speechProviderLabel}
+            </label>
+            <select
+              id="speech-provider"
+              name="speechProvider"
+              value={provider}
+              disabled={!hasProviders || isPending}
+              onChange={(e) => setProvider(e.target.value as SpeechProviderName)}
+              className={inputClass}
+            >
+              {hasProviders ? (
+                speechProviders.map((item) => (
+                  <option key={item.name} value={item.name}>
+                    {item.label}
+                  </option>
+                ))
+              ) : (
+                <option value={provider}>{provider}</option>
+              )}
+            </select>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <label htmlFor="speech-daily-limit" className="text-sm font-semibold text-ink">
+              {copy.speechDailyLimitLabel}
+            </label>
+            <input
+              id="speech-daily-limit"
+              name="speechDailyLimitSeconds"
+              type="number"
+              min={0}
+              max={3600}
+              step={1}
+              value={dailyLimit}
+              disabled={!hasProviders || isPending}
+              onChange={(e) => setDailyLimit(e.target.value)}
+              className={inputClass}
+            />
+            <p className="text-xs text-ink-soft">{copy.speechDailyLimitHint}</p>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <Button
+            type="submit"
+            tone="blue"
+            disabled={!hasProviders || isPending}
+            className="w-full min-h-13 active:scale-[0.98] motion-reduce:active:scale-100 sm:w-auto"
+          >
+            {isPending ? (
+              <>
+                <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
+                {copy.saving}
+              </>
+            ) : (
+              copy.speechSave
+            )}
+          </Button>
+        </div>
+
+        <div aria-live="polite">
+          {state.status === "saved" ? (
+            <StateNotice tone="info">{state.message ?? copy.speechSaved}</StateNotice>
+          ) : null}
+          {state.status === "error" && state.message ? (
+            <StateNotice tone="error">{state.message}</StateNotice>
+          ) : null}
+        </div>
+      </form>
+    </section>
+  );
+}
+
 function HistorySection({
   events,
   runs,
@@ -478,7 +599,9 @@ function HistorySection({
                       <span className="mr-2 rounded-full bg-mist px-2.5 py-0.5 text-xs font-semibold text-ink-soft">
                         {ev.kind === "summary_model"
                           ? copy.eventKindSummary
-                          : copy.eventKindContent}
+                          : ev.kind === "speech_settings"
+                            ? copy.eventKindSpeech
+                            : copy.eventKindContent}
                       </span>
                       <span className="break-words">
                         {ev.fromProvider && ev.fromModel
@@ -891,6 +1014,12 @@ export function AiSettingsClient({
 
         {displayedRun ? <BenchmarkResultPanel run={displayedRun} /> : null}
       </section>
+
+      <SpeechSettingsSection
+        speechProviders={initialData.speechProviders}
+        initialProvider={settings.speechProvider}
+        initialDailyLimitSeconds={settings.speechDailyLimitSeconds}
+      />
 
       <HistorySection
         events={events}

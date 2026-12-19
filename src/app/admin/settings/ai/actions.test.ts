@@ -23,12 +23,16 @@ vi.mock("../../../../lib/db/pool", () => ({
 import {
   activateSummaryModelAction,
   saveContentAiSettingsAction,
+  saveSpeechSettingsAction,
 } from "./actions";
 
 const RUN_ID = "11111111-1111-4111-8111-111111111111";
 
 const origOpenAiKey = process.env.OPENAI_API_KEY;
 const origAnthropicKey = process.env.ANTHROPIC_API_KEY;
+const origAzureKey = process.env.AZURE_SPEECH_KEY;
+const origAzureRegion = process.env.AZURE_SPEECH_REGION;
+const origSpeechFake = process.env.NOIDI_SPEECH_FAKE;
 
 function makeForm(entries: Record<string, string>): FormData {
   const fd = new FormData();
@@ -60,6 +64,12 @@ afterEach(() => {
   else process.env.OPENAI_API_KEY = origOpenAiKey;
   if (origAnthropicKey === undefined) delete process.env.ANTHROPIC_API_KEY;
   else process.env.ANTHROPIC_API_KEY = origAnthropicKey;
+  if (origAzureKey === undefined) delete process.env.AZURE_SPEECH_KEY;
+  else process.env.AZURE_SPEECH_KEY = origAzureKey;
+  if (origAzureRegion === undefined) delete process.env.AZURE_SPEECH_REGION;
+  else process.env.AZURE_SPEECH_REGION = origAzureRegion;
+  if (origSpeechFake === undefined) delete process.env.NOIDI_SPEECH_FAKE;
+  else process.env.NOIDI_SPEECH_FAKE = origSpeechFake;
 });
 
 describe("saveContentAiSettingsAction", () => {
@@ -316,6 +326,74 @@ describe("activateSummaryModelAction", () => {
     expect(String(mocks.query.mock.calls[0][0])).toContain("insert into public.ai_setting");
     expect(String(mocks.query.mock.calls[1][0])).toContain("insert into public.ai_setting_event");
     expect(mocks.query.mock.calls[1][1]).toContain(RUN_ID);
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/admin", "layout");
+  });
+});
+
+describe("saveSpeechSettingsAction", () => {
+  it("chặn non-admin bằng requireAdmin", async () => {
+    mocks.requireAdmin.mockRejectedValueOnce(new Error("NEXT_REDIRECT"));
+    await expect(
+      saveSpeechSettingsAction(
+        { status: "idle" },
+        makeForm({ speechProvider: "azure", speechDailyLimitSeconds: "300" }),
+      ),
+    ).rejects.toThrow("NEXT_REDIRECT");
+  });
+
+  it("từ chối nhà cung cấp chưa cấu hình hoặc giới hạn ngoài 0..3600", async () => {
+    delete process.env.AZURE_SPEECH_KEY;
+    delete process.env.AZURE_SPEECH_REGION;
+    process.env.NOIDI_SPEECH_FAKE = "1";
+
+    const noAzureKey = await saveSpeechSettingsAction(
+      { status: "idle" },
+      makeForm({ speechProvider: "azure", speechDailyLimitSeconds: "300" }),
+    );
+    expect(noAzureKey.status).toBe("error");
+
+    const overMax = await saveSpeechSettingsAction(
+      { status: "idle" },
+      makeForm({ speechProvider: "fake", speechDailyLimitSeconds: "4000" }),
+    );
+    expect(overMax.status).toBe("error");
+
+    const negative = await saveSpeechSettingsAction(
+      { status: "idle" },
+      makeForm({ speechProvider: "fake", speechDailyLimitSeconds: "-5" }),
+    );
+    expect(negative.status).toBe("error");
+    expect(mocks.withUser).not.toHaveBeenCalled();
+  });
+
+  it("upsert ai_setting, ghi event speech_settings và revalidate /admin layout", async () => {
+    process.env.AZURE_SPEECH_KEY = "az-key";
+    process.env.AZURE_SPEECH_REGION = "southeastasia";
+    process.env.NOIDI_SPEECH_FAKE = "1";
+    mocks.one.mockResolvedValueOnce({
+      id: 1,
+      content_provider: "anthropic",
+      content_model: "claude-opus-5-5",
+      content_effort: "medium",
+      summary_provider: "openai",
+      summary_model: "gpt-4.1-mini",
+      speech_provider: "azure",
+      speech_daily_limit_seconds: 300,
+    });
+
+    const res = await saveSpeechSettingsAction(
+      { status: "idle" },
+      makeForm({ speechProvider: "fake", speechDailyLimitSeconds: "30" }),
+    );
+
+    expect(res).toEqual({
+      status: "saved",
+      message: "Đã lưu cài đặt chấm phát âm.",
+    });
+    expect(mocks.query).toHaveBeenCalledTimes(2);
+    expect(String(mocks.query.mock.calls[0][0])).toContain("speech_provider");
+    expect(String(mocks.query.mock.calls[1][0])).toContain("speech_settings");
+    expect(mocks.query.mock.calls[1][1]).toEqual(["admin-1", "azure", "300s", "fake", "30s"]);
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/admin", "layout");
   });
 });

@@ -66,6 +66,8 @@ describe("defaultAiSettings", () => {
       contentEffort: "high",
       summaryProvider: "gemini",
       summaryModel: "gemini-2.5-flash",
+      speechProvider: "azure",
+      speechDailyLimitSeconds: 300,
       updatedAt: null,
       updatedByEmail: null,
     });
@@ -278,10 +280,14 @@ describe("DB-backed DAL functions", () => {
 
     const data = await getAiSettingsPageData({
       ANTHROPIC_API_KEY: "sk-ant-1",
+      NOIDI_SPEECH_FAKE: "1",
     });
 
     expect(mocks.requireAdmin).toHaveBeenCalledWith("/admin/settings/ai");
     expect(data.settings.source).toBe("default");
+    expect(data.settings.speechProvider).toBe("fake");
+    expect(data.settings.speechDailyLimitSeconds).toBe(300);
+    expect(data.speechProviders.map((p) => p.name)).toEqual(["fake"]);
     expect(data.stats7d).toEqual({
       totalGrades: 10,
       p95LatencyMs: 850,

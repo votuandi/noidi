@@ -9,11 +9,22 @@ import {
   type AvailableAiProvider,
   type LlmProviderName,
 } from "../../lib/llm/providers";
+import {
+  listAvailableSpeechProviders,
+  type AvailableSpeechProvider,
+  type SpeechProviderName,
+} from "../../lib/scoring";
+import {
+  DEFAULT_SPEECH_DAILY_LIMIT_SECONDS,
+  defaultSpeechConfig,
+  isSpeechProviderName,
+  MAX_SPEECH_DAILY_LIMIT_SECONDS,
+} from "../../lib/scoring/quota";
 import type { BenchmarkCaseResult } from "../tests/summary-benchmark";
 import { EFFORTS, MODEL_PATTERN } from "./pipeline/run";
 import type { PipelineOptions } from "./pipeline/types";
 
-export type { AvailableAiProvider };
+export type { AvailableAiProvider, AvailableSpeechProvider, SpeechProviderName };
 
 export type ContentEffort = (typeof EFFORTS)[number];
 
@@ -24,6 +35,8 @@ export type AiSettingsSnapshot = {
   contentEffort: ContentEffort;
   summaryProvider: LlmProviderName;
   summaryModel: string;
+  speechProvider: SpeechProviderName;
+  speechDailyLimitSeconds: number;
   updatedAt: string | null;
   updatedByEmail: string | null;
 };
@@ -57,7 +70,7 @@ export type BenchmarkRunRecord = {
 
 export type AiSettingEventRecord = {
   id: string;
-  kind: "summary_model" | "content_default";
+  kind: "summary_model" | "content_default" | "speech_settings";
   actorEmail: string | null;
   fromProvider: string | null;
   fromModel: string | null;
@@ -69,6 +82,7 @@ export type AiSettingEventRecord = {
 
 export type AiSettingsPageData = {
   providers: AvailableAiProvider[];
+  speechProviders: AvailableSpeechProvider[];
   settings: AiSettingsSnapshot;
   stats7d: SummaryStats7d;
   benchmarkRuns: BenchmarkRunRecord[];
@@ -127,6 +141,8 @@ export function defaultAiSettings(
       ? rawSummaryModel
       : DEFAULT_SUMMARY_MODELS[summaryProvider];
 
+  const speechDefaults = defaultSpeechConfig(env);
+
   return {
     source: "default",
     contentProvider,
@@ -134,6 +150,8 @@ export function defaultAiSettings(
     contentEffort,
     summaryProvider,
     summaryModel,
+    speechProvider: speechDefaults.provider,
+    speechDailyLimitSeconds: speechDefaults.dailyLimitSeconds,
     updatedAt: null,
     updatedByEmail: null,
   };
@@ -338,6 +356,7 @@ export async function getAiSettingsPageData(
 ): Promise<AiSettingsPageData> {
   const user = await requireAdmin("/admin/settings/ai");
   const providers = listAvailableAiProviders(env);
+  const speechProviders = listAvailableSpeechProviders(env);
 
   const dbData = await withUser(user, async (db) => {
     await db.query(
@@ -418,6 +437,17 @@ export async function getAiSettingsPageData(
           ? dbData.settingRow.summary_provider
           : fallback.summaryProvider,
         summaryModel: dbData.settingRow.summary_model,
+        speechProvider: isSpeechProviderName(dbData.settingRow.speech_provider)
+          ? dbData.settingRow.speech_provider
+          : fallback.speechProvider,
+        speechDailyLimitSeconds:
+          typeof dbData.settingRow.speech_daily_limit_seconds === "number" &&
+          Number.isInteger(dbData.settingRow.speech_daily_limit_seconds)
+            ? Math.min(
+                MAX_SPEECH_DAILY_LIMIT_SECONDS,
+                Math.max(0, dbData.settingRow.speech_daily_limit_seconds),
+              )
+            : DEFAULT_SPEECH_DAILY_LIMIT_SECONDS,
         updatedAt: dbData.settingRow.updated_at,
         updatedByEmail: dbData.settingRow.updated_by
           ? (emailById.get(dbData.settingRow.updated_by) ?? null)
@@ -447,7 +477,12 @@ export async function getAiSettingsPageData(
 
   const events: AiSettingEventRecord[] = dbData.eventRows.map((row) => ({
     id: row.id,
-    kind: row.kind === "summary_model" ? "summary_model" : "content_default",
+    kind:
+      row.kind === "summary_model"
+        ? "summary_model"
+        : row.kind === "speech_settings"
+          ? "speech_settings"
+          : "content_default",
     actorEmail: row.actor_id ? (emailById.get(row.actor_id) ?? null) : null,
     fromProvider: row.from_provider,
     fromModel: row.from_model,
@@ -459,6 +494,7 @@ export async function getAiSettingsPageData(
 
   return {
     providers,
+    speechProviders,
     settings,
     stats7d,
     benchmarkRuns,

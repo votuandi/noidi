@@ -19,6 +19,8 @@ export type Database = {
       summary_model: string;
       updated_by: string | null;
       updated_at: string;
+      speech_provider: string;
+      speech_daily_limit_seconds: number;
     };
     ai_setting_event: {
       id: string;
@@ -164,6 +166,16 @@ export type Database = {
       prosody: number | null;
       words: Json | null;
       raw: Json | null;
+      created_at: string;
+    };
+    speech_usage_log: {
+      id: string;
+      user_id: string;
+      usage_date: string;
+      provider: string;
+      audio_seconds: number;
+      latency_ms: number | null;
+      status: string;
       created_at: string;
     };
     summary_attempt: {
