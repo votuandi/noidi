@@ -3,6 +3,7 @@ id: E05-US05
 status: implemented
 implementer: antigravity-subagent
 updated: 2026-12-19
+pr: https://github.com/votuandi/noidi/pull/38
 ---
 
 # Cooking · E05-US05 · Nghe lại và so sánh bản ghi
