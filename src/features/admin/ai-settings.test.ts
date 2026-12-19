@@ -68,6 +68,12 @@ describe("defaultAiSettings", () => {
       summaryModel: "gemini-2.5-flash",
       speechProvider: "azure",
       speechDailyLimitSeconds: 300,
+      speechColorThresholds: {
+        default: { good: 80, warn: 60 },
+        A2: { good: 70, warn: 50 },
+        B1: { good: 80, warn: 60 },
+        B2: { good: 80, warn: 60 },
+      },
       updatedAt: null,
       updatedByEmail: null,
     });

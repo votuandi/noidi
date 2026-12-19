@@ -313,6 +313,18 @@ export const adminCopy = {
     speechDailyLimitLabel: "Giới hạn giây chấm / người / ngày",
     speechDailyLimitHint:
       "Đặt 0 để tạm dừng chấm toàn hệ thống (người học vẫn nghe và ghi âm được).",
+    speechThresholdsTitle: "Ngưỡng màu theo trình độ",
+    speechThresholdsHint:
+      "Điểm từ ngưỡng Tốt trở lên hiện màu xanh, từ Cần chỉnh trở lên hiện màu vàng, thấp hơn hiện màu đỏ. Mặc định 80/60; A2 dùng 70/50.",
+    speechThresholdGoodLabel: "Tốt (≥)",
+    speechThresholdWarnLabel: "Cần chỉnh (≥)",
+    speechThresholdBadLegend: "Sai (< Cần chỉnh)",
+    speechThresholdLevels: {
+      default: "Mặc định (chưa chọn trình độ)",
+      A2: "Trình độ A2",
+      B1: "Trình độ B1",
+      B2: "Trình độ B2",
+    },
     speechSave: "Lưu cài đặt chấm phát âm",
     speechSaved: "Đã lưu cài đặt chấm phát âm.",
     speechNoProviders:

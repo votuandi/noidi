@@ -11,6 +11,12 @@ import {
   MAX_SPEECH_DAILY_LIMIT_SECONDS,
 } from "../../../../lib/scoring/quota";
 import {
+  normalizeSpeechColorThresholds,
+  parseSpeechColorThresholdsInput,
+  THRESHOLD_LEVEL_KEYS,
+  type SpeechColorThresholds,
+} from "../../../../lib/scoring/thresholds";
+import {
   defaultAiSettings,
   isContentEffort,
   isLlmProviderName,
@@ -283,6 +289,29 @@ export async function saveSpeechSettingsAction(
     };
   }
 
+  const thresholdInput: Record<string, string> = {};
+  let hasThresholdInput = false;
+  for (const key of THRESHOLD_LEVEL_KEYS) {
+    const goodField = `threshold_${key}_good`;
+    const warnField = `threshold_${key}_warn`;
+    const goodVal = readField(formData, goodField);
+    const warnVal = readField(formData, warnField);
+    thresholdInput[goodField] = goodVal;
+    thresholdInput[warnField] = warnVal;
+    if (goodVal !== "" || warnVal !== "") {
+      hasThresholdInput = true;
+    }
+  }
+
+  let parsedThresholds: SpeechColorThresholds | null = null;
+  if (hasThresholdInput) {
+    const parsed = parseSpeechColorThresholdsInput(thresholdInput);
+    if (!parsed.ok) {
+      return { status: "error", message: parsed.message };
+    }
+    parsedThresholds = parsed.value;
+  }
+
   try {
     await withUser(user, async (db) => {
       const existing = await db.one<Tables<"ai_setting">>(
@@ -297,14 +326,17 @@ export async function saveSpeechSettingsAction(
       const summaryModel = existing?.summary_model ?? fallback.summaryModel;
       const fromProvider = existing?.speech_provider ?? fallback.speechProvider;
       const fromLimit = existing?.speech_daily_limit_seconds ?? fallback.speechDailyLimitSeconds;
+      const nextThresholds =
+        parsedThresholds ?? normalizeSpeechColorThresholds(existing?.speech_color_thresholds);
 
       await db.query(
         `insert into public.ai_setting
-           (id, content_provider, content_model, content_effort, summary_provider, summary_model, speech_provider, speech_daily_limit_seconds, updated_by, updated_at)
-         values (1, $1, $2, $3, $4, $5, $6, $7, $8, now())
+           (id, content_provider, content_model, content_effort, summary_provider, summary_model, speech_provider, speech_daily_limit_seconds, speech_color_thresholds, updated_by, updated_at)
+         values (1, $1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, now())
          on conflict (id) do update set
            speech_provider = excluded.speech_provider,
            speech_daily_limit_seconds = excluded.speech_daily_limit_seconds,
+           speech_color_thresholds = excluded.speech_color_thresholds,
            updated_by = excluded.updated_by,
            updated_at = now()`,
         [
@@ -315,9 +347,14 @@ export async function saveSpeechSettingsAction(
           summaryModel,
           speechProvider,
           speechDailyLimitSeconds,
+          JSON.stringify(nextThresholds),
           user.id,
         ],
       );
+
+      const toModelSummary = parsedThresholds
+        ? `${speechDailyLimitSeconds}s · A2:${nextThresholds.A2.good}/${nextThresholds.A2.warn}`
+        : `${speechDailyLimitSeconds}s`;
 
       await db.query(
         `insert into public.ai_setting_event
@@ -328,7 +365,7 @@ export async function saveSpeechSettingsAction(
           fromProvider,
           `${fromLimit}s`,
           speechProvider,
-          `${speechDailyLimitSeconds}s`,
+          toModelSummary,
         ],
       );
     });

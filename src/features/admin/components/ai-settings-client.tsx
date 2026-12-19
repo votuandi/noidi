@@ -24,10 +24,13 @@ import type {
   AvailableAiProvider,
   AvailableSpeechProvider,
   BenchmarkRunRecord,
+  SpeechColorThresholds,
   SpeechProviderName,
   SummaryStats7d,
 } from "../ai-settings";
 import type { LlmProviderName } from "@/lib/llm/providers";
+import type { ThresholdLevelKey } from "@/lib/scoring/thresholds";
+import { CLIENT_THRESHOLD_LEVEL_KEYS } from "@/features/scoring/feedback";
 import { StateNotice } from "./state-notice";
 
 const copy = adminCopy.aiSettingsPage;
@@ -452,10 +455,12 @@ function SpeechSettingsSection({
   speechProviders,
   initialProvider,
   initialDailyLimitSeconds,
+  initialThresholds,
 }: {
   speechProviders: AvailableSpeechProvider[];
   initialProvider: SpeechProviderName;
   initialDailyLimitSeconds: number;
+  initialThresholds: SpeechColorThresholds;
 }) {
   const hasProviders = speechProviders.length > 0;
   const hasMatching = speechProviders.some((p) => p.name === initialProvider);
@@ -465,10 +470,44 @@ function SpeechSettingsSection({
 
   const [provider, setProvider] = useState<SpeechProviderName>(defaultProvider);
   const [dailyLimit, setDailyLimit] = useState<string>(String(initialDailyLimitSeconds));
+  const [thresholds, setThresholds] = useState<
+    Record<ThresholdLevelKey, { good: string; warn: string }>
+  >(() => ({
+    default: {
+      good: String(initialThresholds.default.good),
+      warn: String(initialThresholds.default.warn),
+    },
+    A2: {
+      good: String(initialThresholds.A2.good),
+      warn: String(initialThresholds.A2.warn),
+    },
+    B1: {
+      good: String(initialThresholds.B1.good),
+      warn: String(initialThresholds.B1.warn),
+    },
+    B2: {
+      good: String(initialThresholds.B2.good),
+      warn: String(initialThresholds.B2.warn),
+    },
+  }));
   const [state, formAction, isPending] = useActionState(
     saveSpeechSettingsAction,
     INITIAL_ACTION_STATE,
   );
+
+  function updateThresholdField(
+    levelKey: ThresholdLevelKey,
+    field: "good" | "warn",
+    value: string,
+  ) {
+    setThresholds((prev) => ({
+      ...prev,
+      [levelKey]: {
+        ...prev[levelKey],
+        [field]: value,
+      },
+    }));
+  }
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -532,6 +571,81 @@ function SpeechSettingsSection({
               className={inputClass}
             />
             <p className="text-xs text-ink-soft">{copy.speechDailyLimitHint}</p>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-3 border-t border-ink/10 pt-5">
+          <div className="flex flex-col gap-1">
+            <h3 className="text-base font-bold text-ink">{copy.speechThresholdsTitle}</h3>
+            <p className="text-xs text-ink-soft">{copy.speechThresholdsHint}</p>
+            <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-ink-soft">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-2.5 rounded-full bg-good" aria-hidden />
+                {copy.speechThresholdGoodLabel}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-2.5 rounded-full bg-warn" aria-hidden />
+                {copy.speechThresholdWarnLabel}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-2.5 rounded-full bg-bad" aria-hidden />
+                {copy.speechThresholdBadLegend}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            {CLIENT_THRESHOLD_LEVEL_KEYS.map((levelKey) => {
+              const entry = thresholds[levelKey];
+              const goodId = `threshold-${levelKey}-good`;
+              const warnId = `threshold-${levelKey}-warn`;
+              return (
+                <div
+                  key={levelKey}
+                  className="flex flex-col gap-3 rounded-2xl border border-ink/10 bg-mist/40 p-4"
+                >
+                  <p className="text-sm font-bold text-ink">
+                    {copy.speechThresholdLevels[levelKey]}
+                  </p>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="flex flex-col gap-1.5">
+                      <label htmlFor={goodId} className="text-xs font-semibold text-ink">
+                        {copy.speechThresholdGoodLabel}
+                      </label>
+                      <input
+                        id={goodId}
+                        name={`threshold_${levelKey}_good`}
+                        type="number"
+                        min={1}
+                        max={100}
+                        step={1}
+                        value={entry.good}
+                        disabled={!hasProviders || isPending}
+                        onChange={(e) => updateThresholdField(levelKey, "good", e.target.value)}
+                        className={inputClass}
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <label htmlFor={warnId} className="text-xs font-semibold text-ink">
+                        {copy.speechThresholdWarnLabel}
+                      </label>
+                      <input
+                        id={warnId}
+                        name={`threshold_${levelKey}_warn`}
+                        type="number"
+                        min={1}
+                        max={100}
+                        step={1}
+                        value={entry.warn}
+                        disabled={!hasProviders || isPending}
+                        onChange={(e) => updateThresholdField(levelKey, "warn", e.target.value)}
+                        className={inputClass}
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
 
@@ -1019,6 +1133,7 @@ export function AiSettingsClient({
         speechProviders={initialData.speechProviders}
         initialProvider={settings.speechProvider}
         initialDailyLimitSeconds={settings.speechDailyLimitSeconds}
+        initialThresholds={settings.speechColorThresholds}
       />
 
       <HistorySection
