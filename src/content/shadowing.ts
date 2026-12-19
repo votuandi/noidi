@@ -71,6 +71,7 @@ export const shadowingCopy = {
       scoring: "Đang chấm phát âm…",
       noSpeech: "Chưa nghe thấy giọng nói. Nói gần micro hơn rồi thử lại nhé.",
       micError: "Không mở được micro. Kiểm tra quyền micro rồi thử lại.",
+      audioError: "Không phát được âm thanh mẫu. Kiểm tra kết nối rồi thử lại hoặc bấm Bấm để nói.",
       scoreError: "Không thể chấm phát âm lúc này. Bản ghi vẫn được giữ — bấm Chấm lại.",
     },
     scoreValue: (score: number) => `${Math.round(score)}/100`,

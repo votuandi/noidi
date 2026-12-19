@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import {
   ArrowLeft,
@@ -15,25 +15,33 @@ import {
   Square,
   Volume2,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { shadowingCopy } from "@/content/shadowing";
-import { StateNotice } from "@/features/admin/components/state-notice";
-import { useClipPlayer } from "@/features/vocab/use-clip-player";
-import { createActiveTimer } from "@/lib/analytics/active-timer";
-import { track } from "@/lib/analytics/track";
-import { createClientScoringAdapter } from "@/lib/scoring/client";
-import { ScoringError, type AssessmentResult } from "@/lib/scoring/types";
+import { Button } from "../../../components/ui/button";
+import { shadowingCopy } from "../../../content/shadowing";
+import { StateNotice } from "../../admin/components/state-notice";
+import { useClipPlayer } from "../../vocab/use-clip-player";
+import { createActiveTimer } from "../../../lib/analytics/active-timer";
+import { track as defaultTrack } from "../../../lib/analytics/track";
+import { createClientScoringAdapter } from "../../../lib/scoring/client";
+import {
+  ScoringError,
+  type AssessOptions,
+  type AssessmentResult,
+} from "../../../lib/scoring/types";
 import type { PracticeItem } from "../chunks";
-import { playTurnCue } from "../cue";
-import { createVadRecorder, type VadRecordResult } from "../vad-recorder";
+import { playTurnCue as defaultPlayTurnCue } from "../cue";
+import {
+  createVadRecorder,
+  type VadRecorder,
+  type VadRecordResult,
+} from "../vad-recorder";
 import { RepeatWordList } from "./repeat-word-list";
 
 const copy = shadowingCopy.repeat;
-const MAX_ATTEMPTS = 5;
-const PASS_SCORE = 75;
-const AUTO_ADVANCE_SECONDS = 2;
+export const MAX_ATTEMPTS = 5;
+export const PASS_SCORE = 75;
+export const AUTO_ADVANCE_SECONDS = 2;
 
-type SessionPhase =
+export type SessionPhase =
   | "idle"
   | "playing"
   | "cue"
@@ -44,14 +52,496 @@ type SessionPhase =
   | "error"
   | "summary";
 
-interface ItemOutcome {
+export interface ItemOutcome {
   bestScore: number;
   attempts: number;
 }
 
+export interface RepeatSessionState {
+  activeItems: PracticeItem[];
+  index: number;
+  phase: SessionPhase;
+  handsFree: boolean;
+  showVi: boolean;
+  level: number;
+  attempts: number;
+  lastResult: AssessmentResult | null;
+  errorMessage: string | null;
+  quotaExceeded: boolean;
+  autoCountdownSec: number | null;
+  outcomes: Record<string, ItemOutcome>;
+  savedWavItemKey: string | null;
+}
+
+export interface ClipPlayerLike {
+  play(
+    key: string,
+    range: { startMs: number; endMs: number },
+    options?: { playbackRate?: number; onEnded?: () => void; onError?: () => void },
+  ): void;
+  stop(): void;
+}
+
+export interface ScoringAdapterLike {
+  assess(
+    audio: ArrayBuffer | Uint8Array | Blob,
+    referenceText: string,
+    locale?: string,
+    options?: AssessOptions,
+  ): Promise<AssessmentResult>;
+}
+
+export interface RepeatControllerDeps {
+  lessonSlug: string;
+  version: number | null;
+  mode: "learner" | "preview";
+  audioUrl: string | null;
+  items: PracticeItem[];
+  initialNoiseDb: number | null;
+  getClip?: () => ClipPlayerLike;
+  getRecorder?: () => VadRecorder;
+  getScoringAdapter?: () => ScoringAdapterLike;
+  playCue?: () => Promise<void>;
+  trackEvent?: typeof defaultTrack;
+  createTimer?: typeof createActiveTimer;
+}
+
+const NOOP_CLIP: ClipPlayerLike = {
+  play: () => undefined,
+  stop: () => undefined,
+};
+
 function dbToRms(db: number | null): number | undefined {
   if (db === null || !Number.isFinite(db)) return undefined;
   return Math.pow(10, db / 20);
+}
+
+export function createRepeatController(deps: RepeatControllerDeps) {
+  const playCue = deps.playCue ?? defaultPlayTurnCue;
+  const trackEvent = deps.trackEvent ?? defaultTrack;
+  const createTimer = deps.createTimer ?? createActiveTimer;
+  const initialNoiseRms = dbToRms(deps.initialNoiseDb);
+
+  let currentClip: ClipPlayerLike = NOOP_CLIP;
+  let lazyRecorder: VadRecorder | null = null;
+  let lazyScoringAdapter: ScoringAdapterLike | null = null;
+
+  const getClip = () => (deps.getClip ? deps.getClip() : currentClip);
+  const getRecorder = () => {
+    if (deps.getRecorder) return deps.getRecorder();
+    if (!lazyRecorder) lazyRecorder = createVadRecorder();
+    return lazyRecorder;
+  };
+  const getScoringAdapter = () => {
+    if (deps.getScoringAdapter) return deps.getScoringAdapter();
+    if (!lazyScoringAdapter) lazyScoringAdapter = createClientScoringAdapter();
+    return lazyScoringAdapter;
+  };
+
+  let state: RepeatSessionState = {
+    activeItems: deps.items,
+    index: 0,
+    phase: "idle",
+    handsFree: true,
+    showVi: false,
+    level: 0,
+    attempts: 0,
+    lastResult: null,
+    errorMessage: null,
+    quotaExceeded: false,
+    autoCountdownSec: null,
+    outcomes: {},
+    savedWavItemKey: null,
+  };
+
+  const listeners = new Set<(next: RepeatSessionState) => void>();
+  let abortController: AbortController | null = null;
+  let countdownTimer: ReturnType<typeof setInterval> | null = null;
+  let sessionGen = 0;
+  let lastWav: { wavBytes: Uint8Array; itemKey: string } | null = null;
+  let activeTimer: ReturnType<typeof createActiveTimer> | null = createTimer();
+  let completedTracked = false;
+
+  function patch(partial: Partial<RepeatSessionState>): void {
+    state = { ...state, ...partial };
+    for (const listener of listeners) {
+      listener(state);
+    }
+  }
+
+  function currentItem(): PracticeItem | null {
+    return state.activeItems[state.index] ?? null;
+  }
+
+  function clearCountdown(): void {
+    if (countdownTimer !== null) {
+      clearInterval(countdownTimer);
+      countdownTimer = null;
+    }
+    if (state.autoCountdownSec !== null) {
+      patch({ autoCountdownSec: null });
+    }
+  }
+
+  function stopAllActivity(): void {
+    sessionGen++;
+    clearCountdown();
+    getClip().stop();
+    getRecorder().cancel();
+    abortController?.abort();
+    abortController = null;
+    if (state.level !== 0) {
+      patch({ level: 0 });
+    }
+  }
+
+  function startAutoCountdown(): void {
+    clearCountdown();
+    let remaining = AUTO_ADVANCE_SECONDS;
+    patch({ autoCountdownSec: remaining });
+    countdownTimer = setInterval(() => {
+      remaining -= 1;
+      if (remaining <= 0) {
+        clearCountdown();
+        goNext();
+      } else {
+        patch({ autoCountdownSec: remaining });
+      }
+    }, 1000);
+  }
+
+  async function scoreWav(wavBytes: Uint8Array, item: PracticeItem, gen: number): Promise<void> {
+    abortController?.abort();
+    const controller = new AbortController();
+    abortController = controller;
+
+    patch({ phase: "scoring", errorMessage: null });
+
+    try {
+      const result = await getScoringAdapter().assess(wavBytes, item.text, "en-US", {
+        signal: controller.signal,
+        ...(deps.mode === "learner"
+          ? {
+              persist: {
+                lessonSlug: deps.lessonSlug,
+                segmentId: item.segmentId,
+                mode: "repeat" as const,
+                chunkIndex: item.chunkIndex,
+                chunkTotal: item.chunkTotal,
+              },
+            }
+          : {}),
+      });
+
+      if (gen !== sessionGen || controller.signal.aborted) return;
+
+      const existing = state.outcomes[item.key];
+      const nextAttempts = Math.min(MAX_ATTEMPTS, state.attempts + 1);
+      patch({
+        attempts: nextAttempts,
+        lastResult: result,
+        outcomes: {
+          ...state.outcomes,
+          [item.key]: {
+            bestScore: existing ? Math.max(existing.bestScore, result.overall) : result.overall,
+            attempts: (existing?.attempts ?? 0) + 1,
+          },
+        },
+        phase: "result",
+      });
+
+      if (deps.mode === "learner" && deps.version !== null) {
+        trackEvent("sentence_recorded", {
+          lesson_slug: deps.lessonSlug,
+          lesson_version: deps.version,
+          mode: "repeat",
+          score: result.overall,
+        });
+      }
+
+      if (result.overall >= PASS_SCORE && state.handsFree) {
+        startAutoCountdown();
+      }
+    } catch (err) {
+      if (gen !== sessionGen || controller.signal.aborted) return;
+      if (err instanceof ScoringError && err.code === "quota_exceeded") {
+        patch({ quotaExceeded: true, phase: "idle" });
+        return;
+      }
+      patch({
+        errorMessage: err instanceof Error && err.message ? err.message : copy.states.scoreError,
+        phase: "error",
+      });
+    }
+  }
+
+  async function handleRecordingFinished(
+    rec: VadRecordResult,
+    item: PracticeItem,
+    gen: number,
+  ): Promise<void> {
+    if (gen !== sessionGen) return;
+    patch({ level: 0 });
+
+    if (!rec.hadSpeech || rec.wavBytes.byteLength === 0) {
+      patch({ phase: "no_speech" });
+      return;
+    }
+
+    lastWav = { wavBytes: rec.wavBytes, itemKey: item.key };
+    patch({ savedWavItemKey: item.key });
+
+    if (state.quotaExceeded) {
+      patch({ phase: "idle" });
+      return;
+    }
+
+    await scoreWav(rec.wavBytes, item, gen);
+  }
+
+  async function beginCueAndRecord(item: PracticeItem, gen: number): Promise<void> {
+    if (gen !== sessionGen) return;
+    patch({ phase: "cue", errorMessage: null });
+    await playCue();
+    if (gen !== sessionGen) return;
+
+    try {
+      const recorder = getRecorder();
+      patch({ phase: "recording" });
+      await recorder.start({
+        sentenceDurationMs: Math.max(500, item.endMs - item.startMs),
+        autoStop: state.handsFree,
+        initialNoiseRms,
+        onLevel: (v) => {
+          if (gen === sessionGen) patch({ level: v });
+        },
+        onAutoStop: (rec) => {
+          void handleRecordingFinished(rec, item, gen);
+        },
+      });
+    } catch {
+      if (gen !== sessionGen) return;
+      patch({ errorMessage: copy.states.micError, phase: "error" });
+    }
+  }
+
+  function startItemCycle(item: PracticeItem, playbackRate = 1): void {
+    stopAllActivity();
+    const gen = sessionGen;
+    patch({ errorMessage: null });
+
+    if (!deps.audioUrl) {
+      void beginCueAndRecord(item, gen);
+      return;
+    }
+
+    patch({ phase: "playing" });
+    getClip().play(
+      `repeat-${item.key}-${gen}`,
+      { startMs: item.startMs, endMs: item.endMs },
+      {
+        playbackRate,
+        onEnded: () => {
+          if (gen !== sessionGen) return;
+          if (state.handsFree) {
+            void beginCueAndRecord(item, gen);
+          } else {
+            patch({ phase: "idle" });
+          }
+        },
+        onError: () => {
+          if (gen !== sessionGen) return;
+          patch({ errorMessage: copy.states.audioError, phase: "error" });
+        },
+      },
+    );
+  }
+
+  function goNext(): void {
+    stopAllActivity();
+    if (state.index + 1 >= state.activeItems.length) {
+      patch({ phase: "summary" });
+      if (deps.mode === "learner" && deps.version !== null && !completedTracked) {
+        completedTracked = true;
+        trackEvent("step_completed", {
+          lesson_slug: deps.lessonSlug,
+          lesson_version: deps.version,
+          step: "shadowing",
+          active_ms: activeTimer?.stop() ?? 0,
+        });
+      }
+      return;
+    }
+
+    const nextIndex = state.index + 1;
+    const nextItem = state.activeItems[nextIndex];
+    lastWav = null;
+    patch({
+      index: nextIndex,
+      attempts: 0,
+      lastResult: null,
+      errorMessage: null,
+      showVi: false,
+      savedWavItemKey: null,
+    });
+
+    if (nextItem && state.handsFree) {
+      startItemCycle(nextItem, 1);
+    } else {
+      patch({ phase: "idle" });
+    }
+  }
+
+  function toggleHandsFree(): void {
+    const next = !state.handsFree;
+    patch({ handsFree: next });
+    if (!next) {
+      clearCountdown();
+      getRecorder().setAutoStop(false);
+    } else {
+      getRecorder().setAutoStop(true);
+    }
+  }
+
+  function toggleVi(): void {
+    patch({ showVi: !state.showVi });
+  }
+
+  function handleReplay(playbackRate: 1 | 0.75): void {
+    const item = currentItem();
+    if (!item || !deps.audioUrl) return;
+
+    clearCountdown();
+    abortController?.abort();
+    abortController = null;
+    getRecorder().cancel();
+    sessionGen++;
+    const gen = sessionGen;
+
+    const wasBusy =
+      state.phase === "playing" ||
+      state.phase === "cue" ||
+      state.phase === "recording" ||
+      state.phase === "scoring";
+
+    patch({
+      level: 0,
+      errorMessage: null,
+      ...(wasBusy ? { phase: "playing" as const } : {}),
+    });
+
+    getClip().play(
+      `replay-${item.key}-${playbackRate}-${gen}`,
+      { startMs: item.startMs, endMs: item.endMs },
+      {
+        playbackRate,
+        onEnded: wasBusy
+          ? () => {
+              if (gen === sessionGen) patch({ phase: "idle" });
+            }
+          : undefined,
+        onError: () => {
+          if (gen === sessionGen) {
+            patch({ errorMessage: copy.states.audioError, phase: "error" });
+          }
+        },
+      },
+    );
+  }
+
+  function handleManualRecord(): void {
+    const item = currentItem();
+    if (!item || state.attempts >= MAX_ATTEMPTS) return;
+    stopAllActivity();
+    const gen = sessionGen;
+    void beginCueAndRecord(item, gen);
+  }
+
+  async function handleStopRecording(): Promise<void> {
+    const item = currentItem();
+    if (!item || state.phase !== "recording") return;
+    const gen = sessionGen;
+    const rec = await getRecorder().stop();
+    await handleRecordingFinished(rec, item, gen);
+  }
+
+  function handleRetry(): void {
+    const item = currentItem();
+    if (!item || state.attempts >= MAX_ATTEMPTS) return;
+    startItemCycle(item, 1);
+  }
+
+  function handleRescore(): void {
+    const item = currentItem();
+    if (!item || !lastWav || lastWav.itemKey !== item.key) return;
+    clearCountdown();
+    const gen = ++sessionGen;
+    void scoreWav(lastWav.wavBytes, item, gen);
+  }
+
+  function handleRestartWith(nextList: PracticeItem[]): void {
+    stopAllActivity();
+    lastWav = null;
+    patch({
+      activeItems: nextList,
+      index: 0,
+      attempts: 0,
+      lastResult: null,
+      errorMessage: null,
+      showVi: false,
+      savedWavItemKey: null,
+      phase: "idle",
+    });
+  }
+
+  function handleVisibilityHidden(): void {
+    stopAllActivity();
+    if (
+      state.phase === "playing" ||
+      state.phase === "cue" ||
+      state.phase === "recording" ||
+      state.phase === "scoring"
+    ) {
+      patch({ phase: "idle" });
+    }
+  }
+
+  function dispose(): void {
+    stopAllActivity();
+    activeTimer?.stop();
+    activeTimer = null;
+    listeners.clear();
+  }
+
+  return {
+    setClip(nextClip: ClipPlayerLike) {
+      currentClip = nextClip;
+    },
+    getState: () => state,
+    subscribe(listener: (next: RepeatSessionState) => void): () => void {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    startCurrent: () => {
+      const item = currentItem();
+      if (item && state.attempts < MAX_ATTEMPTS) startItemCycle(item, 1);
+    },
+    toggleHandsFree,
+    toggleVi,
+    clearCountdown,
+    handleReplay,
+    handleManualRecord,
+    handleStopRecording,
+    handleRetry,
+    handleRescore,
+    handleRestartWith,
+    goNext,
+    stopAllActivity,
+    handleVisibilityHidden,
+    dispose,
+  };
 }
 
 export function RepeatSession({
@@ -71,373 +561,59 @@ export function RepeatSession({
   initialNoiseDb: number | null;
   onExit: () => void;
 }) {
-  const [activeItems, setActiveItems] = useState<PracticeItem[]>(items);
-  const [index, setIndex] = useState(0);
-  const [phase, setPhase] = useState<SessionPhase>("idle");
-  const [handsFree, setHandsFree] = useState(true);
-  const [showVi, setShowVi] = useState(false);
-  const [level, setLevel] = useState(0);
-  const [attempts, setAttempts] = useState(0);
-  const [lastResult, setLastResult] = useState<AssessmentResult | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [quotaExceeded, setQuotaExceeded] = useState(false);
-  const [autoCountdownSec, setAutoCountdownSec] = useState<number | null>(null);
-  const [outcomes, setOutcomes] = useState<Record<string, ItemOutcome>>({});
-  const [savedWavItemKey, setSavedWavItemKey] = useState<string | null>(null);
-
   const reduced = useReducedMotion();
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const clip = useClipPlayer(audioRef);
 
-  const vadRecorderRef = useRef<ReturnType<typeof createVadRecorder> | null>(null);
-  const scoringAdapterRef = useRef<ReturnType<typeof createClientScoringAdapter> | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
-  const countdownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const sessionGenRef = useRef(0);
-  const handsFreeRef = useRef(handsFree);
-  const quotaExceededRef = useRef(quotaExceeded);
-  const lastWavRef = useRef<{ wavBytes: Uint8Array; itemKey: string } | null>(null);
-  const activeTimerRef = useRef<ReturnType<typeof createActiveTimer> | null>(null);
-  const completedTrackedRef = useRef(false);
-
-  const getRecorder = useCallback(() => {
-    if (!vadRecorderRef.current) {
-      vadRecorderRef.current = createVadRecorder();
-    }
-    return vadRecorderRef.current;
-  }, []);
-
-  const getScoringAdapter = useCallback(() => {
-    if (!scoringAdapterRef.current) {
-      scoringAdapterRef.current = createClientScoringAdapter();
-    }
-    return scoringAdapterRef.current;
-  }, []);
+  const [controller] = useState(() =>
+    createRepeatController({
+      lessonSlug,
+      version,
+      mode,
+      audioUrl,
+      items,
+      initialNoiseDb,
+    }),
+  );
 
   useEffect(() => {
-    handsFreeRef.current = handsFree;
-  }, [handsFree]);
+    controller.setClip(clip);
+  }, [clip, controller]);
+
+  const [state, setState] = useState<RepeatSessionState>(() => controller.getState());
 
   useEffect(() => {
-    quotaExceededRef.current = quotaExceeded;
-  }, [quotaExceeded]);
-
-  const clearCountdown = useCallback(() => {
-    if (countdownTimerRef.current !== null) {
-      clearInterval(countdownTimerRef.current);
-      countdownTimerRef.current = null;
-    }
-    setAutoCountdownSec(null);
-  }, []);
-
-  const stopAllActivity = useCallback(() => {
-    sessionGenRef.current++;
-    clearCountdown();
-    clip.stop();
-    vadRecorderRef.current?.cancel();
-    abortRef.current?.abort();
-    abortRef.current = null;
-    setLevel(0);
-  }, [clearCountdown, clip]);
-
-  useEffect(() => {
-    activeTimerRef.current = createActiveTimer();
+    const unsubscribe = controller.subscribe(setState);
     const onVisibility = () => {
       if (document.visibilityState === "hidden") {
-        stopAllActivity();
-        setPhase((prev) =>
-          prev === "playing" || prev === "cue" || prev === "recording" || prev === "scoring"
-            ? "idle"
-            : prev,
-        );
+        controller.handleVisibilityHidden();
       }
     };
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
-      stopAllActivity();
-      activeTimerRef.current?.stop();
+      unsubscribe();
+      controller.dispose();
     };
-  }, [stopAllActivity]);
+  }, [controller]);
+
+  const {
+    activeItems,
+    index,
+    phase,
+    handsFree,
+    showVi,
+    level,
+    attempts,
+    lastResult,
+    errorMessage,
+    quotaExceeded,
+    autoCountdownSec,
+    outcomes,
+    savedWavItemKey,
+  } = state;
 
   const currentItem = activeItems[index] ?? null;
-  const initialNoiseRms = useMemo(() => dbToRms(initialNoiseDb), [initialNoiseDb]);
-
-  const goNextRef = useRef<() => void>(() => undefined);
-
-  const startAutoCountdown = useCallback(() => {
-    clearCountdown();
-    let remaining = AUTO_ADVANCE_SECONDS;
-    setAutoCountdownSec(remaining);
-    countdownTimerRef.current = setInterval(() => {
-      remaining -= 1;
-      if (remaining <= 0) {
-        clearCountdown();
-        goNextRef.current();
-      } else {
-        setAutoCountdownSec(remaining);
-      }
-    }, 1000);
-  }, [clearCountdown]);
-
-  const scoreWav = useCallback(
-    async (wavBytes: Uint8Array, item: PracticeItem, gen: number) => {
-      abortRef.current?.abort();
-      const controller = new AbortController();
-      abortRef.current = controller;
-
-      setPhase("scoring");
-      setErrorMessage(null);
-
-      try {
-        const adapter = getScoringAdapter();
-        const result = await adapter.assess(wavBytes, item.text, "en-US", {
-          signal: controller.signal,
-          ...(mode === "learner"
-            ? {
-                persist: {
-                  lessonSlug,
-                  segmentId: item.segmentId,
-                  mode: "repeat" as const,
-                  chunkIndex: item.chunkIndex,
-                  chunkTotal: item.chunkTotal,
-                },
-              }
-            : {}),
-        });
-
-        if (gen !== sessionGenRef.current || controller.signal.aborted) return;
-
-        setAttempts((prev) => Math.min(MAX_ATTEMPTS, prev + 1));
-        setLastResult(result);
-        setOutcomes((prev) => {
-          const existing = prev[item.key];
-          return {
-            ...prev,
-            [item.key]: {
-              bestScore: existing ? Math.max(existing.bestScore, result.overall) : result.overall,
-              attempts: (existing?.attempts ?? 0) + 1,
-            },
-          };
-        });
-        setPhase("result");
-
-        if (mode === "learner" && version !== null) {
-          track("sentence_recorded", {
-            lesson_slug: lessonSlug,
-            lesson_version: version,
-            mode: "repeat",
-            score: result.overall,
-          });
-        }
-
-        if (result.overall >= PASS_SCORE && handsFreeRef.current) {
-          startAutoCountdown();
-        }
-      } catch (err) {
-        if (gen !== sessionGenRef.current || controller.signal.aborted) return;
-        if (err instanceof ScoringError && err.code === "quota_exceeded") {
-          setQuotaExceeded(true);
-          setPhase("idle");
-          return;
-        }
-        setErrorMessage(err instanceof Error && err.message ? err.message : copy.states.scoreError);
-        setPhase("error");
-      }
-    },
-    [getScoringAdapter, lessonSlug, mode, startAutoCountdown, version],
-  );
-
-  const handleRecordingFinished = useCallback(
-    async (rec: VadRecordResult, item: PracticeItem, gen: number) => {
-      if (gen !== sessionGenRef.current) return;
-      setLevel(0);
-
-      if (!rec.hadSpeech || rec.wavBytes.byteLength === 0) {
-        setPhase("no_speech");
-        return;
-      }
-
-      lastWavRef.current = { wavBytes: rec.wavBytes, itemKey: item.key };
-      setSavedWavItemKey(item.key);
-
-      if (quotaExceededRef.current) {
-        setPhase("idle");
-        return;
-      }
-
-      await scoreWav(rec.wavBytes, item, gen);
-    },
-    [scoreWav],
-  );
-
-  const beginCueAndRecord = useCallback(
-    async (item: PracticeItem, gen: number) => {
-      if (gen !== sessionGenRef.current) return;
-      setPhase("cue");
-      setErrorMessage(null);
-      await playTurnCue();
-      if (gen !== sessionGenRef.current) return;
-
-      try {
-        const recorder = getRecorder();
-        setPhase("recording");
-        await recorder.start({
-          sentenceDurationMs: Math.max(500, item.endMs - item.startMs),
-          autoStop: handsFreeRef.current,
-          initialNoiseRms,
-          onLevel: (v) => {
-            if (gen === sessionGenRef.current) setLevel(v);
-          },
-          onAutoStop: (rec) => {
-            void handleRecordingFinished(rec, item, gen);
-          },
-        });
-      } catch {
-        if (gen !== sessionGenRef.current) return;
-        setErrorMessage(copy.states.micError);
-        setPhase("error");
-      }
-    },
-    [getRecorder, handleRecordingFinished, initialNoiseRms],
-  );
-
-  const startItemCycle = useCallback(
-    (item: PracticeItem, playbackRate = 1) => {
-      stopAllActivity();
-      const gen = sessionGenRef.current;
-      setErrorMessage(null);
-
-      if (!audioUrl) {
-        void beginCueAndRecord(item, gen);
-        return;
-      }
-
-      setPhase("playing");
-      clip.play(
-        `repeat-${item.key}-${gen}`,
-        { startMs: item.startMs, endMs: item.endMs },
-        {
-          playbackRate,
-          onEnded: () => {
-            if (gen !== sessionGenRef.current) return;
-            if (handsFreeRef.current) {
-              void beginCueAndRecord(item, gen);
-            } else {
-              setPhase("idle");
-            }
-          },
-        },
-      );
-    },
-    [audioUrl, beginCueAndRecord, clip, stopAllActivity],
-  );
-
-  const goNext = useCallback(() => {
-    stopAllActivity();
-    if (index + 1 >= activeItems.length) {
-      setPhase("summary");
-      if (mode === "learner" && version !== null && !completedTrackedRef.current) {
-        completedTrackedRef.current = true;
-        track("step_completed", {
-          lesson_slug: lessonSlug,
-          lesson_version: version,
-          step: "shadowing",
-          active_ms: activeTimerRef.current?.stop() ?? 0,
-        });
-      }
-      return;
-    }
-
-    const nextIndex = index + 1;
-    const nextItem = activeItems[nextIndex];
-    setIndex(nextIndex);
-    setAttempts(0);
-    setLastResult(null);
-    setErrorMessage(null);
-    setShowVi(false);
-    lastWavRef.current = null;
-    setSavedWavItemKey(null);
-
-    if (nextItem && handsFreeRef.current) {
-      startItemCycle(nextItem, 1);
-    } else {
-      setPhase("idle");
-    }
-  }, [activeItems, index, lessonSlug, mode, startItemCycle, stopAllActivity, version]);
-
-  useEffect(() => {
-    goNextRef.current = goNext;
-  }, [goNext]);
-
-  const handleToggleHandsFree = () => {
-    const next = !handsFree;
-    setHandsFree(next);
-    handsFreeRef.current = next;
-    if (!next) {
-      clearCountdown();
-      vadRecorderRef.current?.setAutoStop(false);
-    } else {
-      vadRecorderRef.current?.setAutoStop(true);
-    }
-  };
-
-  const handleReplay = (playbackRate: 1 | 0.75) => {
-    if (!currentItem || !audioUrl) return;
-    clearCountdown();
-    if (phase === "recording") {
-      vadRecorderRef.current?.cancel();
-      setLevel(0);
-    }
-    sessionGenRef.current++;
-    const gen = sessionGenRef.current;
-    clip.play(
-      `replay-${currentItem.key}-${playbackRate}-${gen}`,
-      { startMs: currentItem.startMs, endMs: currentItem.endMs },
-      { playbackRate },
-    );
-  };
-
-  const handleManualRecord = () => {
-    if (!currentItem) return;
-    stopAllActivity();
-    const gen = sessionGenRef.current;
-    void beginCueAndRecord(currentItem, gen);
-  };
-
-  const handleStopRecording = async () => {
-    if (!currentItem || phase !== "recording") return;
-    const gen = sessionGenRef.current;
-    const rec = await getRecorder().stop();
-    await handleRecordingFinished(rec, currentItem, gen);
-  };
-
-  const handleRetry = () => {
-    if (!currentItem || attempts >= MAX_ATTEMPTS) return;
-    startItemCycle(currentItem, 1);
-  };
-
-  const handleRescore = () => {
-    if (!currentItem || !lastWavRef.current || lastWavRef.current.itemKey !== currentItem.key) {
-      return;
-    }
-    clearCountdown();
-    const gen = ++sessionGenRef.current;
-    void scoreWav(lastWavRef.current.wavBytes, currentItem, gen);
-  };
-
-  const handleRestartWith = (nextList: PracticeItem[]) => {
-    stopAllActivity();
-    setActiveItems(nextList);
-    setIndex(0);
-    setAttempts(0);
-    setLastResult(null);
-    setErrorMessage(null);
-    setShowVi(false);
-    lastWavRef.current = null;
-    setSavedWavItemKey(null);
-    setPhase("idle");
-  };
 
   if (activeItems.length === 0) {
     return (
@@ -518,11 +694,11 @@ export function RepeatSession({
 
         <div className="flex flex-wrap items-center gap-3">
           {failedItems.length > 0 ? (
-            <Button tone="blue" onClick={() => handleRestartWith(failedItems)}>
+            <Button tone="blue" onClick={() => controller.handleRestartWith(failedItems)}>
               {copy.summary.retryFailed}
             </Button>
           ) : null}
-          <Button tone="mist" onClick={() => handleRestartWith(items)}>
+          <Button tone="mist" onClick={() => controller.handleRestartWith(items)}>
             <RotateCcw className="size-4" aria-hidden="true" />
             {copy.summary.restartAll}
           </Button>
@@ -555,7 +731,7 @@ export function RepeatSession({
         <button
           type="button"
           onClick={() => {
-            stopAllActivity();
+            controller.stopAllActivity();
             onExit();
           }}
           className="inline-flex min-h-11 items-center gap-2 rounded-full border border-ink/15 bg-white px-4 py-2 text-sm font-semibold text-ink transition hover:bg-mist/60"
@@ -567,7 +743,7 @@ export function RepeatSession({
         <button
           type="button"
           aria-pressed={handsFree}
-          onClick={handleToggleHandsFree}
+          onClick={controller.toggleHandsFree}
           className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition ${
             handsFree
               ? "border-azure bg-azure/10 text-azure"
@@ -624,7 +800,7 @@ export function RepeatSession({
             <button
               type="button"
               aria-expanded={showVi}
-              onClick={() => setShowVi((prev) => !prev)}
+              onClick={controller.toggleVi}
               className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-azure hover:underline"
             >
               {showVi ? copy.hideVi : copy.showVi}
@@ -640,11 +816,11 @@ export function RepeatSession({
 
         {audioUrl ? (
           <div className="flex flex-wrap items-center gap-3">
-            <Button tone="mist" onClick={() => handleReplay(1)}>
+            <Button tone="mist" onClick={() => controller.handleReplay(1)}>
               <Volume2 className="size-4" aria-hidden="true" />
               {copy.replay}
             </Button>
-            <Button tone="outlineInk" onClick={() => handleReplay(0.75)}>
+            <Button tone="outlineInk" onClick={() => controller.handleReplay(0.75)}>
               <Volume2 className="size-4" aria-hidden="true" />
               {copy.replaySlow}
             </Button>
@@ -729,7 +905,7 @@ export function RepeatSession({
                     </span>
                     <button
                       type="button"
-                      onClick={clearCountdown}
+                      onClick={controller.clearCountdown}
                       className="inline-flex min-h-11 items-center gap-1 rounded-full border border-ink/15 bg-white px-3 py-1 text-xs font-semibold text-ink hover:bg-mist"
                     >
                       <Pause className="size-3.5" aria-hidden="true" />
@@ -750,15 +926,11 @@ export function RepeatSession({
         <div className="flex flex-wrap items-center gap-3">
           {phase === "idle" ? (
             <>
-              <Button
-                tone="blue"
-                disabled={reachedLimit}
-                onClick={() => startItemCycle(currentItem, 1)}
-              >
+              <Button tone="blue" disabled={reachedLimit} onClick={controller.startCurrent}>
                 {copy.startSentence}
               </Button>
               {!handsFree ? (
-                <Button tone="orange" disabled={reachedLimit} onClick={handleManualRecord}>
+                <Button tone="orange" disabled={reachedLimit} onClick={controller.handleManualRecord}>
                   <Mic className="size-4" aria-hidden="true" />
                   {copy.record}
                 </Button>
@@ -767,21 +939,21 @@ export function RepeatSession({
           ) : null}
 
           {phase === "playing" && !handsFree ? (
-            <Button tone="orange" disabled={reachedLimit} onClick={handleManualRecord}>
+            <Button tone="orange" disabled={reachedLimit} onClick={controller.handleManualRecord}>
               <Mic className="size-4" aria-hidden="true" />
               {copy.record}
             </Button>
           ) : null}
 
           {phase === "recording" ? (
-            <Button tone="orange" onClick={() => void handleStopRecording()}>
+            <Button tone="orange" onClick={() => void controller.handleStopRecording()}>
               <Square className="size-4" aria-hidden="true" />
               {copy.stopRecord}
             </Button>
           ) : null}
 
           {phase === "no_speech" ? (
-            <Button tone="blue" onClick={() => startItemCycle(currentItem, 1)}>
+            <Button tone="blue" onClick={controller.startCurrent}>
               <RotateCcw className="size-4" aria-hidden="true" />
               {copy.retry}
             </Button>
@@ -790,7 +962,7 @@ export function RepeatSession({
           {phase === "error" ? (
             <>
               {canRescore ? (
-                <Button tone="blue" onClick={handleRescore}>
+                <Button tone="blue" onClick={controller.handleRescore}>
                   <RotateCcw className="size-4" aria-hidden="true" />
                   {copy.rescore}
                 </Button>
@@ -798,10 +970,16 @@ export function RepeatSession({
               <Button
                 tone={canRescore ? "mist" : "blue"}
                 disabled={reachedLimit}
-                onClick={handleRetry}
+                onClick={controller.handleRetry}
               >
                 {copy.retry}
               </Button>
+              {!canRescore ? (
+                <Button tone="orange" disabled={reachedLimit} onClick={controller.handleManualRecord}>
+                  <Mic className="size-4" aria-hidden="true" />
+                  {copy.record}
+                </Button>
+              ) : null}
             </>
           ) : null}
 
@@ -809,7 +987,7 @@ export function RepeatSession({
             <Button
               tone={lastResult && lastResult.overall < PASS_SCORE ? "blue" : "mist"}
               disabled={reachedLimit}
-              onClick={handleRetry}
+              onClick={controller.handleRetry}
             >
               <RotateCcw className="size-4" aria-hidden="true" />
               {copy.retry} ({attempts}/{MAX_ATTEMPTS})
@@ -819,7 +997,7 @@ export function RepeatSession({
           <Button
             tone={phase === "result" && lastResult && lastResult.overall >= PASS_SCORE ? "blue" : "outlineInk"}
             disabled={phase === "scoring"}
-            onClick={goNext}
+            onClick={controller.goNext}
           >
             {isLastItem ? copy.finish : copy.next}
             <ArrowRight className="size-4" aria-hidden="true" />

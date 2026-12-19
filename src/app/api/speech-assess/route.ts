@@ -307,72 +307,11 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     const startedAt = Date.now();
+    let result: Awaited<ReturnType<typeof adapter.assess>>;
     try {
-      const result = await adapter.assess(audioBytes, referenceText, locale, {
+      result = await adapter.assess(audioBytes, referenceText, locale, {
         timeoutMs: DEFAULT_ASSESS_TIMEOUT_MS,
       });
-
-      await recordSpeechUsage({
-        userId: user.id,
-        usageDate,
-        provider: config.provider,
-        audioSeconds: wavInfo.audioSeconds,
-        latencyMs: result.latencyMs,
-        status: "ok",
-      });
-
-      const updatedQuota = buildSpeechQuota(
-        quota.usedSeconds + wavInfo.audioSeconds,
-        config.dailyLimitSeconds,
-      );
-
-      if (persistReq && persistedLessonId) {
-        const rawMeta: Record<string, unknown> = {
-          provider: result.provider,
-          locale: result.locale,
-          referenceText: result.referenceText,
-          latencyMs: result.latencyMs,
-          audioSeconds: result.audioSeconds,
-        };
-        if (persistReq.chunkIndex !== null) rawMeta.chunkIndex = persistReq.chunkIndex;
-        if (persistReq.chunkTotal !== null) rawMeta.chunkTotal = persistReq.chunkTotal;
-
-        const inserted = await withUser(user, (db) =>
-          db.one<{ id: string }>(
-            `insert into public.speech_attempt (
-               user_id, lesson_id, segment_id, mode, audio_path,
-               overall, accuracy, fluency, completeness, prosody,
-               words, raw
-             ) values ($1, $2, $3, $4, null, $5, $6, $7, $8, $9, $10::jsonb, $11::jsonb)
-             returning id`,
-            [
-              user.id,
-              persistedLessonId,
-              persistReq.segmentId,
-              persistReq.mode,
-              result.overall,
-              result.accuracy,
-              result.fluency,
-              result.completeness,
-              result.prosody,
-              JSON.stringify(result.words),
-              JSON.stringify(rawMeta),
-            ],
-          ),
-        );
-
-        const attemptId = inserted?.id;
-        return jsonReply(
-          {
-            result: attemptId ? { ...result, attemptId } : result,
-            quota: updatedQuota,
-            ...(attemptId ? { attemptId } : {}),
-          },
-          200,
-        );
-      }
-
-      return jsonReply({ result, quota: updatedQuota }, 200);
     } catch (err) {
       const elapsed = Math.max(0, Date.now() - startedAt);
       let usageStatus: SpeechUsageStatus = "upstream_error";
@@ -409,6 +348,78 @@ export async function POST(request: Request): Promise<Response> {
 
       return jsonReply({ code, message }, httpStatus);
     }
+
+    await recordSpeechUsage({
+      userId: user.id,
+      usageDate,
+      provider: config.provider,
+      audioSeconds: wavInfo.audioSeconds,
+      latencyMs: result.latencyMs,
+      status: "ok",
+    });
+
+    const updatedQuota = buildSpeechQuota(
+      quota.usedSeconds + wavInfo.audioSeconds,
+      config.dailyLimitSeconds,
+    );
+
+    if (persistReq && persistedLessonId) {
+      const rawMeta: Record<string, unknown> = {
+        provider: result.provider,
+        locale: result.locale,
+        referenceText: result.referenceText,
+        latencyMs: result.latencyMs,
+        audioSeconds: result.audioSeconds,
+      };
+      if (persistReq.chunkIndex !== null) rawMeta.chunkIndex = persistReq.chunkIndex;
+      if (persistReq.chunkTotal !== null) rawMeta.chunkTotal = persistReq.chunkTotal;
+
+      try {
+        const inserted = await withUser(user, (db) =>
+          db.one<{ id: string }>(
+            `insert into public.speech_attempt (
+               user_id, lesson_id, segment_id, mode, audio_path,
+               overall, accuracy, fluency, completeness, prosody,
+               words, raw
+             ) values ($1, $2, $3, $4, null, $5, $6, $7, $8, $9, $10::jsonb, $11::jsonb)
+             returning id`,
+            [
+              user.id,
+              persistedLessonId,
+              persistReq.segmentId,
+              persistReq.mode,
+              result.overall,
+              result.accuracy,
+              result.fluency,
+              result.completeness,
+              result.prosody,
+              JSON.stringify(result.words),
+              JSON.stringify(rawMeta),
+            ],
+          ),
+        );
+
+        const attemptId = inserted?.id;
+        return jsonReply(
+          {
+            result: attemptId ? { ...result, attemptId } : result,
+            quota: updatedQuota,
+            ...(attemptId ? { attemptId } : {}),
+          },
+          200,
+        );
+      } catch {
+        return jsonReply(
+          {
+            code: "provider_error",
+            message: "Không thể lưu kết quả chấm phát âm lúc này. Hãy bấm Chấm lại.",
+          },
+          500,
+        );
+      }
+    }
+
+    return jsonReply({ result, quota: updatedQuota }, 200);
   });
 
   if (runResult.status === "rate_limited") {

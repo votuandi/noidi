@@ -66,3 +66,27 @@
   - `pageerror`: **0 lỗi**.
   - Lỗi JS/React phía trình duyệt: **0 lỗi**.
   - Ghi nhận 1 cảnh báo từ dev server Next.js chuyển tiếp ra console (`DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0`), không liên quan tới UI của `RepeatSession`.
+
+## Lần sửa review vòng 1 · E05-US02 (2026-12-19)
+
+### Các bước đã xong (8/8 phát hiện)
+- [x] **#1 (`src/features/shadowing/components/repeat-session.tsx`)**: Trong `handleReplay`, gọi `abortController?.abort()`, `getRecorder().cancel()`, đặt `level: 0`; khi `phase` đang là `"playing" | "cue" | "recording" | "scoring"`, chuyển sang `"playing"` kèm `onEnded` đưa về `"idle"` và `onError` đưa về `"error"`.
+- [x] **#2 (`src/features/shadowing/vad.ts`, `src/features/shadowing/vad-recorder.ts`, `src/features/shadowing/vad.test.ts`)**: Expose `getThreshold()` trên `createVadTracker`; trong `finalize()`, nếu `stopReason === "no_speech"` trả ngay `hadSpeech: false` không gọi `trimSilence`, ngược lại truyền `{ threshold: tracker.getThreshold() }` vào `trimSilence`. Đã thêm unit test kiểm tra ngưỡng hiệu chỉnh trong phòng ồn.
+- [x] **#3 (`src/features/shadowing/vad-recorder.ts`)**: Thêm `startGen` tăng trong `start()` và `cleanup()`/`cancel()`; sau mỗi `await` (`getUserMedia`, `audioCtx.resume`, `audioWorklet.addModule`), nếu `gen !== startGen` thì dừng sạch `MediaStream`, đóng `AudioContext`, thu hồi `workletUrl` và thoát mà không bật `recording = true`.
+- [x] **#4 (`src/lib/scoring/client.ts`, `src/lib/scoring/client.test.ts`)**: Với HTTP `429` có `body?.code === "rate_limited"`, ném `ScoringError("provider_error", ..., { status: 429 })` thay vì `quota_exceeded` để giữ WAV và không khóa chấm cả phiên. Đã thêm unit test.
+- [x] **#5 (`src/features/vocab/use-clip-player.ts`, `src/features/shadowing/components/repeat-session.tsx`, `src/content/shadowing.ts`)**: Thêm `onError?: () => void` vào `useClipPlayer.play(...)`; `RepeatSession` truyền `onError` chuyển `phase` sang `"error"` kèm thông báo lỗi phát audio và nút Thử lại / Bấm để nói (không kẹt `"playing"`).
+- [x] **#6 (`src/features/shadowing/components/repeat-session.test.tsx`)**: Tách `createRepeatController` trong `repeat-session.tsx` và viết 8 ca kiểm thử đầy đủ (render `aria-pressed="true"` + tắt sang Thủ công, bấm 0.75× giữa `playing`/`recording`/`scoring`, `visibilitychange` + `dispose`, `no_speech`, lỗi mạng giữ WAV để **Chấm lại**, `quota_exceeded` vẫn nghe/ghi được, chặn ở 5 lần thử, lỗi phát audio `onError`).
+- [x] **#7 (`src/app/api/speech-assess/route.ts`, `src/app/api/speech-assess/route.test.ts`)**: Tách `insert into public.speech_attempt` ra ngoài khối `try/catch` của `adapter.assess(...)`, trả `500` gọn nếu DB lỗi mà không ghi đè/nhân đôi `speech_usage_log`. Đã thêm unit test xác nhận `recordSpeechUsage` chỉ gọi đúng 1 lần.
+- [x] **#8 (`packages/lesson-schema/fixtures/`)**: Thêm `tests.shadow` vào `valid/mcq-co-giai-thich.json` và tạo 2 fixture lỗi `invalid/shadow-trung-id.json` (`uniqueItems`) và `invalid/shadow-sai-segment-id.json` (`SegmentId`).
+
+### Lệnh xác minh
+- `node scripts/agents/verify.mjs` → ĐẠT toàn bộ (`lint`, `types`, `test`, `schema`, `seed`, `skills`, `pipeline`, `build`).
+
+### Ruling
+- `Ruling`: Tách bộ điều khiển trạng thái `createRepeatController` (export trực tiếp từ `src/features/shadowing/components/repeat-session.tsx`) và dùng `renderToStaticMarkup` để test trong `repeat-session.test.tsx` — vì repo cấu hình Vitest `environment: "node"` và không cài `jsdom`/`@testing-library/react` (và không được thêm gói mới) — cái giá nếu sai: kiểm thử DOM event trình duyệt đầy đủ vẫn dựa vào Playwright UI verifier ở bước sau.
+
+### Chặn
+(không có)
+
+### Ghi chú cho reviewer
+- Đã sửa đủ 8/8 phát hiện (#1–#8) và toàn bộ `node scripts/agents/verify.mjs` (gồm cả `build`) đều xanh trong 1 lượt.

@@ -8,7 +8,12 @@ type PitchAwareAudio = HTMLAudioElement & {
 
 export function useClipPlayer(audioRef: RefObject<HTMLAudioElement | null>): {
   playing: string | null; error: boolean;
-  play(key: string, range: { startMs: number; endMs: number }, options?: { playbackRate?: number; onEnded?: () => void }): void; stop(): void;
+  play(
+    key: string,
+    range: { startMs: number; endMs: number },
+    options?: { playbackRate?: number; onEnded?: () => void; onError?: () => void },
+  ): void;
+  stop(): void;
 } {
   const [playing, setPlaying] = useState<string | null>(null);
   const [error, setError] = useState(false);
@@ -17,9 +22,11 @@ export function useClipPlayer(audioRef: RefObject<HTMLAudioElement | null>): {
   const generation = useRef(0);
   const clipEndMs = useRef<number | null>(null);
   const onEndedRef = useRef<(() => void) | null>(null);
+  const onErrorRef = useRef<(() => void) | null>(null);
   const stop = useCallback(() => {
     generation.current++;
     onEndedRef.current = null;
+    onErrorRef.current = null;
     if (frame.current !== null) cancelAnimationFrame(frame.current);
     frame.current = null;
     clipEndMs.current = null;
@@ -32,7 +39,17 @@ export function useClipPlayer(audioRef: RefObject<HTMLAudioElement | null>): {
     stop();
     cb?.();
   }, [stop]);
-  const play = useCallback((key: string, range: { startMs: number; endMs: number }, options?: { playbackRate?: number; onEnded?: () => void }) => {
+  const failPlayback = useCallback(() => {
+    const cb = onErrorRef.current;
+    stop();
+    setError(true);
+    cb?.();
+  }, [stop]);
+  const play = useCallback((
+    key: string,
+    range: { startMs: number; endMs: number },
+    options?: { playbackRate?: number; onEnded?: () => void; onError?: () => void },
+  ) => {
     const same = active.current === key;
     stop();
     if (same || document.visibilityState === "hidden") return;
@@ -40,7 +57,7 @@ export function useClipPlayer(audioRef: RefObject<HTMLAudioElement | null>): {
     if (!element) return;
     setError(false);
     const current = generation.current;
-    const fail = () => { if (generation.current === current) { stop(); setError(true); } };
+    const fail = () => { if (generation.current === current) failPlayback(); };
     try {
       const pitchAudio = element as PitchAwareAudio;
       pitchAudio.playbackRate = options?.playbackRate ?? 1;
@@ -50,6 +67,7 @@ export function useClipPlayer(audioRef: RefObject<HTMLAudioElement | null>): {
       active.current = key;
       clipEndMs.current = range.endMs;
       onEndedRef.current = options?.onEnded ?? null;
+      onErrorRef.current = options?.onError ?? null;
       setPlaying(key);
       const tick = () => {
         if (generation.current !== current) return;
@@ -59,11 +77,14 @@ export function useClipPlayer(audioRef: RefObject<HTMLAudioElement | null>): {
       frame.current = requestAnimationFrame(tick);
       void element.play().catch(fail);
     } catch { fail(); }
-  }, [audioRef, finish, stop]);
+  }, [audioRef, failPlayback, finish, stop]);
   useEffect(() => {
     const element = audioRef.current;
     if (!element) return;
-    const fail = () => { stop(); setError(true); };
+    const handleError = () => {
+      if (active.current !== null) failPlayback();
+      else { stop(); setError(true); }
+    };
     const handleEnded = () => {
       if (active.current !== null) finish();
     };
@@ -73,22 +94,23 @@ export function useClipPlayer(audioRef: RefObject<HTMLAudioElement | null>): {
     const visibilityChanged = () => {
       if (document.visibilityState === "hidden") stop();
     };
-    element.addEventListener("error", fail);
+    element.addEventListener("error", handleError);
     element.addEventListener("ended", handleEnded);
     element.addEventListener("timeupdate", checkEnd);
     document.addEventListener("visibilitychange", visibilityChanged);
     return () => {
-      element.removeEventListener("error", fail);
+      element.removeEventListener("error", handleError);
       element.removeEventListener("ended", handleEnded);
       element.removeEventListener("timeupdate", checkEnd);
       document.removeEventListener("visibilitychange", visibilityChanged);
       generation.current++;
       onEndedRef.current = null;
+      onErrorRef.current = null;
       if (frame.current !== null) cancelAnimationFrame(frame.current);
       element.pause();
       active.current = null;
       clipEndMs.current = null;
     };
-  }, [audioRef, finish, stop]);
+  }, [audioRef, failPlayback, finish, stop]);
   return { playing, error, play, stop };
 }

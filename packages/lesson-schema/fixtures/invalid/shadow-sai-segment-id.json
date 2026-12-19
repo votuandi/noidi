@@ -1,0 +1,7 @@
+{
+  "description": "tests.shadow phải chứa SegmentId hợp lệ dạng s1, s2...",
+  "base": "standup-delay-b1.json",
+  "set": { "/tests/shadow": ["s1", "bad-id"] },
+  "remove": [],
+  "expectedErrorPath": "/tests/shadow/1"
+}

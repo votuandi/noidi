@@ -448,4 +448,66 @@ describe("POST /api/speech-assess", () => {
     expect(data.attemptId).toBeUndefined();
     expect(insertCalls).toHaveLength(0);
   });
+
+  it("persist=1: nếu insert speech_attempt lỗi DB thì trả 500 và chỉ ghi speech_usage_log 1 lần với status='ok'", async () => {
+    const lessonPayload = {
+      segments: [
+        {
+          id: "s1",
+          speaker: "A",
+          startMs: 0,
+          endMs: 2000,
+          text: "Hello world",
+          words: [{ t: "Hello", s: 0, e: 1000 }, { t: "world", s: 1000, e: 2000 }],
+        },
+      ],
+    };
+
+    withUserMock.mockImplementation(async (_user, fn) => {
+      const db = {
+        one: vi.fn(async (sql: string) => {
+          if (sql.includes("from public.lesson where slug")) {
+            return { id: "lesson-uuid-1", published: 1 };
+          }
+          if (sql.includes("from public.lesson_progress")) {
+            return null;
+          }
+          if (sql.includes("from public.lesson_content")) {
+            return { payload: lessonPayload };
+          }
+          if (sql.includes("from public.profile")) {
+            return { timezone: "Asia/Ho_Chi_Minh" };
+          }
+          if (sql.includes("insert into public.speech_attempt")) {
+            throw new Error("DB connection lost");
+          }
+          return null;
+        }),
+      };
+      return fn(db);
+    });
+
+    const res = await POST(
+      makeRequest({
+        token: validToken,
+        audio: makeWavBlob(2),
+        referenceText: "Hello world",
+        extra: {
+          persist: "1",
+          lessonSlug: "daily-standup",
+          segmentId: "s1",
+          mode: "repeat",
+        },
+      }),
+    );
+
+    expect(res.status).toBe(500);
+    expect(recordSpeechUsageMock).toHaveBeenCalledTimes(1);
+    expect(recordSpeechUsageMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: "user-1",
+        status: "ok",
+      }),
+    );
+  });
 });

@@ -1,6 +1,6 @@
 import { AlertTriangle, Check, X } from "lucide-react";
-import { shadowingCopy } from "@/content/shadowing";
-import type { WordScore } from "@/lib/scoring/types";
+import { shadowingCopy } from "../../../content/shadowing";
+import type { WordScore } from "../../../lib/scoring/types";
 
 const labels = shadowingCopy.repeat.wordLabels;
 

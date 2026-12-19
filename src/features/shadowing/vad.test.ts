@@ -118,4 +118,20 @@ describe("trimSilence", () => {
     expect(res.hadSpeech).toBe(false);
     expect(res.trimmed.length).toBe(0);
   });
+
+  it("dùng ngưỡng đã hiệu chỉnh từ tracker.getThreshold() để loại tiếng ồn nền trong phòng ồn", () => {
+    // Phòng ồn có noiseRms = 0.03 -> threshold = 0.075 (> ngưỡng sàn 0.015)
+    const tracker = createVadTracker({
+      sampleRate: SR,
+      sentenceDurationMs: 2000,
+      initialNoiseRms: 0.03,
+    });
+    expect(tracker.getThreshold()).toBeCloseTo(0.075, 5);
+
+    // Tiếng ồn nền biên độ 0.04 (RMS ~0.028 > 0.015 nhưng < 0.075)
+    const noisyFloor = makeTone(600, 0.04);
+    const trimmed = trimSilence(noisyFloor, SR, { threshold: tracker.getThreshold() });
+    expect(trimmed.hadSpeech).toBe(false);
+    expect(trimmed.trimmed.length).toBe(0);
+  });
 });

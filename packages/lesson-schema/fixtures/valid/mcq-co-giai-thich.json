@@ -538,6 +538,7 @@
         }
       ],
       "sample": "The developer finished the login flow yesterday, but testing is taking two extra days. Some checks are failing, so the team needs help. Priya will be asked to review them today. The team still expects to deliver by Friday afternoon, and the developer will update the client now."
-    }
+    },
+    "shadow": ["s3", "s1", "s5", "s2", "s4"]
   }
 }

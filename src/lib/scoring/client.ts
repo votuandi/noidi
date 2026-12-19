@@ -321,6 +321,14 @@ export function createClientScoringAdapter(opts?: {
         if (quota) lastQuota = quota;
 
         if (res.status === 429) {
+          if (body?.code === "rate_limited") {
+            throw new ScoringError(
+              "provider_error",
+              body?.message ||
+                "Đang có một lượt chấm phát âm khác đang xử lý. Vui lòng thử lại sau vài giây.",
+              { status: 429 },
+            );
+          }
           throw new ScoringError(
             "quota_exceeded",
             body?.message ||

@@ -65,7 +65,15 @@ export function createVadTracker(opts: VadTrackerOptions) {
   let state: VadState = "waiting";
   let stopReason: VadStopReason = null;
 
+  function currentThreshold(): number {
+    return Math.max(VAD_MIN_THRESHOLD, noiseRms * VAD_NOISE_MULTIPLIER);
+  }
+
   return {
+    getThreshold(): number {
+      return currentThreshold();
+    },
+
     push(samples: Float32Array): VadStep {
       if (state === "stopped") {
         return {
@@ -94,7 +102,7 @@ export function createVadTracker(opts: VadTrackerOptions) {
         }
       }
 
-      const threshold = Math.max(VAD_MIN_THRESHOLD, noiseRms * VAD_NOISE_MULTIPLIER);
+      const threshold = currentThreshold();
       const isSpeech = rms >= threshold;
 
       if (isSpeech) {

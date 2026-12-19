@@ -185,4 +185,36 @@ describe("createClientScoringAdapter", () => {
     expect(capturedForm!.get("chunkIndex")).toBe("1");
     expect(capturedForm!.get("chunkTotal")).toBe("2");
   });
+
+  it("ném ScoringError('provider_error') thay vì 'quota_exceeded' khi 429 có code='rate_limited'", async () => {
+    const fetchMock = vi.fn<typeof fetch>(async (input) => {
+      if (String(input) === "/api/speech-token") {
+        return new Response(
+          JSON.stringify({
+            token: "tok-rl",
+            expiresAt: new Date(Date.now() + 600_000).toISOString(),
+            ttlSeconds: 600,
+            provider: "fake",
+            usedSeconds: 5,
+            dailyLimitSeconds: 300,
+            remainingSeconds: 295,
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          code: "rate_limited",
+          message: "Đang có một lượt chấm phát âm khác đang xử lý. Vui lòng đợi vài giây.",
+        }),
+        { status: 429 },
+      );
+    });
+
+    const adapter = createClientScoringAdapter({ fetchFn: fetchMock });
+    await expect(adapter.assess(new Uint8Array([1, 2]), "Hello")).rejects.toMatchObject({
+      code: "provider_error",
+      status: 429,
+    });
+  });
 });
