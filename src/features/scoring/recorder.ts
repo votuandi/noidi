@@ -114,7 +114,11 @@ export function createWavRecorder(): WavRecorder {
         const AudioContextCtor =
           window.AudioContext ||
           (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-        audioCtx = new AudioContextCtor({ sampleRate: TARGET_WAV_SAMPLE_RATE });
+        try {
+          audioCtx = new AudioContextCtor({ sampleRate: TARGET_WAV_SAMPLE_RATE });
+        } catch {
+          audioCtx = new AudioContextCtor();
+        }
         if (audioCtx.state === "suspended") {
           await audioCtx.resume();
         }

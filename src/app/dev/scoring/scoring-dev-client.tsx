@@ -435,8 +435,9 @@ export function ScoringDevClient({
           type="button"
           role="tab"
           aria-selected={activeTab === "assess"}
+          disabled={isRecording}
           onClick={() => setActiveTab("assess")}
-          className={`${buttonBase} ${activeTab === "assess" ? buttonTones.blue : buttonTones.mist} min-h-11`}
+          className={`${buttonBase} ${activeTab === "assess" ? buttonTones.blue : buttonTones.mist} min-h-11 disabled:opacity-50`}
         >
           Thử chấm câu
         </button>
@@ -444,8 +445,9 @@ export function ScoringDevClient({
           type="button"
           role="tab"
           aria-selected={activeTab === "spike"}
+          disabled={isRecording}
           onClick={() => setActiveTab("spike")}
-          className={`${buttonBase} ${activeTab === "spike" ? buttonTones.blue : buttonTones.mist} min-h-11`}
+          className={`${buttonBase} ${activeTab === "spike" ? buttonTones.blue : buttonTones.mist} min-h-11 disabled:opacity-50`}
         >
           40 bản Spike ({recordedSpikeCount}/40)
         </button>
@@ -470,7 +472,7 @@ export function ScoringDevClient({
                   onChange={(e) => {
                     if (e.target.value) setReferenceText(e.target.value);
                   }}
-                  className="min-h-10 w-full max-w-full min-w-0 truncate rounded-xl border border-ink/15 bg-white px-3 text-sm text-ink sm:w-auto"
+                  className="min-h-11 w-full max-w-full min-w-0 truncate rounded-xl border border-ink/15 bg-white px-3 text-sm text-ink sm:w-auto"
                 >
                   <option value="">Chọn câu mẫu…</option>
                   {sentences.map((s) => (
@@ -731,7 +733,7 @@ export function ScoringDevClient({
                     type="button"
                     tone={selectedVariant === "correct" ? "blue" : "outlineInk"}
                     onClick={() => setSelectedVariant("correct")}
-                    className="min-h-10"
+                    className="min-h-11"
                   >
                     Đọc đúng ({selectedSentenceId}-correct.wav)
                   </Button>
@@ -739,7 +741,7 @@ export function ScoringDevClient({
                     type="button"
                     tone={selectedVariant === "error" ? "orange" : "outlineInk"}
                     onClick={() => setSelectedVariant("error")}
-                    className="min-h-10"
+                    className="min-h-11"
                   >
                     Cố tình sai ({selectedSentenceId}-error.wav)
                   </Button>
@@ -877,7 +879,7 @@ export function ScoringDevClient({
                         setSelectedSentenceId(s.id);
                         setSelectedVariant("correct");
                       }}
-                      className={`min-h-10 rounded-xl border px-3 text-xs font-semibold ${
+                      className={`min-h-11 rounded-xl border px-3 text-xs font-semibold ${
                         savedSpikeKeys[correctKey] || spikeRecordings[correctKey]
                           ? "border-good/30 bg-good/10 text-good"
                           : "border-ink/15 bg-white text-ink"
@@ -891,7 +893,7 @@ export function ScoringDevClient({
                         setSelectedSentenceId(s.id);
                         setSelectedVariant("error");
                       }}
-                      className={`min-h-10 rounded-xl border px-3 text-xs font-semibold ${
+                      className={`min-h-11 rounded-xl border px-3 text-xs font-semibold ${
                         savedSpikeKeys[errorKey] || spikeRecordings[errorKey]
                           ? "border-good/30 bg-good/10 text-good"
                           : "border-ink/15 bg-white text-ink"

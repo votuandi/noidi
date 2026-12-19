@@ -8,7 +8,7 @@ import {
   type WordErrorType,
   type WordScore,
 } from "./types";
-import { parseWavInfo } from "./wav";
+import { parseWavInfo, rebuildCleanWav16kMono } from "./wav";
 
 export const DEFAULT_ASSESS_TIMEOUT_MS = 8_000;
 const STS_TOKEN_TTL_MS = 9 * 60_000; // 9 phút (Azure STS sống 10 phút)
@@ -238,8 +238,12 @@ export class AzurePronunciationAdapter implements PronunciationAdapter {
     }
   }
 
+  private getCacheKey(): string {
+    return `${this.region}\0${this.apiKey}`;
+  }
+
   private async getStsToken(signal: AbortSignal): Promise<string> {
-    const cacheKey = `${this.region}\0${this.apiKey}`;
+    const cacheKey = this.getCacheKey();
     const now = this.nowFn();
     const cached = stsTokenCache.get(cacheKey);
     if (cached && cached.expiresAt > now) {
@@ -290,8 +294,10 @@ export class AzurePronunciationAdapter implements PronunciationAdapter {
     const { signal, didTimeout, cleanup } = createCombinedSignal(timeoutMs, options?.signal);
     const startedAt = this.nowFn();
 
+    let stsToken = "";
+
     try {
-      const stsToken = await this.getStsToken(signal);
+      stsToken = await this.getStsToken(signal);
 
       const paConfig = {
         ReferenceText: referenceText,
@@ -305,7 +311,7 @@ export class AzurePronunciationAdapter implements PronunciationAdapter {
       const paHeader = Buffer.from(JSON.stringify(paConfig), "utf8").toString("base64");
 
       const url = `https://${this.region}.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1?language=${encodeURIComponent(locale)}&format=detailed`;
-      const bodyBytes = Uint8Array.from(bytes);
+      const bodyBytes = rebuildCleanWav16kMono(bytes, wavInfo);
 
       const res = await this.fetchFn(url, {
         method: "POST",
@@ -314,12 +320,18 @@ export class AzurePronunciationAdapter implements PronunciationAdapter {
           "Content-Type": "audio/wav; codecs=audio/pcm; samplerate=16000",
           "Pronunciation-Assessment": paHeader,
         },
-        body: bodyBytes,
+        body: bodyBytes.buffer as ArrayBuffer,
         signal,
       });
 
       if (!res.ok) {
-        const rawErr = redactSecret(await res.text().catch(() => ""), this.apiKey).slice(0, 200);
+        if (res.status === 401) {
+          stsTokenCache.delete(this.getCacheKey());
+        }
+        const rawErr = redactSecret(
+          redactSecret(await res.text().catch(() => ""), this.apiKey),
+          stsToken,
+        ).slice(0, 200);
         throw new ScoringError(
           "provider_error",
           `Dịch vụ chấm phát âm trả lỗi ${res.status}${rawErr ? `: ${rawErr}` : "."}`,
@@ -334,8 +346,11 @@ export class AzurePronunciationAdapter implements PronunciationAdapter {
         audioSeconds: wavInfo.audioSeconds,
       });
     } catch (err) {
+      const cleanMessage = (msg: string) =>
+        redactSecret(redactSecret(msg, this.apiKey), stsToken);
+
       if (err instanceof ScoringError) {
-        throw new ScoringError(err.code, redactSecret(err.message, this.apiKey), {
+        throw new ScoringError(err.code, cleanMessage(err.message), {
           status: err.status,
           quota: err.quota,
         });
@@ -352,7 +367,7 @@ export class AzurePronunciationAdapter implements PronunciationAdapter {
       const rawMsg = err instanceof Error ? err.message : String(err);
       throw new ScoringError(
         "network",
-        `Lỗi kết nối dịch vụ chấm phát âm: ${redactSecret(rawMsg, this.apiKey)}`,
+        `Lỗi kết nối dịch vụ chấm phát âm: ${cleanMessage(rawMsg)}`,
         { status: 502 },
       );
     } finally {

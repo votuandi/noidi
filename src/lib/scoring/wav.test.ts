@@ -70,6 +70,31 @@ describe("encodeWav16kMono & parseWavInfo", () => {
     expect(() => parseWavInfo(wav)).toThrowError(ScoringError);
   });
 
+  it("chống giả header: từ chối khi chunk data khai báo nhỏ nhưng đính kèm 1 MB PCM thừa phía sau", () => {
+    const tiny = encodeWav16kMono(new Float32Array(16), 16_000); // 32 byte data
+    const spoofed = new Uint8Array(tiny.byteLength + 1024 * 1024);
+    spoofed.set(tiny, 0);
+
+    expect(() => parseWavInfo(spoofed)).toThrowError(ScoringError);
+    try {
+      parseWavInfo(spoofed);
+    } catch (err) {
+      expect((err as ScoringError).code).toBe("invalid_audio");
+    }
+
+    // Kể cả khi sửa riffSize khớp tổng kích thước, dữ liệu thừa không thuộc chunk hợp lệ vẫn bị từ chối
+    const view = new DataView(spoofed.buffer);
+    view.setUint32(4, spoofed.byteLength - 8, true);
+    expect(() => parseWavInfo(spoofed)).toThrowError(ScoringError);
+  });
+
+  it("không làm tròn audioSeconds về 0 với bản ghi hợp lệ cực ngắn", () => {
+    const tiny = encodeWav16kMono(new Float32Array(16), 16_000); // 32 byte = 1 ms
+    const info = parseWavInfo(tiny);
+    expect(info.audioSeconds).toBe(0.01);
+    expect(info.dataOffset).toBe(44);
+  });
+
   it("từ chối WAV dài quá giới hạn giây và quá dung lượng", () => {
     const overSeconds = encodeWav16kMono(
       new Float32Array(16_000 * (MAX_ASSESS_AUDIO_SECONDS + 1)),

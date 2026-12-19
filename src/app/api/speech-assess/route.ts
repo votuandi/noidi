@@ -145,6 +145,7 @@ export async function POST(request: Request): Promise<Response> {
     const quota = await getUserSpeechQuota(user.id, timezone, config.dailyLimitSeconds);
 
     if (
+      quota.exceeded ||
       config.dailyLimitSeconds <= 0 ||
       quota.usedSeconds + wavInfo.audioSeconds > config.dailyLimitSeconds
     ) {

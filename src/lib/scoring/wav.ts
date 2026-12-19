@@ -13,6 +13,7 @@ export interface WavInfo {
   sampleRate: number;
   channels: number;
   bitsPerSample: number;
+  dataOffset: number;
   dataBytes: number;
   durationMs: number;
   audioSeconds: number;
@@ -60,6 +61,11 @@ export function parseWavInfo(
   }
 
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const riffSize = view.getUint32(4, true);
+  if (riffSize !== bytes.byteLength - 8) {
+    throw new ScoringError("invalid_audio", "Kích thước RIFF trong header WAV không khớp tệp thật.");
+  }
+
   let offset = 12;
 
   let fmtFound = false;
@@ -69,15 +75,24 @@ export function parseWavInfo(
   let bitsPerSample = 0;
 
   let dataFound = false;
+  let dataOffset = 0;
   let dataBytes = 0;
 
-  while (offset + 8 <= bytes.byteLength) {
+  while (offset < bytes.byteLength) {
+    if (offset + 8 > bytes.byteLength) {
+      throw new ScoringError("invalid_audio", "Tệp WAV chứa dữ liệu thừa không hợp lệ ở cuối tệp.");
+    }
+
     const chunkId = readAscii(bytes, offset, 4);
+    if (!/^[\x20-\x7E]{4}$/.test(chunkId)) {
+      throw new ScoringError("invalid_audio", "Tệp WAV chứa mã chunk không hợp lệ.");
+    }
     const chunkSize = view.getUint32(offset + 4, true);
     const chunkDataOffset = offset + 8;
+    const paddedChunkSize = chunkSize + (chunkSize % 2);
     const remaining = bytes.byteLength - chunkDataOffset;
 
-    if (chunkSize > remaining) {
+    if (paddedChunkSize > remaining) {
       throw new ScoringError("invalid_audio", "Header WAV không khớp kích thước dữ liệu thực tế.");
     }
 
@@ -91,12 +106,15 @@ export function parseWavInfo(
       bitsPerSample = view.getUint16(chunkDataOffset + 14, true);
       fmtFound = true;
     } else if (chunkId === "data") {
+      if (dataFound) {
+        throw new ScoringError("invalid_audio", "Tệp WAV không được chứa nhiều hơn một chunk data.");
+      }
+      dataOffset = chunkDataOffset;
       dataBytes = chunkSize;
       dataFound = true;
-      break;
     }
 
-    offset = chunkDataOffset + chunkSize + (chunkSize % 2);
+    offset = chunkDataOffset + paddedChunkSize;
   }
 
   if (!fmtFound || !dataFound) {
@@ -128,16 +146,45 @@ export function parseWavInfo(
   }
 
   const durationMs = Math.round(exactSeconds * 1000);
-  const audioSeconds = Math.round(exactSeconds * 100) / 100;
+  const audioSeconds = Math.max(0.01, Math.ceil(exactSeconds * 100) / 100);
 
   return {
     sampleRate,
     channels,
     bitsPerSample,
+    dataOffset,
     dataBytes,
     durationMs,
     audioSeconds,
   };
+}
+
+/**
+ * Đóng gói lại một bản WAV 44-byte chuẩn chỉ chứa đúng phần PCM đã kiểm định (`dataOffset..dataOffset+dataBytes`),
+ * loại bỏ hoàn toàn mọi chunk phụ trước khi gửi lên dịch vụ chấm phát âm.
+ */
+export function rebuildCleanWav16kMono(bytes: Uint8Array, info: WavInfo): Uint8Array {
+  const out = new Uint8Array(44 + info.dataBytes);
+  const view = new DataView(out.buffer);
+
+  writeAscii(view, 0, "RIFF");
+  view.setUint32(4, 36 + info.dataBytes, true);
+  writeAscii(view, 8, "WAVE");
+
+  writeAscii(view, 12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, TARGET_WAV_CHANNELS, true);
+  view.setUint32(24, TARGET_WAV_SAMPLE_RATE, true);
+  view.setUint32(28, TARGET_WAV_BYTES_PER_SECOND, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, TARGET_WAV_BITS_PER_SAMPLE, true);
+
+  writeAscii(view, 36, "data");
+  view.setUint32(40, info.dataBytes, true);
+
+  out.set(bytes.subarray(info.dataOffset, info.dataOffset + info.dataBytes), 44);
+  return out;
 }
 
 /**
