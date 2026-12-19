@@ -21,6 +21,8 @@ def test_package(packaged):
     assert result.exit_code==0,result.output
     lesson=json.loads(result.output)['lesson']
     assert validate_lesson(lesson)==[]
+    tests_orig=json.loads((packaged/'tests.json').read_text())
+    assert lesson['tests']['shadow']==tests_orig['shadow']
     assert sum(s['shadow'] for s in lesson['segments'])==6
     assert all('startMs' in q and 'evidence' not in q for q in lesson['tests']['mcq'])
     assert 'situation' not in lesson

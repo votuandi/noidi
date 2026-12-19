@@ -152,6 +152,9 @@ export const adminCopy = {
     summaryTryCopyJson: "Sao chép JSON",
     summaryTryCopied: "Đã sao chép",
     shadowCount: (n: number) => `Đã chọn ${n} câu (cần 5–8)`,
+    shadowOrderTitle: "Thứ tự luyện câu shadowing",
+    shadowMoveUp: (id: string) => `Đưa câu ${id} lên trước`,
+    shadowMoveDown: (id: string) => `Đưa câu ${id} xuống sau`,
     save: "Lưu thay đổi", saving: "Đang lưu…", saved: "Đã lưu.", sentenceLabel: (id: string, text: string) => `${id} — ${text.slice(0, 60)}`,
   },
   publishTab: {

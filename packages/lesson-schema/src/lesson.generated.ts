@@ -165,6 +165,198 @@ export interface Tests {
     | [Dictation, Dictation, Dictation, Dictation]
     | [Dictation, Dictation, Dictation, Dictation, Dictation];
   summary: Summary;
+  /**
+   * Thứ tự câu shadowing trọng tâm
+   *
+   * @minItems 1
+   * @maxItems 20
+   */
+  shadow?:
+    | [SegmentId]
+    | [SegmentId, SegmentId]
+    | [SegmentId, SegmentId, SegmentId]
+    | [SegmentId, SegmentId, SegmentId, SegmentId]
+    | [SegmentId, SegmentId, SegmentId, SegmentId, SegmentId]
+    | [SegmentId, SegmentId, SegmentId, SegmentId, SegmentId, SegmentId]
+    | [SegmentId, SegmentId, SegmentId, SegmentId, SegmentId, SegmentId, SegmentId]
+    | [SegmentId, SegmentId, SegmentId, SegmentId, SegmentId, SegmentId, SegmentId, SegmentId]
+    | [SegmentId, SegmentId, SegmentId, SegmentId, SegmentId, SegmentId, SegmentId, SegmentId, SegmentId]
+    | [SegmentId, SegmentId, SegmentId, SegmentId, SegmentId, SegmentId, SegmentId, SegmentId, SegmentId, SegmentId]
+    | [
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId
+      ]
+    | [
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId
+      ]
+    | [
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId
+      ]
+    | [
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId
+      ]
+    | [
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId
+      ]
+    | [
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId
+      ]
+    | [
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId
+      ]
+    | [
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId
+      ]
+    | [
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId
+      ]
+    | [
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId,
+        SegmentId
+      ];
 }
 /**
  * Trường: segmentId: Câu chứng minh đáp án; startMs: Mốc phát lại đoạn chứa đáp án.
