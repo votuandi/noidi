@@ -208,6 +208,7 @@ export function LessonFlow({
               step: "listen",
               active_ms: timer.current?.stop() ?? 0,
             });
+            timer.current = createActiveTimer();
           }
         }
       }

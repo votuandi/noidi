@@ -83,15 +83,6 @@ function rowToSnapshot(row: DbResultRow): ListeningResultSnapshot {
   };
 }
 
-function isPgUniqueViolation(err: unknown): boolean {
-  return (
-    typeof err === "object" &&
-    err !== null &&
-    "code" in err &&
-    (err as { code?: unknown }).code === "23505"
-  );
-}
-
 function asStoredMcq(raw: unknown): StoredMcqAnswers | null {
   if (typeof raw !== "object" || raw === null || !("items" in raw) || !Array.isArray(raw.items)) {
     return null;
@@ -197,41 +188,31 @@ export async function POST(request: Request): Promise<Response> {
       const existingRows = await db.query<DbResultRow>(SELECT_HISTORY_SQL, [user.id, lesson.id]);
       let snapshots = existingRows.map(rowToSnapshot);
       const latestExisting = snapshots.length > 0 ? snapshots[snapshots.length - 1] : null;
-      const cutoff = latestExisting ? latestExisting.createdAt : null;
 
       const [testRows, summaryRow] = await Promise.all([
-        cutoff
-          ? db.query<DbTestAttemptRow>(
-              `select distinct on (type) type, answers, score, created_at
-               from public.test_attempt
-               where user_id = $1 and lesson_id = $2 and type in ('mcq', 'gap', 'dictation') and created_at > $3
-               order by type, created_at desc`,
-              [user.id, lesson.id, cutoff],
-            )
-          : db.query<DbTestAttemptRow>(
-              `select distinct on (type) type, answers, score, created_at
-               from public.test_attempt
-               where user_id = $1 and lesson_id = $2 and type in ('mcq', 'gap', 'dictation')
-               order by type, created_at desc`,
-              [user.id, lesson.id],
-            ),
-        cutoff
-          ? db.one<DbSummaryAttemptRow>(
-              `select score, created_at
-               from public.summary_attempt
-               where user_id = $1 and lesson_id = $2 and score is not null and created_at > $3
-               order by created_at desc
-               limit 1`,
-              [user.id, lesson.id, cutoff],
-            )
-          : db.one<DbSummaryAttemptRow>(
-              `select score, created_at
-               from public.summary_attempt
-               where user_id = $1 and lesson_id = $2 and score is not null
-               order by created_at desc
-               limit 1`,
-              [user.id, lesson.id],
-            ),
+        db.query<DbTestAttemptRow>(
+          `select distinct on (type) type, answers, score, created_at
+           from public.test_attempt
+           where user_id = $1 and lesson_id = $2 and type in ('mcq', 'gap', 'dictation')
+             and created_at > coalesce(
+               (select max(created_at) from public.listening_test_result where user_id = $1 and lesson_id = $2),
+               '-infinity'::timestamptz
+             )
+           order by type, created_at desc`,
+          [user.id, lesson.id],
+        ),
+        db.one<DbSummaryAttemptRow>(
+          `select score, created_at
+           from public.summary_attempt
+           where user_id = $1 and lesson_id = $2 and score is not null
+             and created_at > coalesce(
+               (select max(created_at) from public.listening_test_result where user_id = $1 and lesson_id = $2),
+               '-infinity'::timestamptz
+             )
+           order by created_at desc
+           limit 1`,
+          [user.id, lesson.id],
+        ),
       ]);
 
       const mcqRow = testRows.find((r) => r.type === "mcq") ?? null;
@@ -274,40 +255,36 @@ export async function POST(request: Request): Promise<Response> {
         const missedSegmentIds = missedDetails.map((d) => d.segmentId);
         const nextAttemptNo = (latestExisting?.attemptNo ?? 0) + 1;
 
-        try {
-          const inserted = await db.one<DbResultRow>(
-            `insert into public.listening_test_result
-              (user_id, lesson_id, content_version, attempt_no,
-               mcq_score, gap_score, dictation_score, summary_score, overall_score,
-               error_stats, missed_segment_ids, missed_details)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11::text[], $12::jsonb)
-             returning id, attempt_no, mcq_score, gap_score, dictation_score, summary_score,
-                       overall_score, error_stats, missed_segment_ids, missed_details, created_at`,
-            [
-              user.id,
-              lesson.id,
-              pinnedVersion,
-              nextAttemptNo,
-              scores.mcq,
-              scores.gap,
-              scores.dictation,
-              scores.summary,
-              overallScore,
-              JSON.stringify(errorStats),
-              missedSegmentIds,
-              JSON.stringify(missedDetails),
-            ],
-          );
-          if (inserted) {
-            snapshots = [...snapshots, rowToSnapshot(inserted)];
-          }
-        } catch (insertErr) {
-          if (isPgUniqueViolation(insertErr)) {
-            const refreshed = await db.query<DbResultRow>(SELECT_HISTORY_SQL, [user.id, lesson.id]);
-            snapshots = refreshed.map(rowToSnapshot);
-          } else {
-            throw insertErr;
-          }
+        const inserted = await db.one<DbResultRow>(
+          `insert into public.listening_test_result
+            (user_id, lesson_id, content_version, attempt_no,
+             mcq_score, gap_score, dictation_score, summary_score, overall_score,
+             error_stats, missed_segment_ids, missed_details)
+           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11::text[], $12::jsonb)
+           on conflict (user_id, lesson_id, attempt_no) do nothing
+           returning id, attempt_no, mcq_score, gap_score, dictation_score, summary_score,
+                     overall_score, error_stats, missed_segment_ids, missed_details, created_at`,
+          [
+            user.id,
+            lesson.id,
+            pinnedVersion,
+            nextAttemptNo,
+            scores.mcq,
+            scores.gap,
+            scores.dictation,
+            scores.summary,
+            overallScore,
+            JSON.stringify(errorStats),
+            missedSegmentIds,
+            JSON.stringify(missedDetails),
+          ],
+        );
+        if (inserted) {
+          snapshots = [...snapshots, rowToSnapshot(inserted)];
+        } else {
+          // Double-click đồng thời: bản ghi đã được tạo bởi request song song → đọc lại an toàn (không abort transaction).
+          const refreshed = await db.query<DbResultRow>(SELECT_HISTORY_SQL, [user.id, lesson.id]);
+          snapshots = refreshed.map(rowToSnapshot);
         }
       }
 
@@ -339,8 +316,7 @@ export async function POST(request: Request): Promise<Response> {
 
       return replyJson(200, payload);
     });
-  } catch (err) {
-    console.error("[api/listening-result] failed:", err);
+  } catch {
     return reply(500);
   }
 }

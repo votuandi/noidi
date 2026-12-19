@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { testsCopy } from "@/content/tests";
@@ -85,14 +85,22 @@ export function TestStep({
   const resultHeadingRef = useRef<HTMLHeadingElement | null>(null);
 
   const completedParts = listeningResult.pendingParts;
+  const latestResultId = listeningResult.latest?.id ?? null;
+  const shouldFocusResultRef = useRef(false);
+
+  useEffect(() => {
+    if (shouldFocusResultRef.current && activePart === "result" && latestResultId) {
+      shouldFocusResultRef.current = false;
+      resultHeadingRef.current?.focus();
+    }
+  }, [activePart, latestResultId]);
 
   async function handleFinalize() {
     setActivePart("result");
     const ok = await onFinalizeResult();
     if (ok) {
-      queueMicrotask(() => {
-        resultHeadingRef.current?.focus();
-      });
+      shouldFocusResultRef.current = true;
+      resultHeadingRef.current?.focus();
     }
   }
 

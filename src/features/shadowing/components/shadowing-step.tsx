@@ -4,6 +4,7 @@ import { useRef } from "react";
 import { Lock, Play, Square } from "lucide-react";
 import { shadowingCopy as copy } from "@/content/shadowing";
 import { testsCopy } from "@/content/tests";
+import { StateNotice } from "@/features/admin/components/state-notice";
 import type { MissedSentenceView } from "@/features/tests/results";
 import { useClipPlayer } from "@/features/vocab/use-clip-player";
 import { SHADOW_MODES, modeAvailability } from "../mic-check";
@@ -45,6 +46,7 @@ export function ShadowingStep({
             </h3>
             <p className="text-sm text-ink-soft">{testsCopy.result.shadowPrioritySub}</p>
           </div>
+          {clip.error ? <StateNotice tone="error">{testsCopy.audioError}</StateNotice> : null}
           <ol className="flex flex-col gap-3">
             {prioritized.map((segment) => {
               const key = `shadow-priority-${segment.segmentId}`;

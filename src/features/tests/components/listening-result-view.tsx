@@ -137,7 +137,24 @@ export function ListeningResultView({
         </div>
       ) : null}
 
-      {!latest ? (
+      {!latest && isFinalizing ? (
+        <section
+          aria-labelledby="listening-result-heading"
+          className="flex flex-col items-start gap-3 rounded-3xl bg-mist p-5 sm:p-8"
+        >
+          <h2
+            id="listening-result-heading"
+            ref={headingRef}
+            tabIndex={-1}
+            className="font-display text-2xl font-bold text-ink focus:outline-none"
+          >
+            {copy.heading}
+          </h2>
+          <p role="status" className="text-base text-ink-soft">
+            {copy.finalizing}
+          </p>
+        </section>
+      ) : !latest ? (
         <section
           aria-labelledby="listening-result-heading"
           className="flex flex-col items-start gap-4 rounded-3xl bg-mist p-5 sm:p-8"
@@ -239,23 +256,30 @@ export function ListeningResultView({
             </div>
 
             <ul className="flex flex-col gap-2">
-              {result.recentComparison.map((item) => (
-                <li
-                  key={item.group}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-ink/10 bg-white p-4"
-                >
-                  <div className="flex flex-col gap-0.5">
-                    <span className="text-sm font-semibold text-ink">
-                      {copy.errorGroups[item.group]}
-                    </span>
-                    <span className="text-xs text-ink-soft tabular-nums">
-                      {copy.errorCount(item.current)}
-                      {item.recentAvg !== null ? ` · ${copy.avgCount(item.recentAvg)}` : ""}
-                    </span>
-                  </div>
-                  <TrendBadge item={item} />
-                </li>
-              ))}
+              {result.recentComparison.map((item) => {
+                const noDiagnosticParts =
+                  latest.scores.gap === null && latest.scores.dictation === null;
+                const displayItem = noDiagnosticParts
+                  ? { ...item, trend: "none" as const }
+                  : item;
+                return (
+                  <li
+                    key={item.group}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-ink/10 bg-white p-4"
+                  >
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-sm font-semibold text-ink">
+                        {copy.errorGroups[item.group]}
+                      </span>
+                      <span className="text-xs text-ink-soft tabular-nums">
+                        {copy.errorCount(item.current)}
+                        {item.recentAvg !== null ? ` · ${copy.avgCount(item.recentAvg)}` : ""}
+                      </span>
+                    </div>
+                    <TrendBadge item={displayItem} />
+                  </li>
+                );
+              })}
             </ul>
           </section>
 
@@ -270,7 +294,7 @@ export function ListeningResultView({
               <p className="text-sm text-ink-soft">{copy.missedSub}</p>
             </div>
 
-            {clip.error ? <StateNotice tone="error">{clip.error}</StateNotice> : null}
+            {clip.error ? <StateNotice tone="error">{testsCopy.audioError}</StateNotice> : null}
 
             {result.missedSentences.length === 0 ? (
               <div className="rounded-2xl border border-ink/10 bg-white p-4 text-sm text-ink">

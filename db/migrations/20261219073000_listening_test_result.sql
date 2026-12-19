@@ -62,10 +62,14 @@ begin
     order by r.user_id, r.attempt_no desc, r.created_at desc
   ),
   missed_counts as (
-    select seg_id, count(*)::int as miss_count
-    from latest_per_user, unnest(missed_segment_ids) as seg_id
-    group by seg_id
-    order by miss_count desc, seg_id asc
+    select u.seg_id, count(*)::int as miss_count
+    from latest_per_user
+    cross join lateral (
+      select distinct seg_id
+      from unnest(latest_per_user.missed_segment_ids) as seg_id
+    ) u
+    group by u.seg_id
+    order by miss_count desc, u.seg_id asc
     limit 3
   )
   select

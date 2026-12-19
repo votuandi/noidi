@@ -143,22 +143,26 @@ describe("POST /api/listening-result", () => {
     ]);
     mock.one.mockResolvedValueOnce({ score: "50.00", created_at: "2026-12-19T01:03:00.000Z" }); // summary_attempt
 
-    // INSERT returning
-    mock.one.mockResolvedValueOnce({
-      id: "res-1",
-      attempt_no: 1,
-      mcq_score: "80.00",
-      gap_score: "60.00",
-      dictation_score: "100.00",
-      summary_score: "50.00",
-      overall_score: "75.00",
-      error_stats: { "final-sound": 1, "weak-form": 0, linking: 0, "number-name": 0, "word-miss": 0 },
-      missed_segment_ids: ["s2", "s1"],
-      missed_details: [
-        { segmentId: "s2", sources: ["gap"], errorCount: 1, groups: ["final-sound"] },
-        { segmentId: "s1", sources: ["mcq"], errorCount: 1, groups: [] },
-      ],
-      created_at: "2026-12-19T01:05:00.000Z",
+    // INSERT returning — verify server-computed SQL params
+    mock.one.mockImplementationOnce(async (_sql: string, params: unknown[]) => {
+      expect(params[4]).toBe(80);
+      expect(params[5]).toBe(60);
+      expect(params[6]).toBe(100);
+      expect(params[7]).toBe(50);
+      expect(params[8]).toBe(75);
+      return {
+        id: "res-1",
+        attempt_no: 1,
+        mcq_score: params[4],
+        gap_score: params[5],
+        dictation_score: params[6],
+        summary_score: params[7],
+        overall_score: params[8],
+        error_stats: JSON.parse(String(params[9])),
+        missed_segment_ids: params[10],
+        missed_details: JSON.parse(String(params[11])),
+        created_at: "2026-12-19T01:05:00.000Z",
+      };
     });
 
     // Recent 5 lessons
@@ -285,5 +289,54 @@ describe("POST /api/listening-result", () => {
     expect(data.first.attemptNo).toBe(1);
     expect(data.best.overallScore).toBe(90);
     expect(data.latest.attemptNo).toBe(2);
+  });
+
+  it("xử lý race condition double-click (ON CONFLICT DO NOTHING) trả 200 không abort transaction", async () => {
+    setupLessonLookup();
+    mock.query.mockResolvedValueOnce([]); // existing
+    mock.query.mockResolvedValueOnce([
+      { type: "mcq", score: 75, created_at: "2026-12-19T01:00:00.000Z", answers: { version: 1, practiceMode: false, items: [] } },
+    ]);
+    mock.one.mockResolvedValueOnce(null); // no summary
+    mock.one.mockResolvedValueOnce(null); // ON CONFLICT DO NOTHING -> returning null
+    mock.query.mockResolvedValueOnce([
+      {
+        id: "res-race",
+        attempt_no: 1,
+        mcq_score: "75.00",
+        gap_score: null,
+        dictation_score: null,
+        summary_score: null,
+        overall_score: "75.00",
+        error_stats: { "final-sound": 0, "weak-form": 0, linking: 0, "number-name": 0, "word-miss": 0 },
+        missed_segment_ids: [],
+        missed_details: [],
+        created_at: "2026-12-19T01:05:00.000Z",
+      },
+    ]); // refreshed history
+    mock.query.mockResolvedValueOnce([]); // recent
+
+    const res = await POST(makeRequest());
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.totalAttempts).toBe(1);
+    expect(data.latest.id).toBe("res-race");
+  });
+
+  it("trả 413 khi body vượt quá 4096 byte", async () => {
+    const huge = JSON.stringify({ slug: "standup-delay-b1", version: 1, pad: "x".repeat(5000) });
+    const req = new Request("http://localhost:8050/api/listening-result", {
+      method: "POST",
+      headers: { origin: "http://localhost:8050", "content-type": "application/json" },
+      body: huge,
+    });
+    const res = await POST(req);
+    expect(res.status).toBe(413);
+  });
+
+  it("trả 400 khi version lớn hơn bản published", async () => {
+    mock.one.mockResolvedValueOnce({ id: "lesson-1", published: 1 });
+    const res = await POST(makeRequest({ slug: "standup-delay-b1", version: 2 }));
+    expect(res.status).toBe(400);
   });
 });
