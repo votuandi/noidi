@@ -3,6 +3,7 @@ id: E06-US02
 status: implemented
 implementer: story-implementer
 updated: 2026-12-19
+pr: https://github.com/votuandi/noidi/pull/37
 ---
 
 # Cooking · E06-US02 · Hiển thị lỗi theo từ và âm
