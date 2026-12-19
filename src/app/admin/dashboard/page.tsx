@@ -4,7 +4,7 @@ import { ArrowUpRight } from "lucide-react";
 import { ButtonLink } from "@/components/button-link";
 import { buttonBase, buttonTones } from "@/components/ui/button-tones";
 import { adminCopy } from "@/content/admin";
-import { getListenPassCount, getLessonStatusCounts, getMonitoringLinks, listProductionLessons } from "@/features/admin/data";
+import { getAdminSpeechStats, getListenPassCount, getLessonStatusCounts, getMonitoringLinks, listProductionLessons } from "@/features/admin/data";
 import { AdminPage } from "@/features/admin/components/admin-page";
 import { StateNotice } from "@/features/admin/components/state-notice";
 import { StepBadge } from "@/features/admin/components/script-badge";
@@ -41,6 +41,49 @@ async function ListenPassCount() {
   return <ul className="grid gap-4 sm:grid-cols-3"><li className="rounded-2xl bg-mist p-5"><p className="text-sm text-ink-soft">{adminCopy.listenPasses7d}</p><p className="mt-1 font-display text-4xl font-extrabold text-ink">{result.count}</p></li></ul>;
 }
 
+async function SpeechScoringStats() {
+  const result = await getAdminSpeechStats();
+  if (result.kind === "error") {
+    return (
+      <StateNotice
+        tone="error"
+        action={<ButtonLink tone="mist" href="/admin/dashboard">{adminCopy.reload}</ButtonLink>}
+      >
+        {adminCopy.databaseError}
+      </StateNotice>
+    );
+  }
+  const { secondsToday, usersHitLimitToday, p95LatencyMs7d } = result.data;
+  const formattedSeconds = Number.isInteger(secondsToday)
+    ? String(secondsToday)
+    : secondsToday.toFixed(1);
+  return (
+    <ul className="grid gap-4 sm:grid-cols-3">
+      <li className="rounded-2xl bg-mist p-5">
+        <p className="text-sm text-ink-soft">{adminCopy.speechStats.secondsToday}</p>
+        <p className="mt-1 font-display text-4xl font-extrabold tabular-nums text-ink">
+          {formattedSeconds}
+          {adminCopy.speechStats.secondsUnit}
+        </p>
+      </li>
+      <li className="rounded-2xl bg-mist p-5">
+        <p className="text-sm text-ink-soft">{adminCopy.speechStats.usersHitLimitToday}</p>
+        <p className="mt-1 font-display text-4xl font-extrabold tabular-nums text-ink">
+          {usersHitLimitToday}
+        </p>
+      </li>
+      <li className="rounded-2xl bg-mist p-5">
+        <p className="text-sm text-ink-soft">{adminCopy.speechStats.p95Latency7d}</p>
+        <p className="mt-1 font-display text-4xl font-extrabold tabular-nums text-ink">
+          {p95LatencyMs7d === null
+            ? adminCopy.missing
+            : `${p95LatencyMs7d}${adminCopy.speechStats.msUnit}`}
+        </p>
+      </li>
+    </ul>
+  );
+}
+
 async function ProductionLessons() {
   const result = await listProductionLessons();
   if (result.kind === "unavailable") return <StateNotice>{adminCopy.localOnly}</StateNotice>;
@@ -75,6 +118,7 @@ export default function DashboardPage() {
     <AdminPage title={adminCopy.dashboard} breadcrumb={[{ label: adminCopy.admin }]}>
       <section><h2 className="font-display text-2xl font-bold text-ink">{adminCopy.system}</h2><div className="mt-4"><Suspense fallback={loading}><SystemCounts /></Suspense></div></section>
       <section><h2 className="font-display text-2xl font-bold text-ink">{adminCopy.learners}</h2><div className="mt-4"><Suspense fallback={loading}><ListenPassCount /></Suspense></div></section>
+      <section><h2 className="font-display text-2xl font-bold text-ink">{adminCopy.speechStats.heading}</h2><div className="mt-4"><Suspense fallback={loading}><SpeechScoringStats /></Suspense></div></section>
       <section><h2 className="font-display text-2xl font-bold text-ink">{adminCopy.production}</h2><div className="mt-4"><Suspense fallback={loading}><ProductionLessons /></Suspense></div></section>
       <section><h2 className="font-display text-2xl font-bold text-ink">{adminCopy.monitoring}</h2><div className="mt-4"><Suspense fallback={loading}><MonitoringLinks /></Suspense></div></section>
     </AdminPage>

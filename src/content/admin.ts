@@ -207,6 +207,14 @@ export const adminCopy = {
   breadcrumb: "Đường dẫn",
   learners: "Người học",
   listenPasses7d: "Lượt nghe hoàn thành (7 ngày)",
+  speechStats: {
+    heading: "Chấm phát âm",
+    secondsToday: "Giây đã chấm hôm nay",
+    usersHitLimitToday: "Người chạm giới hạn hôm nay",
+    p95Latency7d: "Độ trễ p95 chấm phát âm (7 ngày)",
+    secondsUnit: " s",
+    msUnit: " ms",
+  },
   system: "Trên hệ thống",
   statuses: { draft: "Nháp", published: "Đã xuất bản", archived: "Đã gỡ" },
   emptySystem: "Chưa có bài nào trên hệ thống.",
@@ -294,6 +302,18 @@ export const adminCopy = {
     emptyBenchmarkHistory: "Chưa có lượt kiểm thử nào.",
     eventKindSummary: "Chấm tóm tắt",
     eventKindContent: "Sinh nội dung",
+    eventKindSpeech: "Chấm phát âm",
+    speechTitle: "Chấm phát âm",
+    speechDescription:
+      "Nhà cung cấp mặc định theo ADR 0002 và giới hạn số giây chấm mỗi người mỗi ngày.",
+    speechProviderLabel: "Nhà cung cấp chấm phát âm",
+    speechDailyLimitLabel: "Giới hạn giây chấm / người / ngày",
+    speechDailyLimitHint:
+      "Đặt 0 để tạm dừng chấm toàn hệ thống (người học vẫn nghe và ghi âm được).",
+    speechSave: "Lưu cài đặt chấm phát âm",
+    speechSaved: "Đã lưu cài đặt chấm phát âm.",
+    speechNoProviders:
+      "Chưa có nhà cung cấp chấm phát âm khả dụng. Thêm AZURE_SPEECH_KEY và AZURE_SPEECH_REGION vào môi trường (hoặc bật NOIDI_SPEECH_FAKE=1 ở local) rồi tải lại trang.",
     viewDetails: "Xem chi tiết",
     viewingDetails: "Đang xem",
     blockReasons: {

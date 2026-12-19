@@ -5,6 +5,11 @@ import { requireAdmin } from "../../../../lib/auth/session";
 import { withUser } from "../../../../lib/db/pool";
 import type { Tables } from "../../../../lib/db/types";
 import { listAvailableAiProviders } from "../../../../lib/llm/providers";
+import { listAvailableSpeechProviders } from "../../../../lib/scoring";
+import {
+  isSpeechProviderName,
+  MAX_SPEECH_DAILY_LIMIT_SECONDS,
+} from "../../../../lib/scoring/quota";
 import {
   defaultAiSettings,
   isContentEffort,
@@ -234,6 +239,106 @@ export async function activateSummaryModelAction(
     return {
       status: "error",
       message: "Không đổi được model chấm tóm tắt. Thử lại sau nhé.",
+    };
+  }
+}
+
+export async function saveSpeechSettingsAction(
+  _prev: AiSettingsActionState,
+  formData: FormData,
+): Promise<AiSettingsActionState> {
+  const user = await requireAdmin("/admin/settings/ai");
+
+  const speechProvider = readField(formData, "speechProvider").toLowerCase();
+  const rawLimit = readField(formData, "speechDailyLimitSeconds");
+
+  if (!isSpeechProviderName(speechProvider)) {
+    return { status: "error", message: "Nhà cung cấp chấm phát âm không hợp lệ." };
+  }
+
+  const available = listAvailableSpeechProviders();
+  if (!available.some((p) => p.name === speechProvider)) {
+    return {
+      status: "error",
+      message: "Nhà cung cấp chấm phát âm này chưa được cấu hình trên máy chủ.",
+    };
+  }
+
+  if (!/^\d+$/.test(rawLimit)) {
+    return {
+      status: "error",
+      message: `Giới hạn giây chấm phải là số nguyên từ 0 đến ${MAX_SPEECH_DAILY_LIMIT_SECONDS}.`,
+    };
+  }
+
+  const speechDailyLimitSeconds = Number(rawLimit);
+  if (
+    !Number.isInteger(speechDailyLimitSeconds) ||
+    speechDailyLimitSeconds < 0 ||
+    speechDailyLimitSeconds > MAX_SPEECH_DAILY_LIMIT_SECONDS
+  ) {
+    return {
+      status: "error",
+      message: `Giới hạn giây chấm phải nằm trong khoảng 0–${MAX_SPEECH_DAILY_LIMIT_SECONDS} giây.`,
+    };
+  }
+
+  try {
+    await withUser(user, async (db) => {
+      const existing = await db.one<Tables<"ai_setting">>(
+        "select * from public.ai_setting where id = 1",
+      );
+      const fallback = defaultAiSettings();
+
+      const contentProvider = existing?.content_provider ?? fallback.contentProvider;
+      const contentModel = existing?.content_model ?? fallback.contentModel;
+      const contentEffort = existing?.content_effort ?? fallback.contentEffort;
+      const summaryProvider = existing?.summary_provider ?? fallback.summaryProvider;
+      const summaryModel = existing?.summary_model ?? fallback.summaryModel;
+      const fromProvider = existing?.speech_provider ?? fallback.speechProvider;
+      const fromLimit = existing?.speech_daily_limit_seconds ?? fallback.speechDailyLimitSeconds;
+
+      await db.query(
+        `insert into public.ai_setting
+           (id, content_provider, content_model, content_effort, summary_provider, summary_model, speech_provider, speech_daily_limit_seconds, updated_by, updated_at)
+         values (1, $1, $2, $3, $4, $5, $6, $7, $8, now())
+         on conflict (id) do update set
+           speech_provider = excluded.speech_provider,
+           speech_daily_limit_seconds = excluded.speech_daily_limit_seconds,
+           updated_by = excluded.updated_by,
+           updated_at = now()`,
+        [
+          contentProvider,
+          contentModel,
+          contentEffort,
+          summaryProvider,
+          summaryModel,
+          speechProvider,
+          speechDailyLimitSeconds,
+          user.id,
+        ],
+      );
+
+      await db.query(
+        `insert into public.ai_setting_event
+           (actor_id, kind, from_provider, from_model, to_provider, to_model)
+         values ($1, 'speech_settings', $2, $3, $4, $5)`,
+        [
+          user.id,
+          fromProvider,
+          `${fromLimit}s`,
+          speechProvider,
+          `${speechDailyLimitSeconds}s`,
+        ],
+      );
+    });
+
+    revalidatePath("/admin", "layout");
+    return { status: "saved", message: "Đã lưu cài đặt chấm phát âm." };
+  } catch {
+    return {
+      status: "error",
+      message: "Không lưu được cài đặt chấm phát âm. Thử lại sau nhé.",
     };
   }
 }
