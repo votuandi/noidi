@@ -49,9 +49,9 @@ NOIDI_TTS_FAKE=1 npm run dev
 ### Trước khi merge
 
 - [ ] Đã xem link preview
-- [ ] Review đạt (PR đã bỏ nháp) — không merge PR nháp
+- [x] Review đạt (PR đã bỏ nháp) — không merge PR nháp
 - [ ] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
 
 ### Review
 
-Đang chờ review (Pha 5).
+`approved` sau 2 vòng review độc lập (đã xử lý 1 major + 5 minor ở vòng 2, còn 1 nit hoãn). Xem chi tiết tại [review.md](https://github.com/votuandi/noidi/blob/story/e06-us05-admin-bang-loi-phat-am-cua-nguoi-viet/docs/work/E06-US05/review.md).
