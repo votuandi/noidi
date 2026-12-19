@@ -1,6 +1,6 @@
 ---
 id: E05-US02
-status: approved
+status: implemented
 implementer: story-implementer
 updated: 2026-12-19
 ---
@@ -122,7 +122,7 @@ Wireframe (375 px):
 
 ### Bước 1 — Schema, pipeline & Admin đổi thứ tự câu shadowing
 
-- [ ] Xong
+- [x] Xong
 - **File:**
   - `packages/lesson-schema/lesson.schema.json` (sửa) + `packages/lesson-schema/src/lesson.generated.ts` (sinh lại)
   - `pipeline/src/noidi_pipeline/lesson/tests_workflow.py` (sửa)
@@ -144,7 +144,7 @@ Wireframe (375 px):
 
 ### Bước 2 — Logic thuần shadowing: xếp hàng, tách cụm ý, VAD & cắt khoảng lặng
 
-- [ ] Xong
+- [x] Xong
 - **File:**
   - `src/features/shadowing/queue.ts` + `src/features/shadowing/queue.test.ts` (tạo)
   - `src/features/shadowing/chunks.ts` + `src/features/shadowing/chunks.test.ts` (tạo)
@@ -174,7 +174,7 @@ Wireframe (375 px):
 
 ### Bước 3 — Server lưu `speech_attempt` trong `POST /api/speech-assess` & cập nhật `ClientScoringAdapter`
 
-- [ ] Xong
+- [x] Xong
 - **File:**
   - `src/app/api/speech-assess/route.ts`, `src/app/api/speech-assess/route.test.ts` (sửa)
   - `src/lib/scoring/types.ts`, `src/lib/scoring/client.ts`, `src/lib/scoring/client.test.ts` (sửa)
@@ -195,7 +195,7 @@ Wireframe (375 px):
 
 ### Bước 4 — Truyền `shadowSegmentIds` và thông tin bài vào `LessonFlow` → `ShadowingStep`
 
-- [ ] Xong
+- [x] Xong
 - **File:**
   - `src/features/player/data.ts` (sửa)
   - `src/features/admin/data.ts` (sửa)
@@ -213,7 +213,7 @@ Wireframe (375 px):
 
 ### Bước 5 — Bộ ghi âm VAD (`vad-recorder.ts`), tín hiệu âm thanh (`cue.ts`) & `useClipPlayer` `onEnded`
 
-- [ ] Xong
+- [x] Xong
 - **File:**
   - `src/features/vocab/use-clip-player.ts` (sửa)
   - `src/features/shadowing/cue.ts` (tạo)
@@ -231,7 +231,7 @@ Wireframe (375 px):
 
 ### Bước 6 — Giao diện `RepeatSession`, tô màu từ & tích hợp vào `ShadowingStep`
 
-- [ ] Xong
+- [x] Xong
 - **File:**
   - `src/content/shadowing.ts` (sửa)
   - `src/features/shadowing/components/repeat-word-list.tsx` (tạo)
