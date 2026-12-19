@@ -1,6 +1,6 @@
 ---
 id: E04-US05
-status: approved
+status: implemented
 implementer: story-implementer
 updated: 2026-12-19
 ---
@@ -240,7 +240,7 @@ Wireframe (375 px):
 
 ### Bước 1 — Migration DB & pgTAP test
 
-- [ ] Xong
+- [x] Xong
 - **File:** `db/migrations/20261219073000_listening_test_result.sql` (tạo), `db/tests/15_listening_test_result.test.sql` (tạo)
 - **Tạo ra:** bảng `public.listening_test_result`, RPC `admin_lesson_listening_stats(uuid)`, `admin_lessons_listening_overview()`
 - **Làm gì:**
@@ -258,7 +258,7 @@ Wireframe (375 px):
 
 ### Bước 2 — Logic thuần `src/features/tests/results.ts` + unit test
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/tests/results.ts` (tạo), `src/features/tests/results.test.ts` (tạo)
 - **Dùng:** `StoredMcqAnswers` (`./mcq`), `StoredGapAnswers` (`./gaps`), `StoredDictationAnswers` (`./dictation`), `isValidLessonSlug` (`./mcq`)
 - **Tạo ra:**
@@ -285,7 +285,7 @@ Wireframe (375 px):
 
 ### Bước 3 — API `POST /api/listening-result` + unit test
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/api/listening-result/route.ts` (tạo), `src/app/api/listening-result/route.test.ts` (tạo)
 - **Dùng:** `resolveAppOrigin`, `getCurrentUser`, `withUser`, `readLimited`, `segmentsFromPayload`, các hàm từ `src/features/tests/results.ts`
 - **Làm gì:**
@@ -309,7 +309,7 @@ Wireframe (375 px):
 
 ### Bước 4 — Nạp kết quả bài nghe trong `getLearnLesson()`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/player/data.ts` (sửa)
 - **Dùng:** các hàm từ `src/features/tests/results.ts`
 - **Tạo ra:** thêm trường `listeningResult: ListeningResultPayload` vào `LearnResult` (`kind: "ok"`).
@@ -325,7 +325,7 @@ Wireframe (375 px):
 
 ### Bước 5 — UI Người học (`ListeningResultView`, `TestStep`, `ShadowingStep`, `LessonFlow`)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/content/tests.ts` (sửa), `src/features/tests/components/listening-result-view.tsx` (tạo), `src/features/tests/components/test-step.tsx` (sửa), `src/features/shadowing/components/shadowing-step.tsx` (sửa), `src/features/listening/components/lesson-flow.tsx` (sửa), `src/app/(app)/lesson/[slug]/learn/page.tsx` (sửa), `src/app/admin/lessons/[slug]/preview/page.tsx` (sửa)
 - **Skill:** `react-best-practices`: `rerender-derived-state-no-effect`, `rerender-memo` · `composition-patterns`: tránh boolean prop explosion, tách `ListeningResultView` sạch.
 - **Làm gì:**
@@ -356,7 +356,7 @@ Wireframe (375 px):
 
 ### Bước 6 — Admin thống kê gộp + unit test
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/content/admin.ts` (sửa), `src/features/admin/data.ts` (sửa), `src/features/admin/data.test.ts` (hoặc thêm test vào file test admin phù hợp), `src/app/admin/lessons/system/[slug]/page.tsx` (sửa), `src/features/admin/components/system-lesson-list.tsx` (sửa)
 - **Làm gì:**
   - `src/content/admin.ts`: thêm chuỗi vào `adminCopy.review`:
