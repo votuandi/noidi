@@ -47,7 +47,59 @@ export async function getListenPassCount(): Promise<{ kind: "ok"; count: number 
   } catch { return { kind: "error" }; }
 }
 
-export type SystemLessonSummary = Pick<Tables<"lesson">, "id" | "slug" | "title" | "cefr" | "accent" | "duration_ms" | "version" | "updated_at"> & { status: LessonStatus };
+export type AdminLessonListeningStats = {
+  learnerCount: number;
+  avgScore: number | null;
+  topMissed: {
+    segmentId: string;
+    missCount: number;
+    speaker: string | null;
+    text: string | null;
+  }[];
+};
+
+function toStatNumber(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim().length > 0) {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return null;
+}
+
+function parseTopMissed(
+  raw: unknown,
+  transcript: TranscriptLine[] | null,
+): AdminLessonListeningStats["topMissed"] {
+  if (!Array.isArray(raw)) return [];
+  const byId = new Map<string, TranscriptLine>();
+  for (const line of transcript ?? []) {
+    byId.set(line.id, line);
+  }
+  const result: AdminLessonListeningStats["topMissed"] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const { segmentId, missCount } = item as { segmentId?: unknown; missCount?: unknown };
+    if (typeof segmentId !== "string" || !segmentId.trim()) continue;
+    const count = toStatNumber(missCount);
+    if (count === null || count < 0) continue;
+    const line = byId.get(segmentId);
+    result.push({
+      segmentId,
+      missCount: Math.floor(count),
+      speaker: line?.speaker ?? null,
+      text: line?.text ?? null,
+    });
+    if (result.length >= 3) break;
+  }
+  return result;
+}
+
+export type SystemLessonSummary = Pick<Tables<"lesson">, "id" | "slug" | "title" | "cefr" | "accent" | "duration_ms" | "version" | "updated_at"> & {
+  status: LessonStatus;
+  learnerCount: number;
+  avgScore: number | null;
+};
 export type SystemLessonDetail = {
   publishedVersion: number | null;
   lesson: Tables<"lesson"> & { status: LessonStatus };
@@ -55,20 +107,44 @@ export type SystemLessonDetail = {
   hasContent: boolean;
   review: ReviewItems | null;
   events: Tables<"lesson_status_event">[];
+  listeningStats: AdminLessonListeningStats;
 };
 
 export async function listSystemLessons(status: LessonStatus | null): Promise<{ kind: "ok"; data: SystemLessonSummary[] } | { kind: "error" }> {
   const user = await requireAdmin("/admin/lessons");
   try {
-    // Admin đọc mọi bài qua policy is_admin() (RLS, role noidi_app).
-    const rows = await withUser(user, (db) => db.query<Omit<SystemLessonSummary, "status"> & { status: string }>(
-      `select id, slug, title, cefr, accent, duration_ms, status, version, updated_at from public.lesson
-       where $1::text is null or status = $1 order by updated_at desc`, [status]));
+    // Admin đọc mọi bài qua policy is_admin() (RLS, role noidi_app); số liệu nghe chỉ qua RPC gộp.
+    const { rows, overview } = await withUser(user, async (db) => {
+      const [lessonRows, overviewRows] = await Promise.all([
+        db.query<Omit<SystemLessonSummary, "status" | "learnerCount" | "avgScore"> & { status: string }>(
+          `select id, slug, title, cefr, accent, duration_ms, status, version, updated_at from public.lesson
+           where $1::text is null or status = $1 order by updated_at desc`,
+          [status],
+        ),
+        db.query<{ lesson_id: string; learner_count: number; avg_score: number | string | null }>(
+          "select lesson_id, learner_count, avg_score from public.admin_lessons_listening_overview()",
+        ),
+      ]);
+      return { rows: lessonRows, overview: overviewRows };
+    });
+    const statsByLesson = new Map<string, { learnerCount: number; avgScore: number | null }>();
+    for (const row of overview) {
+      statsByLesson.set(row.lesson_id, {
+        learnerCount: Number(row.learner_count) || 0,
+        avgScore: toStatNumber(row.avg_score),
+      });
+    }
     const lessons: SystemLessonSummary[] = [];
     for (const lesson of rows) {
       const lessonStatus = parseStatusFilter(lesson.status);
       if (!lessonStatus) return { kind: "error" };
-      lessons.push({ ...lesson, status: lessonStatus });
+      const stat = statsByLesson.get(lesson.id);
+      lessons.push({
+        ...lesson,
+        status: lessonStatus,
+        learnerCount: stat?.learnerCount ?? 0,
+        avgScore: stat?.avgScore ?? null,
+      });
     }
     return { kind: "ok", data: lessons };
   } catch { return { kind: "error" }; }
@@ -81,22 +157,33 @@ export const getSystemLesson = cache(async (slug: string): Promise<{ kind: "ok";
     const found = await withUser(user, async (db) => {
       const lesson = await db.one<Tables<"lesson">>("select * from public.lesson where slug = $1", [slug]);
       if (!lesson) return null;
-      const [content, review, events] = await Promise.all([
+      const [content, review, events, stats] = await Promise.all([
         db.one<{ payload: unknown }>("select payload from public.lesson_content where lesson_id = $1 and version = $2", [lesson.id, lesson.version]),
         db.one<Tables<"lesson_review">>("select * from public.lesson_review where lesson_id = $1 and version = $2", [lesson.id, lesson.version]),
         db.query<Tables<"lesson_status_event">>("select * from public.lesson_status_event where lesson_id = $1 order by created_at desc limit 50", [lesson.id]),
+        db.one<{ learner_count: number; avg_score: number | string | null; top_missed: unknown }>(
+          "select learner_count, avg_score, top_missed from public.admin_lesson_listening_stats($1)",
+          [lesson.id],
+        ),
       ]);
-      return { lesson, content, review, events };
+      return { lesson, content, review, events, stats };
     });
     if (!found) return { kind: "not-found" };
-    const { lesson, content, review: items, events } = found;
+    const { lesson, content, review: items, events, stats } = found;
     const status = parseStatusFilter(lesson.status);
     if (!status) return { kind: "error" };
+    const transcript = parseTranscript(content?.payload);
+    const listeningStats: AdminLessonListeningStats = {
+      learnerCount: Number(stats?.learner_count) || 0,
+      avgScore: toStatNumber(stats?.avg_score),
+      topMissed: parseTopMissed(stats?.top_missed, transcript),
+    };
     return { kind: "ok", data: {
       publishedVersion: lesson.published_version ?? (status === "draft" ? null : lesson.version),
-      lesson: { ...lesson, status }, transcript: parseTranscript(content?.payload), hasContent: content !== null,
+      lesson: { ...lesson, status }, transcript, hasContent: content !== null,
       review: items ? { listened: items.listened, timing: items.timing, translation: items.translation, tests: items.tests, source_license: items.source_license, no_internal: items.no_internal } : null,
       events,
+      listeningStats,
     } };
   } catch { return { kind: "error" }; }
 });

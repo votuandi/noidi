@@ -22,7 +22,7 @@ async function SystemLesson({ params }: Pick<PageProps<"/admin/lessons/system/[s
   if (result.kind === "error") return <AdminPage title={slug} breadcrumb={[{ label: adminCopy.admin, href: "/admin/dashboard" }, { label: adminCopy.lessons, href: "/admin/lessons?group=system" }]}>
     <StateNotice tone="error" action={<ButtonLink tone="mist" href={`/admin/lessons/system/${slug}`}>{adminCopy.reload}</ButtonLink>}>{adminCopy.databaseError}</StateNotice>
   </AdminPage>;
-  const { lesson, transcript, hasContent, review, events, publishedVersion } = result.data;
+  const { lesson, transcript, hasContent, review, events, publishedVersion, listeningStats } = result.data;
   const blockers = publishBlockers({ review, source: lesson.source, license: lesson.license, hasContent });
   const source = SOURCES.find((value) => value === lesson.source);
   const license = LICENSES.find((value) => value === lesson.license);
@@ -40,6 +40,55 @@ async function SystemLesson({ params }: Pick<PageProps<"/admin/lessons/system/[s
       <dl className="grid gap-x-8 gap-y-3 md:grid-cols-2">{info.map(([label, value]) => <div key={label}>
         <dt className="text-sm text-ink-soft">{label}</dt><dd className="text-base break-words text-ink">{value}</dd>
       </div>)}</dl>
+    </LessonSection>
+    <LessonSection title={copy.listeningStats.heading}>
+      <div className="flex flex-col gap-4">
+        {listeningStats.learnerCount === 0 ? (
+          <StateNotice>{copy.listeningStats.empty}</StateNotice>
+        ) : (
+          <>
+            <dl className="grid gap-3 sm:grid-cols-3">
+              <div className="rounded-2xl border border-ink/10 bg-mist/50 p-4">
+                <dt className="text-sm text-ink-soft">{copy.listeningStats.learnerCount}</dt>
+                <dd className="mt-1 font-display text-2xl font-bold tabular-nums text-ink">{listeningStats.learnerCount}</dd>
+              </div>
+              <div className="rounded-2xl border border-ink/10 bg-mist/50 p-4">
+                <dt className="text-sm text-ink-soft">{copy.listeningStats.avgScore}</dt>
+                <dd className="mt-1 font-display text-2xl font-bold tabular-nums text-azure">
+                  {listeningStats.avgScore !== null ? `${listeningStats.avgScore.toFixed(1)}%` : copy.missing}
+                </dd>
+              </div>
+              <div className="rounded-2xl border border-ink/10 bg-mist/50 p-4">
+                <dt className="text-sm text-ink-soft">{copy.listeningStats.topMissed}</dt>
+                <dd className="mt-1 font-display text-2xl font-bold tabular-nums text-ink">{listeningStats.topMissed.length}</dd>
+              </div>
+            </dl>
+            {listeningStats.topMissed.length > 0 ? (
+              <div className="flex flex-col gap-2">
+                <h3 className="text-sm font-semibold text-ink">{copy.listeningStats.topMissed}</h3>
+                <ol className="flex flex-col gap-2">
+                  {listeningStats.topMissed.map((item) => (
+                    <li key={item.segmentId} className="flex flex-col gap-1 rounded-2xl border border-ink/10 bg-white p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-ink-soft">{item.speaker ?? item.segmentId}</span>
+                        <span className="rounded-full bg-mist px-3 py-0.5 text-xs font-semibold text-ink tabular-nums">
+                          {copy.listeningStats.missCount(item.missCount)}
+                        </span>
+                      </div>
+                      {item.text ? (
+                        <p lang="en" className="text-base leading-relaxed text-ink">“{item.text}”</p>
+                      ) : null}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ) : (
+              <p className="text-sm text-ink-soft">{copy.listeningStats.emptyMissed}</p>
+            )}
+          </>
+        )}
+        <p className="text-xs text-ink-soft">{copy.listeningStats.privacyNote}</p>
+      </div>
     </LessonSection>
     <LessonSection title={copy.heading(lesson.version)}>
       <div className="flex flex-col gap-6">
