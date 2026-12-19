@@ -22,11 +22,17 @@ import { extractShadowSegmentIds } from "../shadowing/queue";
 import "server-only";
 import { withUser } from "@/lib/db";
 import {
+  groupSavedRecordingsByItemKey,
+  speechItemKey,
+  type StoredAttemptRow,
+} from "@/lib/scoring/recordings";
+import {
   getActiveSpeechThresholds,
   isCefrLevel,
   type CefrLevel,
   type SpeechColorThresholds,
 } from "@/lib/scoring/thresholds";
+import type { SavedRecordingPair } from "@/lib/scoring/types";
 import { lessonMediaUrl } from "@/lib/storage/objects";
 import { segmentsFromPayload, type PlayerLesson } from "./controls";
 
@@ -114,6 +120,7 @@ type LearnResult =
       learnerLevel: CefrLevel | null;
       speechThresholds: SpeechColorThresholds;
       previousSpeechScores: Record<string, number>;
+      savedSpeechRecordings: Record<string, SavedRecordingPair>;
     }
   | { kind: "not-found" }
   | { kind: "error" };
@@ -212,8 +219,8 @@ export async function getLearnLesson(userId: string, slug: string): Promise<Lear
              where user_id = $1 and lesson_id = $2 and score is not null`,
             [userId, lesson.id],
           ),
-          db.query<{ segment_id: string | null; overall: number | string | null; raw: unknown }>(
-            `select segment_id, overall, raw
+          db.query<StoredAttemptRow>(
+            `select id, segment_id, overall, audio_path, audio_expires_at, words, raw, created_at
              from public.speech_attempt
              where user_id = $1 and lesson_id = $2 and mode = 'repeat'
              order by created_at desc`,
@@ -237,24 +244,12 @@ export async function getLearnLesson(userId: string, slug: string): Promise<Lear
           if (!row.segment_id) continue;
           const overall = toNumber(row.overall);
           if (overall === null) continue;
-          const rawObj =
-            row.raw && typeof row.raw === "object" && !Array.isArray(row.raw)
-              ? (row.raw as Record<string, unknown>)
-              : null;
-          const chunkIndex = rawObj ? toNumber(rawObj.chunkIndex) : null;
-          const chunkTotal = rawObj ? toNumber(rawObj.chunkTotal) : null;
-          const key =
-            chunkIndex !== null &&
-            chunkTotal !== null &&
-            chunkTotal > 1 &&
-            chunkIndex >= 0 &&
-            chunkIndex < chunkTotal
-              ? `${row.segment_id}-chunk-${chunkIndex}`
-              : `${row.segment_id}-full`;
+          const key = speechItemKey(row.segment_id, row.raw);
           if (previousSpeechScores[key] === undefined) {
             previousSpeechScores[key] = overall;
           }
         }
+        const savedSpeechRecordings = groupSavedRecordingsByItemKey(userId, speechAttemptRows);
 
         const snapshots = resultRows.map(mapResultRow);
         const history = summarizeAttemptHistory(snapshots);
@@ -315,6 +310,7 @@ export async function getLearnLesson(userId: string, slug: string): Promise<Lear
           shadowSegmentIds: extractShadowSegmentIds(content?.payload),
           learnerLevel,
           previousSpeechScores,
+          savedSpeechRecordings,
           lesson: {
             slug: lesson.slug,
             title: lesson.title,
