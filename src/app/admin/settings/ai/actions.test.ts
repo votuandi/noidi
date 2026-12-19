@@ -396,4 +396,76 @@ describe("saveSpeechSettingsAction", () => {
     expect(mocks.query.mock.calls[1][1]).toEqual(["admin-1", "azure", "300s", "fake", "30s"]);
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/admin", "layout");
   });
+
+  it("lưu ngưỡng màu hợp lệ cho 4 trình độ và ghi tóm tắt vào event", async () => {
+    process.env.NOIDI_SPEECH_FAKE = "1";
+    mocks.one.mockResolvedValueOnce({
+      id: 1,
+      content_provider: "anthropic",
+      content_model: "claude-opus-5-5",
+      content_effort: "medium",
+      summary_provider: "openai",
+      summary_model: "gpt-4.1-mini",
+      speech_provider: "fake",
+      speech_daily_limit_seconds: 300,
+    });
+
+    const res = await saveSpeechSettingsAction(
+      { status: "idle" },
+      makeForm({
+        speechProvider: "fake",
+        speechDailyLimitSeconds: "300",
+        threshold_default_good: "80",
+        threshold_default_warn: "60",
+        threshold_A2_good: "60",
+        threshold_A2_warn: "40",
+        threshold_B1_good: "78",
+        threshold_B1_warn: "58",
+        threshold_B2_good: "85",
+        threshold_B2_warn: "65",
+      }),
+    );
+
+    expect(res.status).toBe("saved");
+    expect(mocks.query).toHaveBeenCalledTimes(2);
+    expect(String(mocks.query.mock.calls[0][0])).toContain("speech_color_thresholds");
+    const savedJson = JSON.parse(String(mocks.query.mock.calls[0][1][7]));
+    expect(savedJson.A2).toEqual({ good: 60, warn: 40 });
+    expect(mocks.query.mock.calls[1][1][4]).toBe("300s · A2:60/40");
+  });
+
+  it("từ chối ngưỡng màu sai (warn >= good, > 100, < 1, không nguyên)", async () => {
+    process.env.NOIDI_SPEECH_FAKE = "1";
+    const base = {
+      speechProvider: "fake",
+      speechDailyLimitSeconds: "300",
+      threshold_default_good: "80",
+      threshold_default_warn: "60",
+      threshold_A2_good: "70",
+      threshold_A2_warn: "50",
+      threshold_B1_good: "80",
+      threshold_B1_warn: "60",
+      threshold_B2_good: "80",
+      threshold_B2_warn: "60",
+    };
+
+    const warnGeGood = await saveSpeechSettingsAction(
+      { status: "idle" },
+      makeForm({ ...base, threshold_A2_good: "50", threshold_A2_warn: "50" }),
+    );
+    expect(warnGeGood.status).toBe("error");
+
+    const over100 = await saveSpeechSettingsAction(
+      { status: "idle" },
+      makeForm({ ...base, threshold_B2_good: "101" }),
+    );
+    expect(over100.status).toBe("error");
+
+    const nonInt = await saveSpeechSettingsAction(
+      { status: "idle" },
+      makeForm({ ...base, threshold_B1_warn: "55.5" }),
+    );
+    expect(nonInt.status).toBe("error");
+    expect(mocks.withUser).not.toHaveBeenCalled();
+  });
 });

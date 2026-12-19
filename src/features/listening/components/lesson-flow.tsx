@@ -52,6 +52,7 @@ import type {
 } from "@/features/tests/summary";
 import { track } from "@/lib/analytics/track";
 import { createActiveTimer } from "@/lib/analytics/active-timer";
+import type { CefrLevel, SpeechColorThresholds } from "@/lib/scoring/thresholds";
 import {
   currentPass,
   initialView,
@@ -98,6 +99,9 @@ export function LessonFlow({
   firstRating: initialRating,
   initialListeningResult,
   shadowSegmentIds = [],
+  learnerLevel = null,
+  speechThresholds,
+  initialPreviousScores,
   shadowing,
   pass2Player,
 }: {
@@ -122,6 +126,9 @@ export function LessonFlow({
   firstRating: number | null;
   initialListeningResult?: ListeningResultPayload;
   shadowSegmentIds?: string[];
+  learnerLevel?: CefrLevel | null;
+  speechThresholds?: SpeechColorThresholds;
+  initialPreviousScores?: Record<string, number>;
   shadowing?: ReactNode;
   pass2Player?: ReactNode;
 }) {
@@ -610,6 +617,9 @@ export function LessonFlow({
               prioritySegments={listeningResult.missedSentences}
               shadowSegmentIds={shadowSegmentIds}
               audioUrl={lesson.audioUrl}
+              learnerLevel={learnerLevel}
+              speechThresholds={speechThresholds}
+              initialPreviousScores={initialPreviousScores}
             />
           )
         ) : view === "test" ? (

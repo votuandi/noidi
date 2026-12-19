@@ -5,7 +5,6 @@ import { motion, useReducedMotion } from "motion/react";
 import {
   ArrowLeft,
   ArrowRight,
-  Check,
   ChevronDown,
   ChevronUp,
   Loader2,
@@ -22,11 +21,14 @@ import { useClipPlayer } from "../../vocab/use-clip-player";
 import { createActiveTimer } from "../../../lib/analytics/active-timer";
 import { track as defaultTrack } from "../../../lib/analytics/track";
 import { createClientScoringAdapter } from "../../../lib/scoring/client";
+import type { CefrLevel, SpeechColorThresholds } from "../../../lib/scoring/thresholds";
 import {
   ScoringError,
   type AssessOptions,
   type AssessmentResult,
 } from "../../../lib/scoring/types";
+import { PronunciationFeedback } from "../../scoring/components/pronunciation-feedback";
+import { resolveClientThresholds } from "../../scoring/feedback";
 import type { PracticeItem } from "../chunks";
 import { playTurnCue as defaultPlayTurnCue } from "../cue";
 import {
@@ -34,7 +36,6 @@ import {
   type VadRecorder,
   type VadRecordResult,
 } from "../vad-recorder";
-import { RepeatWordList } from "./repeat-word-list";
 
 const copy = shadowingCopy.repeat;
 export const MAX_ATTEMPTS = 5;
@@ -70,7 +71,10 @@ export interface RepeatSessionState {
   quotaExceeded: boolean;
   autoCountdownSec: number | null;
   outcomes: Record<string, ItemOutcome>;
+  previousScores: Record<string, number>;
+  lastAttemptPreviousScore: number | null;
   savedWavItemKey: string | null;
+  lastWavUrl: string | null;
 }
 
 export interface ClipPlayerLike {
@@ -98,6 +102,7 @@ export interface RepeatControllerDeps {
   audioUrl: string | null;
   items: PracticeItem[];
   initialNoiseDb: number | null;
+  initialPreviousScores?: Record<string, number>;
   getClip?: () => ClipPlayerLike;
   getRecorder?: () => VadRecorder;
   getScoringAdapter?: () => ScoringAdapterLike;
@@ -151,7 +156,10 @@ export function createRepeatController(deps: RepeatControllerDeps) {
     quotaExceeded: false,
     autoCountdownSec: null,
     outcomes: {},
+    previousScores: { ...(deps.initialPreviousScores ?? {}) },
+    lastAttemptPreviousScore: null,
     savedWavItemKey: null,
+    lastWavUrl: null,
   };
 
   const listeners = new Set<(next: RepeatSessionState) => void>();
@@ -161,6 +169,29 @@ export function createRepeatController(deps: RepeatControllerDeps) {
   let lastWav: { wavBytes: Uint8Array; itemKey: string } | null = null;
   let activeTimer: ReturnType<typeof createActiveTimer> | null = createTimer();
   let completedTracked = false;
+
+  function revokeWavUrl(url: string | null): void {
+    if (url && typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  function clearLastWav(): void {
+    revokeWavUrl(state.lastWavUrl);
+    lastWav = null;
+  }
+
+  function storeLastWav(wavBytes: Uint8Array, itemKey: string): void {
+    revokeWavUrl(state.lastWavUrl);
+    lastWav = { wavBytes, itemKey };
+    let nextUrl: string | null = null;
+    if (typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+      const copyBytes = new Uint8Array(wavBytes.byteLength);
+      copyBytes.set(wavBytes);
+      nextUrl = URL.createObjectURL(new Blob([copyBytes], { type: "audio/wav" }));
+    }
+    patch({ savedWavItemKey: itemKey, lastWavUrl: nextUrl });
+  }
 
   function patch(partial: Partial<RepeatSessionState>): void {
     state = { ...state, ...partial };
@@ -236,10 +267,16 @@ export function createRepeatController(deps: RepeatControllerDeps) {
       if (gen !== sessionGen || controller.signal.aborted) return;
 
       const existing = state.outcomes[item.key];
+      const previousForItem = state.previousScores[item.key] ?? null;
       const nextAttempts = Math.min(MAX_ATTEMPTS, state.attempts + 1);
       patch({
         attempts: nextAttempts,
         lastResult: result,
+        lastAttemptPreviousScore: previousForItem,
+        previousScores: {
+          ...state.previousScores,
+          [item.key]: result.overall,
+        },
         outcomes: {
           ...state.outcomes,
           [item.key]: {
@@ -288,8 +325,7 @@ export function createRepeatController(deps: RepeatControllerDeps) {
       return;
     }
 
-    lastWav = { wavBytes: rec.wavBytes, itemKey: item.key };
-    patch({ savedWavItemKey: item.key });
+    storeLastWav(rec.wavBytes, item.key);
 
     if (state.quotaExceeded) {
       patch({ phase: "idle" });
@@ -375,14 +411,16 @@ export function createRepeatController(deps: RepeatControllerDeps) {
 
     const nextIndex = state.index + 1;
     const nextItem = state.activeItems[nextIndex];
-    lastWav = null;
+    clearLastWav();
     patch({
       index: nextIndex,
       attempts: 0,
       lastResult: null,
+      lastAttemptPreviousScore: null,
       errorMessage: null,
       showVi: false,
       savedWavItemKey: null,
+      lastWavUrl: null,
     });
 
     if (nextItem && state.handsFree) {
@@ -481,15 +519,17 @@ export function createRepeatController(deps: RepeatControllerDeps) {
 
   function handleRestartWith(nextList: PracticeItem[]): void {
     stopAllActivity();
-    lastWav = null;
+    clearLastWav();
     patch({
       activeItems: nextList,
       index: 0,
       attempts: 0,
       lastResult: null,
+      lastAttemptPreviousScore: null,
       errorMessage: null,
       showVi: false,
       savedWavItemKey: null,
+      lastWavUrl: null,
       phase: "idle",
     });
   }
@@ -508,6 +548,7 @@ export function createRepeatController(deps: RepeatControllerDeps) {
 
   function dispose(): void {
     stopAllActivity();
+    clearLastWav();
     activeTimer?.stop();
     activeTimer = null;
     listeners.clear();
@@ -551,6 +592,9 @@ export function RepeatSession({
   audioUrl,
   items,
   initialNoiseDb,
+  learnerLevel = null,
+  speechThresholds,
+  initialPreviousScores,
   onExit,
 }: {
   lessonSlug: string;
@@ -559,11 +603,15 @@ export function RepeatSession({
   audioUrl: string | null;
   items: PracticeItem[];
   initialNoiseDb: number | null;
+  learnerLevel?: CefrLevel | null;
+  speechThresholds?: SpeechColorThresholds;
+  initialPreviousScores?: Record<string, number>;
   onExit: () => void;
 }) {
   const reduced = useReducedMotion();
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const clip = useClipPlayer(audioRef);
+  const { levelKey, threshold } = resolveClientThresholds(speechThresholds, learnerLevel);
 
   const [controller] = useState(() =>
     createRepeatController({
@@ -573,6 +621,7 @@ export function RepeatSession({
       audioUrl,
       items,
       initialNoiseDb,
+      initialPreviousScores,
     }),
   );
 
@@ -610,7 +659,9 @@ export function RepeatSession({
     quotaExceeded,
     autoCountdownSec,
     outcomes,
+    lastAttemptPreviousScore,
     savedWavItemKey,
+    lastWavUrl,
   } = state;
 
   const currentItem = activeItems[index] ?? null;
@@ -884,37 +935,33 @@ export function RepeatSession({
             </p>
           ) : phase === "result" && lastResult ? (
             <div className="flex flex-col gap-3">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <div className="flex items-baseline gap-3">
-                  <span className="font-display text-3xl font-extrabold text-ink">
-                    {copy.scoreValue(lastResult.overall)}
-                  </span>
-                  {lastResult.overall >= PASS_SCORE ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-good/10 px-3 py-1 text-xs font-semibold text-good">
-                      <Check className="size-3.5" aria-hidden="true" />
-                      {copy.passLabel}
-                    </span>
-                  ) : (
-                    <span className="text-sm font-semibold text-warn">{copy.retryHint}</span>
-                  )}
-                </div>
-                {autoCountdownSec !== null ? (
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-ink-soft">
-                      {copy.autoNext(autoCountdownSec)}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={controller.clearCountdown}
-                      className="inline-flex min-h-11 items-center gap-1 rounded-full border border-ink/15 bg-white px-3 py-1 text-xs font-semibold text-ink hover:bg-mist"
-                    >
-                      <Pause className="size-3.5" aria-hidden="true" />
-                      {copy.pauseAuto}
-                    </button>
-                  </div>
-                ) : null}
-              </div>
-              <RepeatWordList words={lastResult.words} />
+              <PronunciationFeedback
+                result={lastResult}
+                threshold={threshold}
+                levelKey={levelKey}
+                previousScore={lastAttemptPreviousScore}
+                referenceAudioUrl={audioUrl}
+                referenceWords={currentItem.words}
+                userAudioUrl={lastWavUrl}
+                passScore={PASS_SCORE}
+                headerRight={
+                  autoCountdownSec !== null ? (
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-semibold text-ink-soft">
+                        {copy.autoNext(autoCountdownSec)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={controller.clearCountdown}
+                        className="inline-flex min-h-11 items-center gap-1 rounded-full border border-ink/15 bg-white px-3 py-1 text-xs font-semibold text-ink hover:bg-mist"
+                      >
+                        <Pause className="size-3.5" aria-hidden="true" />
+                        {copy.pauseAuto}
+                      </button>
+                    </div>
+                  ) : null
+                }
+              />
               {reachedLimit ? (
                 <p className="text-xs font-semibold text-ink-soft">{copy.attemptLimitReached}</p>
               ) : null}

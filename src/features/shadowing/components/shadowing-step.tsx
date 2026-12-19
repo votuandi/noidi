@@ -9,6 +9,7 @@ import { StateNotice } from "@/features/admin/components/state-notice";
 import type { PlayerLesson } from "@/features/player/controls";
 import type { MissedSentenceView } from "@/features/tests/results";
 import { useClipPlayer } from "@/features/vocab/use-clip-player";
+import type { CefrLevel, SpeechColorThresholds } from "@/lib/scoring/thresholds";
 import { buildPracticePlan } from "../chunks";
 import { SHADOW_MODES, modeAvailability } from "../mic-check";
 import { buildRepeatQueue } from "../queue";
@@ -23,6 +24,9 @@ export function ShadowingStep({
   shadowSegmentIds = [],
   prioritySegments = [],
   audioUrl = null,
+  learnerLevel = null,
+  speechThresholds,
+  initialPreviousScores,
 }: {
   lesson?: PlayerLesson;
   version?: number | null;
@@ -30,6 +34,9 @@ export function ShadowingStep({
   shadowSegmentIds?: string[];
   prioritySegments?: MissedSentenceView[];
   audioUrl?: string | null;
+  learnerLevel?: CefrLevel | null;
+  speechThresholds?: SpeechColorThresholds;
+  initialPreviousScores?: Record<string, number>;
 }) {
   const { phase, result, level, start } = useMicCheck();
   const availability = modeAvailability(phase === "done" ? result : null);
@@ -73,6 +80,9 @@ export function ShadowingStep({
           audioUrl={effectiveAudioUrl}
           items={repeatItems}
           initialNoiseDb={phase === "done" && result ? result.noiseDb : null}
+          learnerLevel={learnerLevel}
+          speechThresholds={speechThresholds}
+          initialPreviousScores={initialPreviousScores}
           onExit={() => setActiveMode("none")}
         />
       ) : (

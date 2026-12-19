@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getTelemetryEnv, isDevToolsEnabled } from "@/lib/analytics/env";
 import { getCurrentUser } from "@/lib/auth/session";
+import { getActiveSpeechThresholds } from "@/lib/scoring/thresholds";
 import { ScoringDevClient, type SpikeSentence } from "./scoring-dev-client";
 
 export const metadata: Metadata = {
@@ -30,12 +31,16 @@ async function DevScoringContent({ canSaveToSpike }: { canSaveToSpike: boolean }
     redirect("/login?next=/dev/scoring");
   }
 
-  const sentences = await loadSpikeSentences();
+  const [sentences, speechThresholds] = await Promise.all([
+    loadSpikeSentences(),
+    getActiveSpeechThresholds(),
+  ]);
 
   return (
     <ScoringDevClient
       sentences={sentences}
       canSaveToSpike={canSaveToSpike}
+      speechThresholds={speechThresholds}
     />
   );
 }

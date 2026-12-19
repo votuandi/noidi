@@ -20,11 +20,21 @@ import {
   isSpeechProviderName,
   MAX_SPEECH_DAILY_LIMIT_SECONDS,
 } from "../../lib/scoring/quota";
+import {
+  DEFAULT_SPEECH_COLOR_THRESHOLDS,
+  normalizeSpeechColorThresholds,
+  type SpeechColorThresholds,
+} from "../../lib/scoring/thresholds";
 import type { BenchmarkCaseResult } from "../tests/summary-benchmark";
 import { EFFORTS, MODEL_PATTERN } from "./pipeline/run";
 import type { PipelineOptions } from "./pipeline/types";
 
-export type { AvailableAiProvider, AvailableSpeechProvider, SpeechProviderName };
+export type {
+  AvailableAiProvider,
+  AvailableSpeechProvider,
+  SpeechColorThresholds,
+  SpeechProviderName,
+};
 
 export type ContentEffort = (typeof EFFORTS)[number];
 
@@ -37,6 +47,7 @@ export type AiSettingsSnapshot = {
   summaryModel: string;
   speechProvider: SpeechProviderName;
   speechDailyLimitSeconds: number;
+  speechColorThresholds: SpeechColorThresholds;
   updatedAt: string | null;
   updatedByEmail: string | null;
 };
@@ -152,6 +163,12 @@ export function defaultAiSettings(
     summaryModel,
     speechProvider: speechDefaults.provider,
     speechDailyLimitSeconds: speechDefaults.dailyLimitSeconds,
+    speechColorThresholds: {
+      default: { ...DEFAULT_SPEECH_COLOR_THRESHOLDS.default },
+      A2: { ...DEFAULT_SPEECH_COLOR_THRESHOLDS.A2 },
+      B1: { ...DEFAULT_SPEECH_COLOR_THRESHOLDS.B1 },
+      B2: { ...DEFAULT_SPEECH_COLOR_THRESHOLDS.B2 },
+    },
     updatedAt: null,
     updatedByEmail: null,
   };
@@ -448,6 +465,9 @@ export async function getAiSettingsPageData(
                 Math.max(0, dbData.settingRow.speech_daily_limit_seconds),
               )
             : DEFAULT_SPEECH_DAILY_LIMIT_SECONDS,
+        speechColorThresholds: normalizeSpeechColorThresholds(
+          dbData.settingRow.speech_color_thresholds,
+        ),
         updatedAt: dbData.settingRow.updated_at,
         updatedByEmail: dbData.settingRow.updated_by
           ? (emailById.get(dbData.settingRow.updated_by) ?? null)

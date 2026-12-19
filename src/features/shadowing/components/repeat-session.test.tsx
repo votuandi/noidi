@@ -68,7 +68,10 @@ function makeResult(overall: number): AssessmentResult {
   };
 }
 
-function makeHarness(overrides?: { mode?: "learner" | "preview" }) {
+function makeHarness(overrides?: {
+  mode?: "learner" | "preview";
+  initialPreviousScores?: Record<string, number>;
+}) {
   let lastClipOpts:
     | { playbackRate?: number; onEnded?: () => void; onError?: () => void }
     | undefined;
@@ -116,6 +119,7 @@ function makeHarness(overrides?: { mode?: "learner" | "preview" }) {
     audioUrl: "/media/lessons/standup.m4a",
     items: ITEMS,
     initialNoiseDb: -45,
+    initialPreviousScores: overrides?.initialPreviousScores,
     getClip: () => clip,
     getRecorder: () => recorder,
     getScoringAdapter: () => scoringAdapter,
@@ -400,5 +404,63 @@ describe("RepeatSession & createRepeatController", () => {
     getLastClipOpts()?.onError?.();
     expect(controller.getState().phase).toBe("error");
     expect(controller.getState().errorMessage).toContain("Không phát được âm thanh mẫu");
+  });
+
+  it("theo dõi previousScores, lastAttemptPreviousScore và revoke Blob URL khi chấm lại hoặc chuyển câu", async () => {
+    const createSpy = vi.spyOn(URL, "createObjectURL").mockReturnValueOnce("blob:wav-1").mockReturnValueOnce("blob:wav-2");
+    const revokeSpy = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+
+    try {
+      const { controller, assessMock, getLastClipOpts, getLastStartOpts } = makeHarness({
+        initialPreviousScores: { "s1-full": 68 },
+      });
+
+      assessMock.mockResolvedValueOnce(makeResult(72));
+      controller.startCurrent();
+      getLastClipOpts()?.onEnded?.();
+      await flushMicrotasks();
+      const wav1 = new Uint8Array([1, 2, 3]);
+      getLastStartOpts()?.onAutoStop?.({
+        wavBytes: wav1,
+        blob: new Blob([wav1], { type: "audio/wav" }),
+        durationMs: 900,
+        hadSpeech: true,
+        stopReason: "silence",
+      });
+      await flushMicrotasks();
+
+      expect(controller.getState().lastAttemptPreviousScore).toBe(68);
+      expect(controller.getState().previousScores["s1-full"]).toBe(72);
+      expect(controller.getState().lastWavUrl).toBe("blob:wav-1");
+
+      // Lần 2 trên cùng câu: previous là 72, điểm mới 84 -> revoke blob:wav-1
+      assessMock.mockResolvedValueOnce(makeResult(84));
+      controller.handleRetry();
+      getLastClipOpts()?.onEnded?.();
+      await flushMicrotasks();
+      const wav2 = new Uint8Array([4, 5, 6]);
+      getLastStartOpts()?.onAutoStop?.({
+        wavBytes: wav2,
+        blob: new Blob([wav2], { type: "audio/wav" }),
+        durationMs: 1000,
+        hadSpeech: true,
+        stopReason: "silence",
+      });
+      await flushMicrotasks();
+
+      expect(revokeSpy).toHaveBeenCalledWith("blob:wav-1");
+      expect(controller.getState().lastAttemptPreviousScore).toBe(72);
+      expect(controller.getState().previousScores["s1-full"]).toBe(84);
+      expect(controller.getState().lastWavUrl).toBe("blob:wav-2");
+
+      // Chuyển sang câu tiếp -> revoke blob:wav-2
+      controller.goNext();
+      expect(revokeSpy).toHaveBeenCalledWith("blob:wav-2");
+      expect(controller.getState().lastWavUrl).toBeNull();
+      expect(controller.getState().lastAttemptPreviousScore).toBeNull();
+    } finally {
+      createSpy.mockRestore();
+      revokeSpy.mockRestore();
+    }
   });
 });
