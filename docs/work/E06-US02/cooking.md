@@ -1,6 +1,6 @@
 ---
 id: E06-US02
-status: approved
+status: implemented
 implementer: story-implementer
 updated: 2026-12-19
 ---
@@ -202,7 +202,7 @@ Wireframe (375 px):
 
 ### Bước 1 — Migration DB, pgTAP và sinh types
 
-- [ ] Xong
+- [x] Xong
 - **File:** `db/migrations/20261219193000_speech_color_thresholds.sql` (tạo), `db/tests/16_speech_scoring.test.sql` (sửa), `src/lib/db/types.ts` (sinh lại)
 - **Làm gì:**
   - Tạo migration đúng SQL ở Mục 4.
@@ -217,7 +217,7 @@ Wireframe (375 px):
 
 ### Bước 2 — Thư viện ngưỡng màu theo trình độ (`src/lib/scoring/thresholds.ts`)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/lib/scoring/thresholds.ts` (tạo), `src/lib/scoring/thresholds.test.ts` (tạo)
 - **Tạo ra:**
   - `THRESHOLD_LEVEL_KEYS = ["default", "A2", "B1", "B2"] as const`
@@ -232,7 +232,7 @@ Wireframe (375 px):
 
 ### Bước 3 — Bộ phân tích phản hồi thuần (`src/features/scoring/feedback.ts`)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/scoring/feedback.ts` (tạo), `src/features/scoring/feedback.test.ts` (tạo)
 - **Dùng:** `WordScore`, `PhonemeScore` (`src/lib/scoring/types.ts`), `LevelThreshold` (`src/lib/scoring/thresholds.ts`), `PlayerWord` (`src/features/player/controls.ts`)
 - **Tạo ra:**
@@ -255,7 +255,7 @@ Wireframe (375 px):
 
 ### Bước 4 — Admin `/admin/settings/ai` (phần Chấm phát âm)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/content/admin.ts`, `src/features/admin/ai-settings.ts`, `src/app/admin/settings/ai/actions.ts`, `src/app/admin/settings/ai/actions.test.ts`, `src/features/admin/components/ai-settings-client.tsx` (sửa)
 - **Dùng:** `DEFAULT_SPEECH_COLOR_THRESHOLDS`, `normalizeSpeechColorThresholds`, `parseSpeechColorThresholdsInput`, `THRESHOLD_LEVEL_KEYS`, `SpeechColorThresholds`
 - **Làm gì:**
@@ -269,7 +269,7 @@ Wireframe (375 px):
 
 ### Bước 5 — Component `PronunciationFeedback`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/content/shadowing.ts` (sửa), `src/features/scoring/components/pronunciation-feedback.tsx` (tạo), `src/features/scoring/components/pronunciation-feedback.test.tsx` (tạo)
 - **Dùng:** `AssessmentResult`, `LevelThreshold`, `ThresholdLevelKey`, `PlayerWord`, các hàm từ `src/features/scoring/feedback.ts`, `useClipPlayer` (`src/features/vocab/use-clip-player.ts`).
 - **Tạo ra:**
@@ -296,7 +296,7 @@ Wireframe (375 px):
 
 ### Bước 6 — Tích hợp luồng người học (`RepeatSession`, `ShadowingStep`, `LessonFlow`, `getLearnLesson`, Preview)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/player/controls.ts`, `src/features/shadowing/chunks.ts`, `src/features/player/data.ts`, `src/features/listening/components/lesson-flow.tsx`, `src/features/shadowing/components/shadowing-step.tsx`, `src/features/shadowing/components/repeat-session.tsx`, `src/features/shadowing/components/repeat-session.test.tsx`, `src/app/(app)/lesson/[slug]/learn/page.tsx`, `src/app/admin/lessons/[slug]/preview/page.tsx` (sửa)
 - **Làm gì:**
   - `controls.ts`: thêm `ipa?: string` vào `PlayerWord` và gán `ipa: word.ipa` trong `segmentsFromPayload`.
@@ -324,7 +324,7 @@ Wireframe (375 px):
 
 ### Bước 7 — Tích hợp `/dev/scoring` và cập nhật tài liệu kiến trúc
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/dev/scoring/page.tsx`, `src/app/dev/scoring/scoring-dev-client.tsx`, `docs/context/architecture.md` (sửa)
 - **Làm gì:**
   - `src/app/dev/scoring/page.tsx`: gọi `getActiveSpeechThresholds()` trong `DevScoringContent`, truyền `speechThresholds` vào `ScoringDevClient`.
