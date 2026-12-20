@@ -23,9 +23,9 @@ export function storageDriver(value: string | undefined = process.env.STORAGE_DR
 }
 
 const CONTENT_TYPES: Record<string, string> = {
-  ".m4a": "audio/mp4", ".mp4": "video/mp4", ".json": "application/json", ".wav": "audio/wav",
+  ".m4a": "audio/mp4", ".mp3": "audio/mpeg", ".mp4": "video/mp4", ".json": "application/json", ".wav": "audio/wav",
 };
-const ALLOWED: Record<Bucket, string[]> = { lessons: [".m4a", ".mp4", ".json"], recordings: [".wav"] };
+const ALLOWED: Record<Bucket, string[]> = { lessons: [".m4a", ".mp3", ".mp4", ".json"], recordings: [".wav"] };
 export const MAX_OBJECT_BYTES: Record<Bucket, number> = { lessons: 50 * 1024 * 1024, recordings: 10 * 1024 * 1024 };
 
 /** Đường dẫn object hợp lệ: các đoạn [A-Za-z0-9._-], không đoạn rỗng, không bắt đầu bằng dấu chấm, đuôi được phép. */

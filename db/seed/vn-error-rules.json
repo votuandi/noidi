@@ -1,0 +1,488 @@
+[
+  {
+    "slug": "missing-final-s",
+    "priority": 10,
+    "match": {
+      "phonemes": ["s"],
+      "position": "final",
+      "errorType": "missing_sound",
+      "maxScore": 60
+    },
+    "titleVi": "Thiếu âm cuối /s/",
+    "explainVi": "Bạn thường bỏ quên âm /s/ ở cuối danh từ số nhiều hoặc động từ ngôi ba. Điều này dễ khiến người nghe nhầm giữa số ít và số nhiều.",
+    "tipVi": "Khép nhẹ hai hàm răng cửa, đặt đầu lưỡi gần nướu trên và xì một luồng hơi ngắn ở cuối từ, không rung cổ họng.",
+    "minimalPairs": [
+      { "wordA": "work", "ipaA": "/wɜːrk/", "wordB": "works", "ipaB": "/wɜːrks/", "audioPathA": null, "audioPathB": null },
+      { "wordA": "report", "ipaA": "/rɪˈpɔːrt/", "wordB": "reports", "ipaB": "/rɪˈpɔːrts/", "audioPathA": null, "audioPathB": null }
+    ],
+    "drills": [
+      { "id": "d1", "text": "He works on the budget every Tuesday.", "targetWord": "works", "audioPath": null },
+      { "id": "d2", "text": "This client sends two reports each week.", "targetWord": "reports", "audioPath": null },
+      { "id": "d3", "text": "She tracks all sprint tasks before lunch.", "targetWord": "tasks", "audioPath": null }
+    ]
+  },
+  {
+    "slug": "missing-final-z",
+    "priority": 12,
+    "match": {
+      "phonemes": ["z"],
+      "position": "final",
+      "errorType": "missing_sound",
+      "maxScore": 60
+    },
+    "titleVi": "Thiếu âm cuối /z/",
+    "explainVi": "Âm /z/ cuối từ sau nguyên âm hoặc phụ âm hữu thanh thường bị lược bỏ hoặc đọc thành /s/. Giữ rõ /z/ giúp câu nói tự nhiên và đúng ngữ pháp.",
+    "tipVi": "Đặt lưỡi giống âm /s/ nhưng rung nhẹ dây thanh quản như tiếng ong kêu ở cuối từ.",
+    "minimalPairs": [
+      { "wordA": "plan", "ipaA": "/plæn/", "wordB": "plans", "ipaB": "/plænz/", "audioPathA": null, "audioPathB": null },
+      { "wordA": "call", "ipaA": "/kɔːl/", "wordB": "calls", "ipaB": "/kɔːlz/", "audioPathA": null, "audioPathB": null }
+    ],
+    "drills": [
+      { "id": "d1", "text": "She reviews all project plans on Monday.", "targetWord": "plans", "audioPath": null },
+      { "id": "d2", "text": "Our team handles client calls before noon.", "targetWord": "calls", "audioPath": null },
+      { "id": "d3", "text": "He always shares clear meeting notes.", "targetWord": "always", "audioPath": null }
+    ]
+  },
+  {
+    "slug": "missing-final-t",
+    "priority": 14,
+    "match": {
+      "phonemes": ["t"],
+      "position": "final",
+      "errorType": "missing_sound",
+      "maxScore": 60
+    },
+    "titleVi": "Thiếu âm cuối /t/",
+    "explainVi": "Âm /t/ cuối từ dễ bị nuốt mất, khiến các cặp từ như right và rye nghe giống nhau. Điều này đặc biệt rõ ở động từ quá khứ đuôi -ed.",
+    "tipVi": "Chạm đầu lưỡi lên gờ lợi sau răng trên rồi bật hơi dứt khoát và ngắn ở cuối từ.",
+    "minimalPairs": [
+      { "wordA": "write", "ipaA": "/raɪt/", "wordB": "rye", "ipaB": "/raɪ/", "audioPathA": null, "audioPathB": null },
+      { "wordA": "late", "ipaA": "/leɪt/", "wordB": "lay", "ipaB": "/leɪ/", "audioPathA": null, "audioPathB": null }
+    ],
+    "drills": [
+      { "id": "d1", "text": "Please send the final draft tonight.", "targetWord": "tonight", "audioPath": null },
+      { "id": "d2", "text": "We worked late to meet the target.", "targetWord": "target", "audioPath": null },
+      { "id": "d3", "text": "That point is right on budget.", "targetWord": "budget", "audioPath": null }
+    ]
+  },
+  {
+    "slug": "missing-final-d",
+    "priority": 16,
+    "match": {
+      "phonemes": ["d"],
+      "position": "final",
+      "errorType": "missing_sound",
+      "maxScore": 60
+    },
+    "titleVi": "Thiếu âm cuối /d/",
+    "explainVi": "Âm /d/ ở cuối từ thường bị rớt hoặc mất độ rung, dễ nhầm thì quá khứ với hiện tại. Giữ rõ /d/ giúp đồng nghiệp nắm đúng mốc thời gian.",
+    "tipVi": "Chạm đầu lưỡi lên gờ lợi trên, rung nhẹ cổ họng rồi nhả lưỡi gọn gàng.",
+    "minimalPairs": [
+      { "wordA": "need", "ipaA": "/niːd/", "wordB": "knee", "ipaB": "/niː/", "audioPathA": null, "audioPathB": null },
+      { "wordA": "planned", "ipaA": "/plænd/", "wordB": "plan", "ipaB": "/plæn/", "audioPathA": null, "audioPathB": null }
+    ],
+    "drills": [
+      { "id": "d1", "text": "We need to close this lead today.", "targetWord": "need", "audioPath": null },
+      { "id": "d2", "text": "The board approved our revised timeline.", "targetWord": "approved", "audioPath": null },
+      { "id": "d3", "text": "I called the vendor right after standup.", "targetWord": "called", "audioPath": null }
+    ]
+  },
+  {
+    "slug": "missing-final-k",
+    "priority": 18,
+    "match": {
+      "phonemes": ["k"],
+      "position": "final",
+      "errorType": "missing_sound",
+      "maxScore": 60
+    },
+    "titleVi": "Thiếu âm cuối /k/",
+    "explainVi": "Âm /k/ cuối từ dễ bị đóng kín không bật hơi khiến từ nghe cụt. Khi thiếu /k/, các từ như back và bag hay work dễ gây khó hiểu.",
+    "tipVi": "Nâng gốc lưỡi chạm vòm mềm rồi bật nhẹ luồng hơi vô thanh ra ngoài ở cuối từ.",
+    "minimalPairs": [
+      { "wordA": "back", "ipaA": "/bæk/", "wordB": "bag", "ipaB": "/bæɡ/", "audioPathA": null, "audioPathB": null },
+      { "wordA": "week", "ipaA": "/wiːk/", "wordB": "we", "ipaB": "/wiː/", "audioPathA": null, "audioPathB": null }
+    ],
+    "drills": [
+      { "id": "d1", "text": "Let me check the deck before the sync.", "targetWord": "check", "audioPath": null },
+      { "id": "d2", "text": "We will circle back next week.", "targetWord": "week", "audioPath": null },
+      { "id": "d3", "text": "Take a quick look at this feedback.", "targetWord": "feedback", "audioPath": null }
+    ]
+  },
+  {
+    "slug": "missing-final-v",
+    "priority": 20,
+    "match": {
+      "phonemes": ["v"],
+      "position": "final",
+      "errorType": "missing_sound",
+      "maxScore": 60
+    },
+    "titleVi": "Thiếu âm cuối /v/",
+    "explainVi": "Âm /v/ cuối từ thường bị bỏ hoặc đọc sang /p/ hay /f/. Giữ đủ độ rung ở /v/ giúp phân biệt rõ live với life hay leave với leaf.",
+    "tipVi": "Đặt nhẹ răng cửa trên lên môi dưới, thổi hơi và rung dây thanh quản ở cuối từ.",
+    "minimalPairs": [
+      { "wordA": "leave", "ipaA": "/liːv/", "wordB": "leaf", "ipaB": "/liːf/", "audioPathA": null, "audioPathB": null },
+      { "wordA": "save", "ipaA": "/seɪv/", "wordB": "safe", "ipaB": "/seɪf/", "audioPathA": null, "audioPathB": null }
+    ],
+    "drills": [
+      { "id": "d1", "text": "Please save the file on the shared drive.", "targetWord": "save", "audioPath": null },
+      { "id": "d2", "text": "We have to move this review to five.", "targetWord": "five", "audioPath": null },
+      { "id": "d3", "text": "Can you give me a quick approval today?", "targetWord": "give", "audioPath": null }
+    ]
+  },
+  {
+    "slug": "missing-final-l",
+    "priority": 22,
+    "match": {
+      "phonemes": ["l"],
+      "position": "final",
+      "errorType": "missing_sound",
+      "maxScore": 60
+    },
+    "titleVi": "Thiếu âm cuối /l/ (dark L)",
+    "explainVi": "Âm /l/ cuối từ dễ bị đọc thành /n/ hoặc biến mất hoàn toàn. Điều này làm các từ như call, email, tool nghe thiếu rõ ràng.",
+    "tipVi": "Hạ nhẹ gốc lưỡi về sau và nâng đầu lưỡi chạm gờ lợi trên, giữ âm ngân ngắn ở cuối từ.",
+    "minimalPairs": [
+      { "wordA": "call", "ipaA": "/kɔːl/", "wordB": "core", "ipaB": "/kɔːr/", "audioPathA": null, "audioPathB": null },
+      { "wordA": "bill", "ipaA": "/bɪl/", "wordB": "bin", "ipaB": "/bɪn/", "audioPathA": null, "audioPathB": null }
+    ],
+    "drills": [
+      { "id": "d1", "text": "I will send the final email after the call.", "targetWord": "email", "audioPath": null },
+      { "id": "d2", "text": "This tool helps us scale the rollout.", "targetWord": "tool", "audioPath": null },
+      { "id": "d3", "text": "Please fill in every detail on the table.", "targetWord": "detail", "audioPath": null }
+    ]
+  },
+  {
+    "slug": "initial-consonant-cluster",
+    "priority": 25,
+    "match": {
+      "phonemes": ["*"],
+      "position": "initial",
+      "errorType": "cluster_reduction",
+      "maxScore": 60,
+      "inCluster": true
+    },
+    "titleVi": "Rút gọn cụm phụ âm đầu từ",
+    "explainVi": "Khi có 2–3 phụ âm liền nhau ở đầu từ như /pr/, /pl/, /st/, /str/, người Việt hay bỏ bớt một phụ âm hoặc chèn nguyên âm ở giữa.",
+    "tipVi": "Đọc nối liền các phụ âm trong một luồng hơi duy nhất, không thêm âm /ơ/ chen giữa hai phụ âm.",
+    "minimalPairs": [
+      { "wordA": "plan", "ipaA": "/plæn/", "wordB": "pan", "ipaB": "/pæn/", "audioPathA": null, "audioPathB": null },
+      { "wordA": "sprint", "ipaA": "/sprɪnt/", "wordB": "print", "ipaB": "/prɪnt/", "audioPathA": null, "audioPathB": null }
+    ],
+    "drills": [
+      { "id": "d1", "text": "Let's start the sprint planning right now.", "targetWord": "sprint", "audioPath": null },
+      { "id": "d2", "text": "Please share the project slide before three.", "targetWord": "project", "audioPath": null },
+      { "id": "d3", "text": "Our strategy stays strictly on track.", "targetWord": "strategy", "audioPath": null }
+    ]
+  },
+  {
+    "slug": "final-consonant-cluster",
+    "priority": 26,
+    "match": {
+      "phonemes": ["*"],
+      "position": "final",
+      "errorType": "cluster_reduction",
+      "maxScore": 60,
+      "inCluster": true
+    },
+    "titleVi": "Rút gọn cụm phụ âm cuối từ",
+    "explainVi": "Cụm phụ âm cuối như /kt/, /st/, /ks/, /kst/ thường bị bỏ mất âm cuối cùng. Điều này làm mất dấu hiệu số nhiều hoặc thì quá khứ.",
+    "tipVi": "Đọc chậm cụm cuối theo từng bước: giữ phụ âm trước thật gọn rồi bật rõ phụ âm cuối cùng.",
+    "minimalPairs": [
+      { "wordA": "fixed", "ipaA": "/fɪkst/", "wordB": "fix", "ipaB": "/fɪks/", "audioPathA": null, "audioPathB": null },
+      { "wordA": "asked", "ipaA": "/æskt/", "wordB": "ask", "ipaB": "/æsk/", "audioPathA": null, "audioPathB": null }
+    ],
+    "drills": [
+      { "id": "d1", "text": "We fixed the bug before the test launch.", "targetWord": "fixed", "audioPath": null },
+      { "id": "d2", "text": "She asked the team to check the next draft.", "targetWord": "asked", "audioPath": null },
+      { "id": "d3", "text": "The list includes all past project costs.", "targetWord": "costs", "audioPath": null }
+    ]
+  },
+  {
+    "slug": "initial-th-voiceless",
+    "priority": 30,
+    "match": {
+      "phonemes": ["θ"],
+      "position": "initial",
+      "errorType": "mispronunciation",
+      "maxScore": 60
+    },
+    "titleVi": "Nhầm âm /θ/ đầu từ",
+    "explainVi": "Âm /θ/ đầu từ thường bị đọc thành /t/ tiếng Việt (thờ), khiến think nghe giống tink. Luyện đặt lưỡi đúng sẽ giúp câu nói sáng và tự nhiên hơn.",
+    "tipVi": "Đưa đầu lưỡi lộ nhẹ giữa hai hàm răng cửa rồi thổi luồng hơi đều, không rung cổ họng.",
+    "minimalPairs": [
+      { "wordA": "think", "ipaA": "/θɪŋk/", "wordB": "sink", "ipaB": "/sɪŋk/", "audioPathA": null, "audioPathB": null },
+      { "wordA": "thank", "ipaA": "/θæŋk/", "wordB": "tank", "ipaB": "/tæŋk/", "audioPathA": null, "audioPathB": null }
+    ],
+    "drills": [
+      { "id": "d1", "text": "I think this timeline works for Thursday.", "targetWord": "think", "audioPath": null },
+      { "id": "d2", "text": "Thank you for walking us through the slides.", "targetWord": "Thank", "audioPath": null },
+      { "id": "d3", "text": "We have three key themes for this quarter.", "targetWord": "three", "audioPath": null }
+    ]
+  },
+  {
+    "slug": "final-th-voiceless",
+    "priority": 32,
+    "match": {
+      "phonemes": ["θ"],
+      "position": "final",
+      "errorType": "mispronunciation",
+      "maxScore": 60
+    },
+    "titleVi": "Nhầm âm /θ/ cuối từ",
+    "explainVi": "Âm /θ/ cuối từ như trong month, growth, both hay bị đọc thành /t/ hoặc /s/. Điều này khiến người nghe khó nhận ra các từ chỉ số liệu và thời gian.",
+    "tipVi": "Kết thúc từ bằng cách đưa đầu lưỡi chạm nhẹ rìa răng trên và thổi hơi mảnh không rung giọng.",
+    "minimalPairs": [
+      { "wordA": "both", "ipaA": "/boʊθ/", "wordB": "boat", "ipaB": "/boʊt/", "audioPathA": null, "audioPathB": null },
+      { "wordA": "path", "ipaA": "/pæθ/", "wordB": "pass", "ipaB": "/pæs/", "audioPathA": null, "audioPathB": null }
+    ],
+    "drills": [
+      { "id": "d1", "text": "Both teams hit strong growth this month.", "targetWord": "month", "audioPath": null },
+      { "id": "d2", "text": "Let's check the career path in depth.", "targetWord": "depth", "audioPath": null },
+      { "id": "d3", "text": "Our revenue rose ten percent last month.", "targetWord": "month", "audioPath": null }
+    ]
+  },
+  {
+    "slug": "initial-th-voiced",
+    "priority": 34,
+    "match": {
+      "phonemes": ["ð"],
+      "position": "initial",
+      "errorType": "mispronunciation",
+      "maxScore": 60
+    },
+    "titleVi": "Nhầm âm /ð/ đầu từ",
+    "explainVi": "Âm /ð/ trong the, this, that, they thường bị đọc thành /d/ hoặc /z/. Vì nhóm từ này xuất hiện dày đặc, sửa /ð/ giúp toàn bộ câu nghe trôi chảy hơn.",
+    "tipVi": "Đặt đầu lưỡi giữa hai hàm răng như âm /θ/, nhưng rung dây thanh quản ngay khi thổi hơi.",
+    "minimalPairs": [
+      { "wordA": "they", "ipaA": "/ðeɪ/", "wordB": "day", "ipaB": "/deɪ/", "audioPathA": null, "audioPathB": null },
+      { "wordA": "then", "ipaA": "/ðɛn/", "wordB": "den", "ipaB": "/dɛn/", "audioPathA": null, "audioPathB": null }
+    ],
+    "drills": [
+      { "id": "d1", "text": "They confirmed that this version is ready.", "targetWord": "this", "audioPath": null },
+      { "id": "d2", "text": "Let's review those numbers together then.", "targetWord": "those", "audioPath": null },
+      { "id": "d3", "text": "There is another update for their team.", "targetWord": "There", "audioPath": null }
+    ]
+  },
+  {
+    "slug": "initial-sh-vs-s",
+    "priority": 36,
+    "match": {
+      "phonemes": ["ʃ"],
+      "position": "initial",
+      "errorType": "mispronunciation",
+      "maxScore": 60
+    },
+    "titleVi": "Nhầm /ʃ/ và /s/ đầu từ",
+    "explainVi": "Âm /ʃ/ đầu từ hay bị đọc bẹt môi thành /s/, khiến sheet nghe giống seat hoặc share nghe giống sare.",
+    "tipVi": "Chu nhẹ hai môi về phía trước, kéo đầu lưỡi lùi nhẹ vào trong và thổi hơi dày hơn âm /s/.",
+    "minimalPairs": [
+      { "wordA": "sheet", "ipaA": "/ʃiːt/", "wordB": "seat", "ipaB": "/siːt/", "audioPathA": null, "audioPathB": null },
+      { "wordA": "ship", "ipaA": "/ʃɪp/", "wordB": "sip", "ipaB": "/sɪp/", "audioPathA": null, "audioPathB": null }
+    ],
+    "drills": [
+      { "id": "d1", "text": "She will share the budget sheet shortly.", "targetWord": "share", "audioPath": null },
+      { "id": "d2", "text": "We should ship the feature before Friday.", "targetWord": "ship", "audioPath": null },
+      { "id": "d3", "text": "Let's schedule a short sync this afternoon.", "targetWord": "short", "audioPath": null }
+    ]
+  },
+  {
+    "slug": "final-sh-vs-s",
+    "priority": 38,
+    "match": {
+      "phonemes": ["ʃ"],
+      "position": "final",
+      "errorType": "mispronunciation",
+      "maxScore": 60
+    },
+    "titleVi": "Nhầm /ʃ/ và /s/ cuối từ",
+    "explainVi": "Âm /ʃ/ ở cuối từ như finish, push, crash dễ bị đọc thành /s/ hoặc bỏ hẳn. Giữ rõ âm /ʃ/ cuối giúp từ sắc nét hơn.",
+    "tipVi": "Tròn môi nhẹ ở cuối từ và đẩy hơi êm, dày qua kẽ lưỡi nâng cao.",
+    "minimalPairs": [
+      { "wordA": "mesh", "ipaA": "/mɛʃ/", "wordB": "mess", "ipaB": "/mɛs/", "audioPathA": null, "audioPathB": null },
+      { "wordA": "wash", "ipaA": "/wɑːʃ/", "wordB": "was", "ipaB": "/wɑːz/", "audioPathA": null, "audioPathB": null }
+    ],
+    "drills": [
+      { "id": "d1", "text": "Please finish the report before we push live.", "targetWord": "finish", "audioPath": null },
+      { "id": "d2", "text": "We need a fresh look at the cash flow.", "targetWord": "fresh", "audioPath": null },
+      { "id": "d3", "text": "Let's rush this fix so nothing will crash.", "targetWord": "crash", "audioPath": null }
+    ]
+  },
+  {
+    "slug": "medial-zh",
+    "priority": 40,
+    "match": {
+      "phonemes": ["ʒ"],
+      "position": "medial",
+      "errorType": "mispronunciation",
+      "maxScore": 60
+    },
+    "titleVi": "Khó phát âm /ʒ/ giữa từ",
+    "explainVi": "Âm /ʒ/ trong decision, version, measure không có trong tiếng Việt nên dễ bị đọc thành /z/ hoặc /dʒ/.",
+    "tipVi": "Đặt môi và lưỡi giống âm /ʃ/ nhưng rung dây thanh quản liên tục, không bật chặn hơi.",
+    "minimalPairs": [
+      { "wordA": "vision", "ipaA": "/ˈvɪʒən/", "wordB": "version", "ipaB": "/ˈvɜːrʒən/", "audioPathA": null, "audioPathB": null },
+      { "wordA": "measure", "ipaA": "/ˈmɛʒər/", "wordB": "major", "ipaB": "/ˈmeɪdʒər/", "audioPathA": null, "audioPathB": null }
+    ],
+    "drills": [
+      { "id": "d1", "text": "We need a clear decision on this version.", "targetWord": "decision", "audioPath": null },
+      { "id": "d2", "text": "How do we measure user engagement usually?", "targetWord": "measure", "audioPath": null },
+      { "id": "d3", "text": "Our product vision aligns with this revision.", "targetWord": "vision", "audioPath": null }
+    ]
+  },
+  {
+    "slug": "initial-dz",
+    "priority": 42,
+    "match": {
+      "phonemes": ["dʒ"],
+      "position": "initial",
+      "errorType": "mispronunciation",
+      "maxScore": 60
+    },
+    "titleVi": "Nhầm âm /dʒ/ đầu từ",
+    "explainVi": "Âm /dʒ/ đầu từ như join, job, Jira thường bị đọc nhẹ thành /z/ hoặc /j/. Thiếu lực bật khiến từ bị mờ khi họp online.",
+    "tipVi": "Chặn hơi bằng đầu lưỡi ở gờ lợi trên, chu môi nhẹ rồi bật ra kèm rung cổ họng.",
+    "minimalPairs": [
+      { "wordA": "job", "ipaA": "/dʒɑːb/", "wordB": "yob", "ipaB": "/jɑːb/", "audioPathA": null, "audioPathB": null },
+      { "wordA": "jet", "ipaA": "/dʒɛt/", "wordB": "yet", "ipaB": "/jɛt/", "audioPathA": null, "audioPathB": null }
+    ],
+    "drills": [
+      { "id": "d1", "text": "Can you join the call just before noon?", "targetWord": "join", "audioPath": null },
+      { "id": "d2", "text": "Our general manager joined in June.", "targetWord": "joined", "audioPath": null },
+      { "id": "d3", "text": "Great job on the January release.", "targetWord": "job", "audioPath": null }
+    ]
+  },
+  {
+    "slug": "initial-ch",
+    "priority": 44,
+    "match": {
+      "phonemes": ["tʃ"],
+      "position": "initial",
+      "errorType": "mispronunciation",
+      "maxScore": 60
+    },
+    "titleVi": "Nhầm âm /tʃ/ đầu từ",
+    "explainVi": "Âm /tʃ/ trong check, chart, change hay bị đọc thành âm ch tiếng Việt thiếu lực bật hơi. Cần bật hơi mạnh hơn để rõ nghĩa.",
+    "tipVi": "Đặt đầu lưỡi chạm lợi trên, chu nhẹ môi rồi bật mạnh luồng hơi vô thanh ra ngoài.",
+    "minimalPairs": [
+      { "wordA": "check", "ipaA": "/tʃɛk/", "wordB": "shack", "ipaB": "/ʃæk/", "audioPathA": null, "audioPathB": null },
+      { "wordA": "chair", "ipaA": "/tʃɛr/", "wordB": "share", "ipaB": "/ʃɛr/", "audioPathA": null, "audioPathB": null }
+    ],
+    "drills": [
+      { "id": "d1", "text": "Let's check the chart before making a change.", "targetWord": "check", "audioPath": null },
+      { "id": "d2", "text": "Choose the channel that works best for you.", "targetWord": "Choose", "audioPath": null },
+      { "id": "d3", "text": "The main challenge is our tight checklist.", "targetWord": "challenge", "audioPath": null }
+    ]
+  },
+  {
+    "slug": "initial-r-vs-l",
+    "priority": 46,
+    "match": {
+      "phonemes": ["ɹ"],
+      "position": "initial",
+      "errorType": "mispronunciation",
+      "maxScore": 60
+    },
+    "titleVi": "Nhầm âm /ɹ/ và /l/ đầu từ",
+    "explainVi": "Âm /ɹ/ tiếng Anh đầu từ dễ bị rung đầu lưỡi quá mạnh hoặc đọc thành /l/ hay /z/. Điều này làm các từ như right và light dễ bị nhầm.",
+    "tipVi": "Cuộn nhẹ đầu lưỡi vào trong mà không chạm vòm miệng, tròn nhẹ hai môi rồi phát âm.",
+    "minimalPairs": [
+      { "wordA": "right", "ipaA": "/raɪt/", "wordB": "light", "ipaB": "/laɪt/", "audioPathA": null, "audioPathB": null },
+      { "wordA": "read", "ipaA": "/riːd/", "wordB": "lead", "ipaB": "/liːd/", "audioPathA": null, "audioPathB": null }
+    ],
+    "drills": [
+      { "id": "d1", "text": "Please review the report right away.", "targetWord": "review", "audioPath": null },
+      { "id": "d2", "text": "We are ready to run the release tonight.", "targetWord": "ready", "audioPath": null },
+      { "id": "d3", "text": "Let's reach out to the regional lead.", "targetWord": "reach", "audioPath": null }
+    ]
+  },
+  {
+    "slug": "vowel-i-long-short",
+    "priority": 50,
+    "match": {
+      "phonemes": ["i", "ɪ"],
+      "position": "any",
+      "errorType": "mispronunciation",
+      "maxScore": 60
+    },
+    "titleVi": "Nhầm nguyên âm dài /iː/ và ngắn /ɪ/",
+    "explainVi": "Người Việt thường đọc /iː/ và /ɪ/ giống nhau, dễ gây nhầm giữa leave và live hay sheet và ship.",
+    "tipVi": "Với /iː/ kéo khóe miệng cười nhẹ và giữ dài hơn; với /ɪ/ thả lỏng môi, hạ nhẹ hàm và đọc ngắn gọn.",
+    "minimalPairs": [
+      { "wordA": "leave", "ipaA": "/liːv/", "wordB": "live", "ipaB": "/lɪv/", "audioPathA": null, "audioPathB": null },
+      { "wordA": "reach", "ipaA": "/riːtʃ/", "wordB": "rich", "ipaB": "/rɪtʃ/", "audioPathA": null, "audioPathB": null }
+    ],
+    "drills": [
+      { "id": "d1", "text": "We will meet for a quick team debrief.", "targetWord": "meet", "audioPath": null },
+      { "id": "d2", "text": "Please keep this list simple and crisp.", "targetWord": "list", "audioPath": null },
+      { "id": "d3", "text": "Did you see the key fix in this build?", "targetWord": "build", "audioPath": null }
+    ]
+  },
+  {
+    "slug": "vowel-u-long-short",
+    "priority": 52,
+    "match": {
+      "phonemes": ["u", "ʊ"],
+      "position": "any",
+      "errorType": "mispronunciation",
+      "maxScore": 60
+    },
+    "titleVi": "Nhầm nguyên âm dài /uː/ và ngắn /ʊ/",
+    "explainVi": "Âm /ʊ/ trong full, look, push thường bị đọc căng giống /uː/ trong fool hay pool.",
+    "tipVi": "Với /uː/ chu tròn môi căng và kéo dài; với /ʊ/ mở môi thoải mái hơn và đọc ngắn, thả lỏng.",
+    "minimalPairs": [
+      { "wordA": "full", "ipaA": "/fʊl/", "wordB": "fool", "ipaB": "/fuːl/", "audioPathA": null, "audioPathB": null },
+      { "wordA": "pull", "ipaA": "/pʊl/", "wordB": "pool", "ipaB": "/puːl/", "audioPathA": null, "audioPathB": null }
+    ],
+    "drills": [
+      { "id": "d1", "text": "Take a good look at the full roadmap.", "targetWord": "full", "audioPath": null },
+      { "id": "d2", "text": "We should book a room for the noon group.", "targetWord": "book", "audioPath": null },
+      { "id": "d3", "text": "Could you pull the newest tool update?", "targetWord": "pull", "audioPath": null }
+    ]
+  },
+  {
+    "slug": "vowel-ae-vs-e",
+    "priority": 54,
+    "match": {
+      "phonemes": ["æ", "ɛ"],
+      "position": "any",
+      "errorType": "mispronunciation",
+      "maxScore": 60
+    },
+    "titleVi": "Nhầm nguyên âm /æ/ và /ɛ/",
+    "explainVi": "Âm /æ/ trong plan, track, deadline thường bị đọc hẹp miệng thành /ɛ/, làm bad nghe giống bed hay man giống men.",
+    "tipVi": "Với /æ/ mở rộng hàm xuống dưới và kéo nhẹ khóe miệng sang hai bên; với /ɛ/ giữ miệng mở vừa phải.",
+    "minimalPairs": [
+      { "wordA": "bad", "ipaA": "/bæd/", "wordB": "bed", "ipaB": "/bɛd/", "audioPathA": null, "audioPathB": null },
+      { "wordA": "track", "ipaA": "/træk/", "wordB": "trek", "ipaB": "/trɛk/", "audioPathA": null, "audioPathB": null }
+    ],
+    "drills": [
+      { "id": "d1", "text": "Let's check the action plan before we send.", "targetWord": "plan", "audioPath": null },
+      { "id": "d2", "text": "Our backend staff fixed the dead link.", "targetWord": "staff", "audioPath": null },
+      { "id": "d3", "text": "Please track every red flag on the board.", "targetWord": "track", "audioPath": null }
+    ]
+  },
+  {
+    "slug": "word-stress-multi",
+    "priority": 60,
+    "match": {
+      "phonemes": ["*"],
+      "position": "any",
+      "errorType": "word_stress",
+      "maxScore": 65
+    },
+    "titleVi": "Sai trọng âm từ nhiều âm tiết",
+    "explainVi": "Người Việt có xu hướng đọc đều các âm tiết hoặc nhấn sai âm đầu, làm từ công sở như confirm, develop, schedule khó nhận diện.",
+    "tipVi": "Đọc âm tiết có trọng âm cao hơn, dài hơn và rõ hơn một nhịp; các âm tiết còn lại hạ giọng và lướt nhẹ.",
+    "minimalPairs": [
+      { "wordA": "PREsent (n)", "ipaA": "/ˈprɛzənt/", "wordB": "preSENT (v)", "ipaB": "/prɪˈzɛnt/", "audioPathA": null, "audioPathB": null },
+      { "wordA": "REcord (n)", "ipaA": "/ˈrɛkərd/", "wordB": "reCORD (v)", "ipaB": "/rɪˈkɔːrd/", "audioPathA": null, "audioPathB": null }
+    ],
+    "drills": [
+      { "id": "d1", "text": "Let's confirm the schedule before we present.", "targetWord": "confirm", "audioPath": null },
+      { "id": "d2", "text": "We will develop a better strategy next quarter.", "targetWord": "develop", "audioPath": null },
+      { "id": "d3", "text": "Please record the project progress in Jira.", "targetWord": "record", "audioPath": null }
+    ]
+  }
+]

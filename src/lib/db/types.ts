@@ -237,6 +237,21 @@ export type Database = {
       explain_vi: string;
       tip_vi: string;
       drill_segment_ids: string[];
+      slug: string;
+      status: string;
+      minimal_pairs: Json;
+      drills: Json;
+      priority: number;
+      approved_by: string | null;
+      approved_at: string | null;
+      updated_by: string | null;
+      created_at: string;
+      updated_at: string;
+    };
+    vn_error_rule_match_log: {
+      id: string;
+      rule_id: string;
+      matched_at: string;
     };
     vocab_item: {
       id: string;
