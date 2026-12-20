@@ -40,6 +40,8 @@ export type Database = {
       minutes: number;
       sentences_shadowed: number;
       lessons_done: number;
+      commute_minutes: number;
+      commute_seconds: number;
     };
     lesson: {
       id: string;
