@@ -51,3 +51,35 @@ def test_publish(packaged,monkeypatch):
     monkeypatch.setattr(shutil,'which',lambda name:None)
     result=runner.invoke(app,['publish',*args,'--draft'])
     assert result.exit_code==2 and 'Không chạy được node' in result.output
+
+
+def test_package_with_shadow_passages(packaged):
+    args=[packaged.name,'--root',str(packaged.parent),'--json','--no-write']
+    transcript=json.loads((packaged/'audio'/'transcript.json').read_text())
+    ids=[line['id'] for line in transcript['lines']]
+    mid=max(1,len(ids)//2)
+    expected=[ids[:mid],ids[mid:]]
+
+    # Object form {"version": 1, "passages": [[...]]}
+    (packaged/'shadow-passages.json').write_text(json.dumps({'version':1,'passages':expected}))
+    result=CliRunner().invoke(app,['package',*args])
+    assert result.exit_code==0,result.output
+    lesson=json.loads(result.output)['lesson']
+    assert lesson['shadowPassages']==expected
+    assert validate_lesson(lesson)==[]
+
+    # Direct array form [[...]]
+    (packaged/'shadow-passages.json').write_text(json.dumps([ids]))
+    result=CliRunner().invoke(app,['package',*args])
+    assert result.exit_code==0,result.output
+    lesson=json.loads(result.output)['lesson']
+    assert lesson['shadowPassages']==[ids]
+    assert validate_lesson(lesson)==[]
+
+    # Invalid / mismatched segment IDs -> ignored cleanly
+    (packaged/'shadow-passages.json').write_text(json.dumps({'passages':[['s1','s999']]}))
+    result=CliRunner().invoke(app,['package',*args])
+    assert result.exit_code==0,result.output
+    lesson=json.loads(result.output)['lesson']
+    assert 'shadowPassages' not in lesson
+    assert validate_lesson(lesson)==[]

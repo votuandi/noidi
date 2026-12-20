@@ -104,6 +104,18 @@
         "$ref": "#/definitions/Speaker"
       },
       "description": "Tên người nói theo id của segment; thiếu thì hiện 'Người nói A'"
+    },
+    "shadowPassages": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+          "$ref": "#/definitions/SegmentId"
+        }
+      },
+      "description": "Ranh giới đoạn shadow 15–30 giây do admin chỉnh theo câu; bỏ trống thì tự chia."
     }
   },
   "definitions": {

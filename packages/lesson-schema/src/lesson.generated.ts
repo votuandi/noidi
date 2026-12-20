@@ -82,6 +82,12 @@ export interface Lesson {
     | [Speaker, Speaker, Speaker, Speaker]
     | [Speaker, Speaker, Speaker, Speaker, Speaker]
     | [Speaker, Speaker, Speaker, Speaker, Speaker, Speaker];
+  /**
+   * Ranh giới đoạn shadow 15–30 giây do admin chỉnh theo câu; bỏ trống thì tự chia.
+   *
+   * @minItems 1
+   */
+  shadowPassages?: [[SegmentId, ...SegmentId[]], ...[SegmentId, ...SegmentId[]][]];
 }
 export interface Media {
   /**

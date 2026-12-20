@@ -1,5 +1,6 @@
 """Build the shared lesson format from approved local artifacts."""
 from copy import deepcopy
+import json
 
 from ..schema import validate_lesson
 from .tests_workflow import tests_state
@@ -9,6 +10,31 @@ class PackageError(Exception):
     def __init__(self, message, issues=None):
         super().__init__(message)
         self.issues = issues or [message]
+
+
+def _load_shadow_passages(folder, expected_ids):
+    path = folder / 'shadow-passages.json'
+    if not path.exists():
+        return None
+    try:
+        raw = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+    data = raw.get('passages') if isinstance(raw, dict) else raw
+    if not isinstance(data, list) or not data:
+        return None
+    passages = []
+    flat = []
+    for group in data:
+        if not isinstance(group, list) or not group:
+            return None
+        if not all(isinstance(item, str) for item in group):
+            return None
+        passages.append(list(group))
+        flat.extend(group)
+    if flat != expected_ids:
+        return None
+    return passages
 
 
 def build_lesson(folder, brief, script, transcript, annotations, tests, issues):
@@ -47,6 +73,9 @@ def build_lesson(folder, brief, script, transcript, annotations, tests, issues):
             q.pop('explanation',None)
     for p in packed_tests['summary']['keyPoints']:p.pop('segmentIds',None)
     lesson=dict(id=folder.name,title=brief.title,topic=brief.topic,focus=list(brief.focus),cefr=script['cefr'],accent=accent,durationMs=transcript['durationMs'],wpm=transcript['wpm'],source='original-tts',license='owned',media=dict(audio='audio.m4a',video=None),speakers=[{k:s[k] for k in ('id','name')} for s in script['speakers']],segments=segments,vocab=[{k:v[k] for k in ('term','ipa','vi','segmentId','startMs','endMs')} for v in annotations['vocab']],tests=packed_tests)
+    shadow_passages=_load_shadow_passages(folder,[s['id'] for s in segments])
+    if shadow_passages is not None:
+        lesson['shadowPassages']=shadow_passages
     schema_errors=validate_lesson(lesson)
     if schema_errors:
         raise PackageError('Gói bài không đạt JSON Schema.',[f'{e.path}: {e.message}' for e in schema_errors])
