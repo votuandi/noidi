@@ -502,6 +502,44 @@ export const adminCopy = {
     saveError: "Không lưu được thay đổi. Thử lại sau.",
     hasRecordingBadge: "Có bản ghi",
   },
+  shadowPassages: {
+    button: "Xem đoạn shadow",
+    metadataTitle: "Đoạn shadow · Quản trị · NóiĐi",
+    breadcrumb: "Đoạn shadow",
+    heading: "Đoạn luyện shadow (15–30 giây)",
+    description:
+      "Bài được tự chia theo ranh giới câu thành các đoạn 15–30 giây cho chế độ Shadow có chữ. Bạn có thể dịch ranh giới sang câu bên cạnh rồi lưu lại.",
+    sourceLocal: "Nguồn: thư mục local",
+    sourceDb: (version: number | null) =>
+      version !== null ? `Nguồn: trên hệ thống (v${version})` : "Nguồn: trên hệ thống",
+    switchToDb: "Mở bản trên hệ thống",
+    switchToLocal: "Mở bản local",
+    backToLesson: "Quay lại bài học",
+    passageTitle: (i: number, n: number) => `Đoạn ${i} / ${n}`,
+    timeRange: (start: string, end: string, seconds: number) => `${start} – ${end} · ${seconds}s`,
+    sentenceCount: (n: number) => `${n} câu`,
+    warningShort: "Đoạn ngắn hơn 15 giây — nên kéo thêm câu hoặc giữ nếu bài ngắn.",
+    warningLong: "Đoạn dài hơn 30 giây — nên đẩy bớt câu sang đoạn kề để người học dễ theo kịp.",
+    pushDown: "Đẩy câu cuối sang đoạn sau",
+    pullUp: "Kéo câu đầu lên đoạn trước",
+    dragHint: "Mẹo: bạn cũng có thể kéo câu biên thả sang đoạn liền kề.",
+    resetAuto: "Đặt lại tự chia",
+    save: "Lưu ranh giới",
+    saving: "Đang lưu…",
+    saved: "Đã lưu ranh giới đoạn shadow.",
+    savedDb: (version: number) => `Đã lưu ranh giới đoạn shadow (phiên bản v${version}).`,
+    unsavedHint: "Có thay đổi chưa lưu.",
+    noAudio: "Bài chưa có audio hoặc transcript hợp lệ để chia đoạn shadow.",
+    errors: {
+      forbidden: "Bạn không có quyền thực hiện thao tác này.",
+      localOff:
+        "Đang tắt chế độ ghi local. Đặt NOIDI_ADMIN_PIPELINE=1 trong .env.local để lưu bản local.",
+      stale: "Nội dung bài đã thay đổi từ nơi khác. Tải lại trang rồi lưu lại.",
+      invalid: "Ranh giới đoạn không phủ đúng thứ tự các câu của bài.",
+      notFound: "Không tìm thấy bài học.",
+      unknown: "Không thể lưu ranh giới đoạn shadow. Thử lại sau.",
+    },
+  },
 } as const;
 
 const dateFormatter = new Intl.DateTimeFormat("vi-VN", {

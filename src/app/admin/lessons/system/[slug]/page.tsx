@@ -95,7 +95,10 @@ async function SystemLesson({ params }: Pick<PageProps<"/admin/lessons/system/[s
         {lesson.status === "published" && publishedVersion !== null && lesson.version > publishedVersion ? <p className="text-sm text-ink-soft">{copy.pendingVersion(publishedVersion, lesson.version)}</p> : null}
         {lesson.status === "published" ? <div className="flex flex-wrap items-center gap-3"><p className="text-sm text-ink-soft">{copy.publishedNote}</p><ButtonLink tone="mist" href={`/lesson/${lesson.slug}`}>{copy.viewInLibrary}</ButtonLink></div> : null}
         <ReviewForm key={`${lesson.id}-${lesson.version}`} lessonId={lesson.id} version={lesson.version} slug={lesson.slug} review={review} source={lesson.source} license={lesson.license} revision={`${lesson.version}-${lesson.updated_at}`} />
-        <ButtonLink tone="mist" href={`/admin/lessons/${slug}/preview?source=db`}>{playerCopy.preview.button}</ButtonLink>
+        <div className="flex flex-wrap items-center gap-3">
+          <ButtonLink tone="mist" href={`/admin/lessons/${slug}/preview?source=db`}>{playerCopy.preview.button}</ButtonLink>
+          <ButtonLink tone="mist" href={`/admin/lessons/${slug}/shadow-passages?source=db`}>{adminCopy.shadowPassages.button}</ButtonLink>
+        </div>
         <StatusActions lessonId={lesson.id} version={lesson.version} slug={lesson.slug} status={lesson.status} blockers={blockers} publishedVersion={publishedVersion} />
       </div>
     </LessonSection>

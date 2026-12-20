@@ -1,0 +1,7 @@
+{
+  "description": "shadowPassages phải chứa SegmentId hợp lệ dạng s1, s2...",
+  "base": "standup-delay-b1.json",
+  "set": { "/shadowPassages": [["s1", "bad-id"]] },
+  "remove": [],
+  "expectedErrorPath": "/shadowPassages/0/1"
+}

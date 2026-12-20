@@ -17,12 +17,14 @@ import { buildRepeatQueue } from "../queue";
 import { useMicCheck } from "../use-mic-check";
 import { MicCheckPanel } from "./mic-check-panel";
 import { RepeatSession } from "./repeat-session";
+import { ShadowTextSession } from "./shadow-text-session";
 
 export function ShadowingStep({
   lesson,
   version = null,
   mode = "learner",
   shadowSegmentIds = [],
+  shadowPassages = null,
   prioritySegments = [],
   audioUrl = null,
   learnerLevel = null,
@@ -34,6 +36,7 @@ export function ShadowingStep({
   version?: number | null;
   mode?: "learner" | "preview";
   shadowSegmentIds?: string[];
+  shadowPassages?: string[][] | null;
   prioritySegments?: MissedSentenceView[];
   audioUrl?: string | null;
   learnerLevel?: CefrLevel | null;
@@ -47,7 +50,7 @@ export function ShadowingStep({
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const clip = useClipPlayer(audioRef);
   const prioritized = prioritySegments.slice(0, 5);
-  const [activeMode, setActiveMode] = useState<"none" | "repeat">("none");
+  const [activeMode, setActiveMode] = useState<"none" | "repeat" | "shadowText">("none");
 
   const effectiveAudioUrl = audioUrl ?? lesson?.audioUrl ?? null;
   const repeatItems = useMemo(() => {
@@ -61,13 +64,17 @@ export function ShadowingStep({
   }, [lesson, prioritySegments, shadowSegmentIds]);
 
   const canStartRepeat = repeatItems.length > 0 && effectiveAudioUrl !== null;
+  const canStartShadowText =
+    Boolean(lesson && lesson.segments.length > 0 && effectiveAudioUrl !== null) &&
+    !availability.shadowText.locked;
+  const micCheckedGood = phase === "done" && result?.label === "good";
 
   return (
     <section
       aria-labelledby="shadowing-heading"
       className="flex flex-col gap-6 rounded-3xl bg-mist p-5 sm:p-8"
     >
-      {activeMode !== "repeat" && effectiveAudioUrl && prioritized.length > 0 ? (
+      {activeMode === "none" && effectiveAudioUrl && prioritized.length > 0 ? (
         <audio ref={audioRef} src={effectiveAudioUrl} preload="metadata" className="hidden" />
       ) : null}
 
@@ -88,6 +95,23 @@ export function ShadowingStep({
           initialPreviousScores={initialPreviousScores}
           initialSavedRecordings={initialSavedRecordings}
           onExit={() => setActiveMode("none")}
+        />
+      ) : activeMode === "shadowText" && lesson ? (
+        <ShadowTextSession
+          lesson={lesson}
+          version={version}
+          mode={mode}
+          audioUrl={effectiveAudioUrl}
+          shadowPassages={shadowPassages}
+          speakerLocked={availability.shadowText.locked}
+          micCheckedGood={micCheckedGood}
+          learnerLevel={learnerLevel}
+          speechThresholds={speechThresholds}
+          onExit={() => setActiveMode("none")}
+          onRecheckMic={() => {
+            setActiveMode("none");
+            void start();
+          }}
         />
       ) : (
         <>
@@ -166,6 +190,19 @@ export function ShadowingStep({
                       }}
                     >
                       {copy.repeat.start}
+                    </Button>
+                  </div>
+                ) : shadowMode === "shadowText" && !availability.shadowText.locked ? (
+                  <div className="mt-auto pt-1">
+                    <Button
+                      tone="blue"
+                      disabled={!canStartShadowText}
+                      onClick={() => {
+                        clip.stop();
+                        setActiveMode("shadowText");
+                      }}
+                    >
+                      {copy.shadowText.start}
                     </Button>
                   </div>
                 ) : (

@@ -1,0 +1,7 @@
+{
+  "description": "shadowPassages không được chứa đoạn rỗng",
+  "base": "standup-delay-b1.json",
+  "set": { "/shadowPassages": [[]] },
+  "remove": [],
+  "expectedErrorPath": "/shadowPassages/0"
+}

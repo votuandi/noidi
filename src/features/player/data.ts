@@ -34,7 +34,7 @@ import {
 } from "@/lib/scoring/thresholds";
 import type { SavedRecordingPair } from "@/lib/scoring/types";
 import { lessonMediaUrl } from "@/lib/storage/objects";
-import { segmentsFromPayload, type PlayerLesson } from "./controls";
+import { extractShadowPassages, segmentsFromPayload, type PlayerLesson } from "./controls";
 
 type DbListeningResultRow = {
   id: string;
@@ -117,6 +117,7 @@ type LearnResult =
       firstRating: number | null;
       listeningResult: ListeningResultPayload;
       shadowSegmentIds: string[];
+      shadowPassages: string[][] | null;
       learnerLevel: CefrLevel | null;
       speechThresholds: SpeechColorThresholds;
       previousSpeechScores: Record<string, number>;
@@ -308,6 +309,7 @@ export async function getLearnLesson(userId: string, slug: string): Promise<Lear
           firstRating: first?.self_rating ?? null,
           listeningResult,
           shadowSegmentIds: extractShadowSegmentIds(content?.payload),
+          shadowPassages: extractShadowPassages(content?.payload),
           learnerLevel,
           previousSpeechScores,
           savedSpeechRecordings,

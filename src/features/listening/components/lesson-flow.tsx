@@ -100,6 +100,7 @@ export function LessonFlow({
   firstRating: initialRating,
   initialListeningResult,
   shadowSegmentIds = [],
+  shadowPassages = null,
   learnerLevel = null,
   speechThresholds,
   initialPreviousScores,
@@ -128,6 +129,7 @@ export function LessonFlow({
   firstRating: number | null;
   initialListeningResult?: ListeningResultPayload;
   shadowSegmentIds?: string[];
+  shadowPassages?: string[][] | null;
   learnerLevel?: CefrLevel | null;
   speechThresholds?: SpeechColorThresholds;
   initialPreviousScores?: Record<string, number>;
@@ -619,6 +621,7 @@ export function LessonFlow({
               mode={mode}
               prioritySegments={listeningResult.missedSentences}
               shadowSegmentIds={shadowSegmentIds}
+              shadowPassages={shadowPassages}
               audioUrl={lesson.audioUrl}
               learnerLevel={learnerLevel}
               speechThresholds={speechThresholds}

@@ -9,6 +9,7 @@ import {
 } from "./types";
 
 const DEFAULT_CLIENT_TIMEOUT_MS = 8_000;
+const SHADOW_TEXT_CLIENT_TIMEOUT_MS = 15_000;
 const TOKEN_REFRESH_MARGIN_MS = 30_000;
 
 interface TokenResponse {
@@ -202,7 +203,7 @@ export function createClientScoringAdapter(opts?: {
     referenceText: string,
     locale: string,
     signal: AbortSignal,
-    options?: Pick<AssessOptions, "persist" | "purpose" | "level">,
+    options?: Pick<AssessOptions, "mode" | "persist" | "purpose" | "level">,
   ): Promise<Response> {
     const form = new FormData();
     form.set("audio", toAudioBlob(audio), "recording.wav");
@@ -215,6 +216,10 @@ export function createClientScoringAdapter(opts?: {
       form.set("level", options.level);
     }
     const persist: AssessPersistContext | undefined = options?.persist;
+    const effectiveMode = persist?.mode ?? options?.mode;
+    if (effectiveMode) {
+      form.set("mode", effectiveMode);
+    }
     if (persist) {
       form.set("persist", "1");
       form.set("lessonSlug", persist.lessonSlug);
@@ -225,6 +230,15 @@ export function createClientScoringAdapter(opts?: {
       }
       if (typeof persist.chunkTotal === "number") {
         form.set("chunkTotal", String(persist.chunkTotal));
+      }
+      if (typeof persist.passageIndex === "number") {
+        form.set("passageIndex", String(persist.passageIndex));
+      }
+      if (Array.isArray(persist.passageSegmentIds) && persist.passageSegmentIds.length > 0) {
+        form.set("passageSegmentIds", JSON.stringify(persist.passageSegmentIds));
+      }
+      if (typeof persist.speed === "number") {
+        form.set("speed", String(persist.speed));
       }
     }
 
@@ -270,7 +284,10 @@ export function createClientScoringAdapter(opts?: {
       locale = "en-US",
       options?: AssessOptions,
     ): Promise<AssessmentResult> {
-      const timeoutMs = options?.timeoutMs ?? defaultTimeoutMs;
+      const isShadowText = (options?.persist?.mode ?? options?.mode) === "shadow_text";
+      const timeoutMs =
+        options?.timeoutMs ?? (isShadowText ? SHADOW_TEXT_CLIENT_TIMEOUT_MS : defaultTimeoutMs);
+      const timeoutSeconds = Math.max(1, Math.round(timeoutMs / 1000));
       const { signal, didTimeout, cleanup } = createAbortSignal(timeoutMs, options?.signal);
 
       try {
@@ -282,7 +299,7 @@ export function createClientScoringAdapter(opts?: {
           if (didTimeout() || (err instanceof Error && err.name === "TimeoutError")) {
             throw new ScoringError(
               "timeout",
-              "Quá thời gian chấm phát âm (8 giây). Bản ghi vẫn được giữ — hãy bấm Chấm lại.",
+              `Quá thời gian chấm phát âm (${timeoutSeconds} giây). Bản ghi vẫn được giữ — hãy bấm Chấm lại.`,
               { status: 504 },
             );
           }
@@ -302,7 +319,7 @@ export function createClientScoringAdapter(opts?: {
             if (didTimeout() || (err instanceof Error && err.name === "TimeoutError")) {
               throw new ScoringError(
                 "timeout",
-                "Quá thời gian chấm phát âm (8 giây). Bản ghi vẫn được giữ — hãy bấm Chấm lại.",
+                `Quá thời gian chấm phát âm (${timeoutSeconds} giây). Bản ghi vẫn được giữ — hãy bấm Chấm lại.`,
                 { status: 504 },
               );
             }
@@ -351,7 +368,7 @@ export function createClientScoringAdapter(opts?: {
           throw new ScoringError(
             "timeout",
             body?.message ||
-              "Quá thời gian chấm phát âm (8 giây). Bản ghi vẫn được giữ — hãy bấm Chấm lại.",
+              `Quá thời gian chấm phát âm (${timeoutSeconds} giây). Bản ghi vẫn được giữ — hãy bấm Chấm lại.`,
             { status: 504 },
           );
         }
