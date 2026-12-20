@@ -5,6 +5,9 @@ import { motion, useReducedMotion } from "motion/react";
 import { listeningCopy as copy } from "@/content/listening";
 import { testsCopy } from "@/content/tests";
 import type { PlayerLesson } from "@/features/player/controls";
+import { Headphones } from "lucide-react";
+import { ButtonLink } from "@/components/button-link";
+import { commuteCopy } from "@/content/commute";
 import { ShadowingStep } from "@/features/shadowing/components/shadowing-step";
 import { VocabStep, type VocabStepData } from "@/features/vocab/components/vocab-step";
 import { useVocabSave } from "@/features/vocab/use-vocab-save";
@@ -614,21 +617,31 @@ export function LessonFlow({
             onBack={goCurrent}
           />
         ) : view === "shadowing" ? (
-          shadowing ?? (
-            <ShadowingStep
-              lesson={lesson}
-              version={version}
-              mode={mode}
-              prioritySegments={listeningResult.missedSentences}
-              shadowSegmentIds={shadowSegmentIds}
-              shadowPassages={shadowPassages}
-              audioUrl={lesson.audioUrl}
-              learnerLevel={learnerLevel}
-              speechThresholds={speechThresholds}
-              initialPreviousScores={initialPreviousScores}
-              initialSavedRecordings={initialSavedRecordings}
-            />
-          )
+          <div className="space-y-6">
+            {shadowing ?? (
+              <ShadowingStep
+                lesson={lesson}
+                version={version}
+                mode={mode}
+                prioritySegments={listeningResult.missedSentences}
+                shadowSegmentIds={shadowSegmentIds}
+                shadowPassages={shadowPassages}
+                audioUrl={lesson.audioUrl}
+                learnerLevel={learnerLevel}
+                speechThresholds={speechThresholds}
+                initialPreviousScores={initialPreviousScores}
+                initialSavedRecordings={initialSavedRecordings}
+              />
+            )}
+            {mode === "learner" ? (
+              <div className="flex flex-wrap items-center justify-end gap-3 border-t border-ink/10 pt-4">
+                <ButtonLink tone="outlineInk" href="/commute">
+                  <Headphones className="size-4" aria-hidden />
+                  {commuteCopy.entryButton}
+                </ButtonLink>
+              </div>
+            ) : null}
+          </div>
         ) : view === "test" ? (
           <TestStep
             questions={mcq}
@@ -653,7 +666,17 @@ export function LessonFlow({
             onRetakeAll={handleRetakeAll}
           />
         ) : (
-          <SoonStep step="summary" />
+          <div className="space-y-6">
+            <SoonStep step="summary" />
+            {mode === "learner" ? (
+              <div className="flex flex-wrap items-center justify-end gap-3 border-t border-ink/10 pt-4">
+                <ButtonLink tone="outlineInk" href="/commute">
+                  <Headphones className="size-4" aria-hidden />
+                  {commuteCopy.entryButton}
+                </ButtonLink>
+              </div>
+            ) : null}
+          </div>
         )}
       </motion.div>
     </div>

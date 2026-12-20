@@ -4,7 +4,8 @@ import { ArrowUpRight } from "lucide-react";
 import { ButtonLink } from "@/components/button-link";
 import { buttonBase, buttonTones } from "@/components/ui/button-tones";
 import { adminCopy } from "@/content/admin";
-import { getAdminSpeechStats, getListenPassCount, getLessonStatusCounts, getMonitoringLinks, listProductionLessons } from "@/features/admin/data";
+import { getAdminCommuteStats, getAdminSpeechStats, getListenPassCount, getLessonStatusCounts, getMonitoringLinks, listProductionLessons } from "@/features/admin/data";
+import { computeCommuteSharePercent } from "@/features/commute/engine";
 import { AdminPage } from "@/features/admin/components/admin-page";
 import { StateNotice } from "@/features/admin/components/state-notice";
 import { StepBadge } from "@/features/admin/components/script-badge";
@@ -36,9 +37,44 @@ async function SystemCounts() {
 }
 
 async function ListenPassCount() {
-  const result = await getListenPassCount();
-  if (result.kind === "error") return <StateNotice tone="error" action={<ButtonLink tone="mist" href="/admin/dashboard">{adminCopy.reload}</ButtonLink>}>{adminCopy.databaseError}</StateNotice>;
-  return <ul className="grid gap-4 sm:grid-cols-3"><li className="rounded-2xl bg-mist p-5"><p className="text-sm text-ink-soft">{adminCopy.listenPasses7d}</p><p className="mt-1 font-display text-4xl font-extrabold text-ink">{result.count}</p></li></ul>;
+  const [passes, commute] = await Promise.all([
+    getListenPassCount(),
+    getAdminCommuteStats(),
+  ]);
+  if (passes.kind === "error" || commute.kind === "error") {
+    return (
+      <StateNotice
+        tone="error"
+        action={<ButtonLink tone="mist" href="/admin/dashboard">{adminCopy.reload}</ButtonLink>}
+      >
+        {adminCopy.databaseError}
+      </StateNotice>
+    );
+  }
+  const sharePercent = computeCommuteSharePercent(
+    commute.data.commuteMinutes,
+    commute.data.totalMinutes,
+  );
+  return (
+    <ul className="grid gap-4 sm:grid-cols-2">
+      <li className="rounded-2xl bg-mist p-5">
+        <p className="text-sm text-ink-soft">{adminCopy.listenPasses7d}</p>
+        <p className="mt-1 font-display text-4xl font-extrabold tabular-nums text-ink">
+          {passes.count}
+        </p>
+      </li>
+      <li className="rounded-2xl bg-mist p-5">
+        <p className="text-sm text-ink-soft">{adminCopy.commuteStats.label}</p>
+        <p className="mt-1 font-display text-4xl font-extrabold tabular-nums text-ink">
+          {commute.data.commuteMinutes} / {commute.data.totalMinutes}{" "}
+          {adminCopy.commuteStats.minutesUnit}
+        </p>
+        <p className="mt-1 text-sm font-medium text-ink-soft">
+          {adminCopy.commuteStats.shareLabel(sharePercent)}
+        </p>
+      </li>
+    </ul>
+  );
 }
 
 async function SpeechScoringStats() {

@@ -50,6 +50,35 @@ export async function getListenPassCount(): Promise<{ kind: "ok"; count: number 
   } catch { return { kind: "error" }; }
 }
 
+export type AdminCommuteStats = {
+  commuteMinutes: number;
+  totalMinutes: number;
+};
+
+export async function getAdminCommuteStats(): Promise<
+  { kind: "ok"; data: AdminCommuteStats } | { kind: "error" }
+> {
+  const user = await requireAdmin("/admin/dashboard");
+  try {
+    const row = await withUser(user, (db) =>
+      db.one<{
+        commute_minutes: string | number | null;
+        total_minutes: string | number | null;
+      }>("select commute_minutes, total_minutes from public.admin_commute_stats(7)"),
+    );
+    if (!row) return { kind: "error" };
+    return {
+      kind: "ok",
+      data: {
+        commuteMinutes: Math.max(0, Math.floor(toStatNumber(row.commute_minutes) ?? 0)),
+        totalMinutes: Math.max(0, Math.floor(toStatNumber(row.total_minutes) ?? 0)),
+      },
+    };
+  } catch {
+    return { kind: "error" };
+  }
+}
+
 export type AdminSpeechStats = {
   secondsToday: number;
   usersHitLimitToday: number;
