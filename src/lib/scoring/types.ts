@@ -1,4 +1,44 @@
+import type { ThresholdLevelKey } from "./thresholds";
+
 export type SpeechProviderName = "azure" | "fake";
+
+export type AssessPurpose = "sentence" | "drill";
+
+export interface MatchedMinimalPairView {
+  wordA: string;
+  ipaA?: string;
+  wordB: string;
+  ipaB?: string;
+  audioUrlA: string | null;
+  audioUrlB: string | null;
+}
+
+export interface MatchedDrillView {
+  id: string;
+  text: string;
+  targetWord?: string;
+  audioUrl: string | null;
+}
+
+export interface MatchedRuleEvidenceView {
+  wordIndex: number;
+  word: string;
+  phoneme: string | null;
+  score: number | null;
+  position: "initial" | "medial" | "final" | "any";
+}
+
+export interface MatchedErrorRuleView {
+  ruleId: string;
+  slug: string;
+  titleVi: string;
+  explainVi: string;
+  tipVi: string;
+  minimalPairs: MatchedMinimalPairView[];
+  drills: MatchedDrillView[];
+  evidence: MatchedRuleEvidenceView[];
+  lowestScore: number;
+}
 
 export type WordErrorType = "none" | "mispronunciation" | "omission" | "insertion";
 
@@ -44,6 +84,7 @@ export interface AssessmentResult {
   audioSeconds: number;
   attemptId?: string;
   savedRecordings?: SavedRecordingPair;
+  matchedErrorRules?: MatchedErrorRuleView[];
 }
 
 export interface SpeechQuota {
@@ -65,6 +106,8 @@ export interface AssessOptions {
   signal?: AbortSignal;
   timeoutMs?: number;
   persist?: AssessPersistContext;
+  purpose?: AssessPurpose;
+  level?: ThresholdLevelKey;
 }
 
 export interface PronunciationAdapter {

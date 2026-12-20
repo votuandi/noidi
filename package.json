@@ -26,6 +26,7 @@
     "db:reset": "node --env-file-if-exists=.env.local db/scripts/reset.mjs",
     "db:seed": "node --env-file-if-exists=.env.local db/scripts/seed.mjs",
     "db:seed:error-rules": "node --env-file-if-exists=.env.local db/scripts/seed-error-rules.mjs",
+    "db:seed:error-rules:audio": "node --env-file-if-exists=.env.local db/scripts/seed-error-rules-audio.mjs",
     "db:seed:sql": "node db/scripts/seed-sql.mjs",
     "db:seed:storage": "node --env-file-if-exists=.env.local db/scripts/seed-storage.mjs",
     "db:types": "node --env-file-if-exists=.env.local db/scripts/db-types.mjs",

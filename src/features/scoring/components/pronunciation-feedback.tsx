@@ -28,6 +28,7 @@ import {
   type ReferenceWordLike,
   type WordVisualStatus,
 } from "../feedback";
+import { ErrorRuleTips } from "./error-rule-tips";
 
 const copy = shadowingCopy.repeat;
 const fbCopy = shadowingCopy.repeat.feedback;
@@ -43,6 +44,7 @@ export interface PronunciationFeedbackProps {
   passScore?: number;
   headerRight?: ReactNode;
   initialSelectedIndex?: number | null;
+  onRetrySentence?: () => void;
 }
 
 function WordStatusIcon({ status }: { status: WordVisualStatus }) {
@@ -97,6 +99,7 @@ export function PronunciationFeedback({
   passScore,
   headerRight,
   initialSelectedIndex = null,
+  onRetrySentence,
 }: PronunciationFeedbackProps) {
   const reduced = useReducedMotion() ?? false;
   const [selection, setSelection] = useState<{
@@ -452,6 +455,20 @@ export function PronunciationFeedback({
           </ol>
         )}
       </div>
+
+      {/* Hàng 5: Mẹo sửa lỗi tiếng Việt (chỉ hiện khi có luật khớp) */}
+      {result.matchedErrorRules && result.matchedErrorRules.length > 0 ? (
+        <ErrorRuleTips
+          key={
+            result.attemptId ??
+            `${result.referenceText}:${result.overall}:${result.latencyMs}:${result.audioSeconds}:${result.matchedErrorRules.map((r) => r.ruleId).join(",")}`
+          }
+          rules={result.matchedErrorRules}
+          threshold={threshold}
+          levelKey={levelKey}
+          onRetrySentence={onRetrySentence}
+        />
+      ) : null}
     </div>
   );
 }
