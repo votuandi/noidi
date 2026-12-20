@@ -358,9 +358,10 @@ export class AzurePronunciationAdapter implements PronunciationAdapter {
       }
 
       if (didTimeout() || (err instanceof Error && err.name === "TimeoutError")) {
+        const timeoutSec = Math.max(1, Math.round(timeoutMs / 1000));
         throw new ScoringError(
           "timeout",
-          "Quá thời gian chấm phát âm (8 giây). Bản ghi vẫn được giữ — hãy bấm Chấm lại.",
+          `Quá thời gian chấm phát âm (${timeoutSec} giây). Bản ghi vẫn được giữ — hãy bấm Chấm lại.`,
           { status: 504 },
         );
       }

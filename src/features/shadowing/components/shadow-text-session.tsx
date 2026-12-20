@@ -595,6 +595,7 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
         errorMessage: null,
         canRetryScore: false,
         currentResult: null,
+        peekCount: 0,
       });
     },
 
@@ -610,6 +611,7 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
         errorMessage: null,
         canRetryScore: false,
         currentResult: null,
+        peekCount: 0,
       });
     },
 
@@ -626,9 +628,10 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
           errorMessage: null,
           canRetryScore: false,
           currentResult: null,
+          peekCount: 0,
         });
       } else {
-        emit({ phase: "summary", errorMessage: null, canRetryScore: false });
+        emit({ phase: "summary", errorMessage: null, canRetryScore: false, peekCount: 0 });
       }
     },
 

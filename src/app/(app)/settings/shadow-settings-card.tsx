@@ -67,7 +67,7 @@ export function ShadowSettingsCard({
           aria-describedby="shadow-blind-gate-desc"
           disabled={isPending}
           onClick={handleToggle}
-          className="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-full focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-full disabled:cursor-not-allowed disabled:opacity-60"
         >
           <span
             aria-hidden="true"
