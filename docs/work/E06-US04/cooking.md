@@ -1,6 +1,6 @@
 ---
 id: E06-US04
-status: approved
+status: implemented
 implementer: story-implementer
 updated: 2026-12-20
 ---
@@ -233,7 +233,7 @@ Wireframe (1280 px): `grid-cols-1 xl:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] g
 
 ### Bước 1 — Migration SQL, cập nhật `types.ts` và test pgTAP
 
-- [ ] Xong
+- [x] Xong
 - **File:** `db/migrations/20261220090000_score_reports.sql` (tạo), `db/tests/18_score_reports.test.sql` (tạo), `src/lib/db/types.ts` (sửa)
 - **Làm gì:**
   - Tạo migration đúng như mục 4.
@@ -249,7 +249,7 @@ Wireframe (1280 px): `grid-cols-1 xl:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] g
 
 ### Bước 2 — Module logic thuần `src/lib/scoring/score-reports.ts`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/lib/scoring/score-reports.ts` (tạo), `src/lib/scoring/score-reports.test.ts` (tạo)
 - **Tạo ra:**
   - `SCORE_REPORT_REASONS = ["correct_marked_wrong", "wrong_not_caught", "other"] as const` & type `ScoreReportReason`
@@ -269,7 +269,7 @@ Wireframe (1280 px): `grid-cols-1 xl:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] g
 
 ### Bước 3 — API `POST /api/score-reports`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/api/score-reports/route.ts` (tạo), `src/app/api/score-reports/route.test.ts` (tạo)
 - **Dùng:** `resolveAppOrigin`, `getCurrentUser`, `withUser`, `getActiveSpeechThresholds`, `validateCreateScoreReportInput`, `parseStoredWords`, `extractReportPhonemes`
 - **Làm gì:**
@@ -287,7 +287,7 @@ Wireframe (1280 px): `grid-cols-1 xl:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] g
 
 ### Bước 4 — UI người học (`ScoreReportPanel` + gắn vào `RepeatSession`)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/content/shadowing.ts` (sửa), `src/features/scoring/components/score-report-panel.tsx` (tạo), `src/features/scoring/components/score-report-panel.test.tsx` (tạo), `src/features/shadowing/components/repeat-session.tsx` (sửa), `src/features/shadowing/components/repeat-session.test.tsx` (sửa)
 - **Skill:** `composition-patterns` (tách `ScoreReportPanel` độc lập thay vì thêm boolean props vào `PronunciationFeedback`), `react-best-practices` (`rerender-derived-state-no-effect`: reset state khi đổi `attemptId` bằng `key={lastResult.attemptId}`)
 - **Code hiện tại liên quan:** `src/features/shadowing/components/repeat-session.tsx:1013-1025` — hàng nút ngay sau `<PronunciationFeedback ... />` đang có nút `So sánh`.
@@ -301,7 +301,7 @@ Wireframe (1280 px): `grid-cols-1 xl:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] g
 
 ### Bước 5 — Admin nav, copy, DAL và Server Actions
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/content/admin.ts` (sửa), `src/features/admin/nav.ts` (sửa), `src/features/admin/score-reports.ts` (tạo), `src/features/admin/score-reports.test.ts` (tạo), `src/app/admin/score-reports/actions.ts` (tạo), `src/app/admin/score-reports/actions.test.ts` (tạo)
 - **Dùng:** `requireAdmin`, `withUser`, `createRecordingSignedUrl`, `getActiveSpeechThresholds`, `resolveThresholdsForLevel`, `SCORE_REPORT_SIGNED_URL_SECONDS`, `isRecordingAvailable`, `parseStoredWords`, `parseReferenceText`, `validateAdminUpdateScoreReportInput`
 - **Làm gì:**
@@ -317,7 +317,7 @@ Wireframe (1280 px): `grid-cols-1 xl:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] g
 
 ### Bước 6 — Trang quản trị `/admin/score-reports` và UI `ScoreReportsClient`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/admin/score-reports/page.tsx` (tạo), `src/features/admin/components/score-reports-client.tsx` (tạo), `src/features/admin/components/score-reports-client.test.tsx` (tạo)
 - **Skill:** `react-best-practices` (`async-suspense-boundaries` theo mẫu `src/app/admin/error-rules/page.tsx`)
 - **Làm gì:**
