@@ -1,6 +1,6 @@
 ---
 id: E03-US06
-status: approved
+status: implemented
 implementer: subagent
 updated: 2026-12-20
 ---
@@ -131,14 +131,14 @@ grant execute on function public.admin_commute_stats(integer) to noidi_app;
 ## 7. Các bước thực hiện
 
 ### Bước 1 — Migration DB, pgTAP và `db:types`
-- [ ] Xong
+- [x] Xong
 - **File:** `db/migrations/20261220120000_commute_listening.sql`, `db/tests/21_commute_listening.test.sql`, `src/lib/db/types.ts`
 - **Làm gì:** Tạo migration theo mục 4; viết pgTAP kiểm tra cột `commute_minutes`/`commute_seconds`, ràng buộc `commute_minutes <= minutes`, RLS của `daily_activity`, `admin_commute_stats(7)` từ chối user thường (`42501`) và trả tổng đúng cho admin (chỉ tính 7 ngày gần nhất). Chạy `npm run db:reset && npm run db:types && npm run db:test`.
 - **Kiểm tra xong bước:** `npm run db:test` → pass toàn bộ.
 - **AC:** AC4, Trọng tâm review #1.
 
 ### Bước 2 — API `POST /api/commute/activity`
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/api/commute/activity/route.ts`, `src/app/api/commute/activity/route.test.ts`
 - **Làm gì:**
   - Kiểm `resolveAppOrigin`, `getCurrentUser()`, `readLimited(request, 512)`.
@@ -154,7 +154,7 @@ grant execute on function public.admin_commute_stats(integer) to noidi_app;
 - **AC:** AC4, Trọng tâm review #2.
 
 ### Bước 3 — Module thuần `playlist.ts`, `engine.ts`, `media-session.ts` + tests
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/commute/playlist.ts`, `playlist.test.ts`, `engine.ts`, `engine.test.ts`, `media-session.ts`, `media-session.test.ts`
 - **Làm gì:**
   - `playlist.ts`: định nghĩa `CommuteSegment`, `CommuteTrack`, `CommutePlaylistData`, và `buildCommutePlaylist({ recentLessons, weekLessons, lowShadowClips, fallbackLessons })` loại trùng bài theo `lessonSlug`, ưu tiên `recent` → `week` → `low_shadow` (tối đa 8 câu) → `suggested` (chỉ khi `recent` & `week` rỗng).
@@ -164,7 +164,7 @@ grant execute on function public.admin_commute_stats(integer) to noidi_app;
 - **AC:** AC1, AC2, AC3, Trọng tâm review #3, #4.
 
 ### Bước 4 — DAL, copy, `CommutePlayer` và trang `/commute`
-- [ ] Xong
+- [x] Xong
 - **File:** `src/content/commute.ts`, `src/features/commute/data.ts`, `src/features/commute/components/commute-player.tsx`, `commute-player.test.tsx`, `src/app/(app)/commute/page.tsx`
 - **Làm gì:**
   - `data.ts`: `getCommutePlaylist(userId)` dùng `withUser({ id: userId }, ...)` với `Promise.all`, mọi truy vấn bài học lọc tường minh `l.status = 'published'`, lấy `lesson_progress` (gần nhất & 7 ngày), `speech_attempt` (`overall < 75`), `daily_activity` hôm nay + `profile`, và fallback published lessons.
@@ -175,7 +175,7 @@ grant execute on function public.admin_commute_stats(integer) to noidi_app;
 - **AC:** AC1, AC2, AC3, AC4, Trọng tâm review #4, #5.
 
 ### Bước 5 — Nút lối vào (`/library`, tổng kết bài) và Admin Dashboard
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/(app)/library/page.tsx`, `src/features/listening/components/lesson-flow.tsx`, `src/content/admin.ts`, `src/features/admin/data.ts`, `src/app/admin/dashboard/page.tsx`
 - **Làm gì:**
   - `/library`: thêm `ButtonLink` (`tone="blue"`, icon `Headphones`, `href="/commute"`) cạnh tiêu đề Thư viện.
