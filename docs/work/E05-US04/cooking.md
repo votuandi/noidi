@@ -1,6 +1,6 @@
 ---
 id: E05-US04
-status: approved
+status: implemented
 implementer: subagent
 updated: 2026-12-20
 ---
@@ -141,14 +141,14 @@ export interface ShadowFullComparison {
 ## 7. Các bước thực hiện
 
 ### Bước 1 — Migration DB, pgTAP và `db:types`
-- [ ] Xong
+- [x] Xong
 - **File:** `db/migrations/20261220110000_shadow_blind_gate.sql` (tạo), `db/tests/20_shadow_blind_gate.test.sql` (tạo), `src/lib/db/types.ts` (sinh lại)
 - **Làm gì:** Tạo migration thêm cột `shadow_blind_require_pass boolean not null default true` trên `public.profile`. Viết test pgTAP kiểm tra cột tồn tại, mặc định `true`, chủ nhân đọc/cập nhật được thành `false`/`true`, người dùng B không đọc/cập nhật được dòng của A. Chạy `npm run db:reset && npm run db:types && npm run db:test`.
 - **Kiểm tra xong bước:** `npm run db:test` → pass toàn bộ kể cả `20_shadow_blind_gate.test.sql`.
 - **AC:** AC1, Trọng tâm review #2.
 
 ### Bước 2 — Cài đặt `/settings` và copy tiếng Việt
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/(app)/settings/actions.ts` (tạo), `src/app/(app)/settings/shadow-settings-card.tsx` (tạo), `src/app/(app)/settings/page.tsx` (sửa), `src/content/shadowing.ts` (sửa)
 - **Tạo ra:** `updateShadowBlindGateAction(requirePass: boolean)`
 - **Làm gì:**
@@ -161,7 +161,7 @@ export interface ShadowFullComparison {
 - **AC:** AC1.
 
 ### Bước 3 — Logic thuần trong `src/features/shadowing/passages.ts`
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/shadowing/passages.ts` (sửa), `src/features/shadowing/passages.test.ts` (sửa)
 - **Tạo ra:**
   - `export const PEEK_DURATION_MS = 3_000;`
@@ -175,7 +175,7 @@ export interface ShadowFullComparison {
 - **AC:** AC1, AC3.
 
 ### Bước 4 — Mở rộng Scoring & `POST /api/speech-assess`
-- [ ] Xong
+- [x] Xong
 - **File:** `src/lib/scoring/types.ts`, `src/lib/scoring/wav.ts`, `src/lib/scoring/azure.ts`, `src/lib/scoring/fake.ts`, `src/lib/scoring/client.ts`, `src/app/api/speech-assess/route.ts`, `src/app/api/speech-assess/route.test.ts`
 - **Tạo ra:**
   - `export type AssessMode = "repeat" | "shadow_text" | "shadow_blind" | "shadow_passage";`
@@ -196,7 +196,7 @@ export interface ShadowFullComparison {
 - **AC:** AC1, AC2, AC3, Trọng tâm review #1, #4, #5.
 
 ### Bước 5 — Tải dữ liệu học (`getLearnLesson`) và nối props
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/player/data.ts`, `src/features/listening/components/lesson-flow.tsx`, `src/app/(app)/lesson/[slug]/learn/page.tsx`
 - **Làm gì:**
   - `data.ts`: đọc thêm `shadow_blind_require_pass` trong query `profile`; thêm 2 query song song trong `Promise.all`: (a) `select exists(select 1 from public.speech_attempt where user_id = $1 and lesson_id = $2 and mode = 'shadow_text' and overall >= 75) as passed`, (b) `select overall from public.speech_attempt where user_id = $1 and lesson_id = $2 and mode = 'shadow_passage' and overall is not null order by created_at asc`. Trả về `hasPassedShadowText`, `shadowBlindRequirePass` (mặc định `true`), `shadowFullHistory` (`buildShadowFullHistory(...)`).
@@ -206,7 +206,7 @@ export interface ShadowFullComparison {
 - **AC:** AC1, AC3.
 
 ### Bước 6 — UI `ShadowTextSession (blind)`, `ShadowFullSession`, và `ShadowingStep`
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/shadowing/components/shadow-text-session.tsx` (sửa), `src/features/shadowing/components/shadow-full-session.tsx` (tạo), `src/features/shadowing/components/shadowing-step.tsx` (sửa)
 - **Làm gì:**
   - `shadow-text-session.tsx`:
@@ -226,7 +226,7 @@ export interface ShadowFullComparison {
 - **AC:** AC1, AC2, AC3.
 
 ### Bước 7 — Unit test UI & Controller
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/shadowing/components/shadow-text-session.test.tsx` (sửa), `src/features/shadowing/components/shadow-full-session.test.tsx` (tạo), `src/features/shadowing/components/shadowing-step.test.tsx` (tạo)
 - **Làm gì:**
   - `shadow-text-session.test.tsx`: kiểm tra `variant="blind"` ẩn transcript, bấm Nhìn trộm mở đúng 3 giây rồi tự ẩn, không đếm đúp trong 3 giây, gửi `mode="shadow_blind"` kèm `peekCount`, hủy timer khi `cancel()`/`dispose()`, và `variant="text"` gọi `onPassedShadowText` khi `overall >= 75`.
