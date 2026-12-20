@@ -45,3 +45,20 @@ export function segmentsFromPayload(payload: unknown): { segments: PlayerSegment
   }
   return segments.length ? { segments: segments.sort((a, b) => a.startMs - b.startMs), annotated } : null;
 }
+
+export function extractShadowPassages(payload: unknown): string[][] | null {
+  if (!payload || typeof payload !== "object" || !("shadowPassages" in payload)) return null;
+  const raw = (payload as { shadowPassages?: unknown }).shadowPassages;
+  if (!Array.isArray(raw) || raw.length === 0) return null;
+  const result: string[][] = [];
+  for (const group of raw) {
+    if (!Array.isArray(group) || group.length === 0) return null;
+    const ids: string[] = [];
+    for (const item of group) {
+      if (typeof item !== "string" || !item) return null;
+      ids.push(item);
+    }
+    result.push(ids);
+  }
+  return result;
+}

@@ -5,10 +5,12 @@ import { fullMcqFrom, type McqFullQuestion } from "../tests/mcq";
 import { fullSummaryFrom, type SummaryFull } from "../tests/summary";
 import { sortCards, vocabFromPayload, type VocabCard } from "../vocab/cards";
 import { extractShadowSegmentIds } from "../shadowing/queue";
+import { validateShadowPassageIds } from "../shadowing/passages";
+import { adminCopy } from "../../content/admin";
 import { playerCopy } from "../../content/player";
 import "server-only";
 import { lessonMediaUrl } from "@/lib/storage/objects";
-import { segmentsFromPayload, type PlayerLesson } from "../player/controls";
+import { extractShadowPassages, segmentsFromPayload, type PlayerLesson, type PlayerSegment } from "../player/controls";
 import { choosePreviewSource, localSegments } from "./preview";
 import { readFile, lstat } from "node:fs/promises";
 import path from "node:path";
@@ -414,7 +416,22 @@ export async function getPublishTab(slug: string) {
     system: system.row, dbError: system.error };
 }
 
-export type PreviewResult = { kind: "ok"; mainIdea: (MainIdeaQuestion & { answer: number }) | null; previewMcq: McqFullQuestion[]; previewGaps: GapFullItem[]; previewDictation: DictationPublicItem[]; previewSummary: SummaryFull | null; shadowSegmentIds: string[]; source: "local" | "db"; dbStatus: LessonStatus | null; hasOther: boolean; lesson: PlayerLesson | null; vocab: VocabCard[]; base: string; version: number | null; edit: { canSave: boolean; reason: string | null } } | { kind: "not-found" } | { kind: "error" };
+async function readLocalShadowPassages(slug: string): Promise<string[][] | null> {
+  try {
+    const raw: unknown = JSON.parse(
+      await readFile(path.join(contentRoot(), slug, "shadow-passages.json"), "utf8"),
+    );
+    const data =
+      raw && typeof raw === "object" && !Array.isArray(raw) && "passages" in raw
+        ? (raw as { passages?: unknown }).passages
+        : raw;
+    return extractShadowPassages({ shadowPassages: data });
+  } catch {
+    return null;
+  }
+}
+
+export type PreviewResult = { kind: "ok"; mainIdea: (MainIdeaQuestion & { answer: number }) | null; previewMcq: McqFullQuestion[]; previewGaps: GapFullItem[]; previewDictation: DictationPublicItem[]; previewSummary: SummaryFull | null; shadowSegmentIds: string[]; shadowPassages: string[][] | null; source: "local" | "db"; dbStatus: LessonStatus | null; hasOther: boolean; lesson: PlayerLesson | null; vocab: VocabCard[]; base: string; version: number | null; edit: { canSave: boolean; reason: string | null } } | { kind: "not-found" } | { kind: "error" };
 export async function getPreviewLesson(slug: string, requested: "db" | null): Promise<PreviewResult> {
   const admin = await requireAdmin(isValidSlug(slug) ? `/admin/lessons/${slug}/preview` : "/admin/lessons");
   if (!isValidSlug(slug)) return { kind: "not-found" };
@@ -438,16 +455,24 @@ export async function getPreviewLesson(slug: string, requested: "db" | null): Pr
     let previewDictation: DictationPublicItem[] = [];
     let previewSummary: SummaryFull | null = null;
     let shadowSegmentIds: string[] = [];
+    let shadowPassages: string[][] | null = null;
     let base = String(stored.lesson?.version ?? "");
     let edit = { canSave: true, reason: null as string | null };
     if (source === "local" && local.kind === "ok") {
       let localTests: unknown = null;
-      try {
-        localTests = JSON.parse(await readFile(path.join(contentRoot(), slug, "tests.json"), "utf8"));
-        mainIdea = mainIdeaFrom(localTests);
-        shadowSegmentIds = extractShadowSegmentIds({ tests: localTests });
-      } catch { /* Older local lessons may have no tests. */ }
-      const tab = await getCaptionsTab(slug);
+      const [testsRaw, localShadowPassages, tab] = await Promise.all([
+        readFile(path.join(contentRoot(), slug, "tests.json"), "utf8").catch(() => null),
+        readLocalShadowPassages(slug),
+        getCaptionsTab(slug),
+      ]);
+      shadowPassages = localShadowPassages;
+      if (testsRaw) {
+        try {
+          localTests = JSON.parse(testsRaw);
+          mainIdea = mainIdeaFrom(localTests);
+          shadowSegmentIds = extractShadowSegmentIds({ tests: localTests });
+        } catch { /* Older local lessons may have no tests. */ }
+      }
       base = tab.audio?.createdAt ?? "";
       edit = { canSave: tab.enabled && !tab.active, reason: !tab.enabled ? playerCopy.edit.errors.localOff : tab.active ? playerCopy.edit.errors.running : null };
       if (tab.audio && tab.audioState !== "missing" && tab.audioState !== "invalid") {
@@ -484,6 +509,7 @@ export async function getPreviewLesson(slug: string, requested: "db" | null): Pr
       previewDictation = publicDictationFrom(stored.content?.payload);
       previewSummary = fullSummaryFrom(stored.content?.payload);
       shadowSegmentIds = extractShadowSegmentIds(stored.content?.payload);
+      shadowPassages = extractShadowPassages(stored.content?.payload);
       const segments = segmentsFromPayload(stored.content?.payload);
       const media = stored.content?.media;
       if (segments && media && typeof media === "object" && !Array.isArray(media) && "audio" in media && typeof media.audio === "string") {
@@ -491,6 +517,127 @@ export async function getPreviewLesson(slug: string, requested: "db" | null): Pr
       }
     }
     if (source === "db" && lesson) vocab = sortCards(vocabFromPayload(stored.content?.payload), lesson.segments.map(s => s.id));
-    return { kind: "ok", mainIdea, previewMcq, previewGaps, previewDictation, previewSummary, shadowSegmentIds, source, dbStatus, hasOther: local.kind === "ok" && stored.lesson !== null, lesson, vocab, base, version: source === "db" ? stored.lesson!.version : null, edit };
+    return { kind: "ok", mainIdea, previewMcq, previewGaps, previewDictation, previewSummary, shadowSegmentIds, shadowPassages, source, dbStatus, hasOther: local.kind === "ok" && stored.lesson !== null, lesson, vocab, base, version: source === "db" ? stored.lesson!.version : null, edit };
   } catch { return { kind: "error" }; }
+}
+
+export type ShadowPassagesPageResult =
+  | {
+      kind: "ok";
+      slug: string;
+      title: string;
+      source: "local" | "db";
+      hasOther: boolean;
+      dbStatus: LessonStatus | null;
+      segments: PlayerSegment[];
+      savedPassages: string[][] | null;
+      base: string;
+      version: number | null;
+      edit: { canSave: boolean; reason: string | null };
+    }
+  | { kind: "not-found" }
+  | { kind: "error" };
+
+export async function getShadowPassagesPage(
+  slug: string,
+  requested: "db" | null,
+): Promise<ShadowPassagesPageResult> {
+  const admin = await requireAdmin(
+    isValidSlug(slug) ? `/admin/lessons/${slug}/shadow-passages` : "/admin/lessons",
+  );
+  if (!isValidSlug(slug)) return { kind: "not-found" };
+
+  try {
+    const [local, stored] = await Promise.all([
+      getProductionLesson(slug),
+      withUser(admin, async (db) => {
+        const lesson = await db.one<Tables<"lesson">>(
+          "select * from public.lesson where slug = $1",
+          [slug],
+        );
+        const content = lesson
+          ? await db.one<{ payload: unknown }>(
+              "select payload from public.lesson_content where lesson_id = $1 and version = $2",
+              [lesson.id, lesson.version],
+            )
+          : null;
+        return { lesson, content };
+      }),
+    ]);
+
+    const source = choosePreviewSource({
+      requested,
+      hasLocal: local.kind === "ok",
+      hasDb: stored.lesson !== null,
+    });
+    if (!source) return { kind: "not-found" };
+
+    const dbStatus = stored.lesson ? parseStatusFilter(stored.lesson.status) : null;
+    const hasOther = local.kind === "ok" && stored.lesson !== null;
+
+    if (source === "local" && local.kind === "ok") {
+      const [tab, rawSaved] = await Promise.all([
+        getCaptionsTab(slug),
+        readLocalShadowPassages(slug),
+      ]);
+      const base = tab.audio?.createdAt ?? "";
+      const edit = {
+        canSave: tab.enabled && !tab.active && Boolean(base),
+        reason: !tab.enabled
+          ? adminCopy.shadowPassages.errors.localOff
+          : tab.active
+            ? playerCopy.edit.errors.running
+            : null,
+      };
+      let segments: PlayerSegment[] = [];
+      if (tab.audio && tab.audioState !== "missing" && tab.audioState !== "invalid") {
+        const speakers = local.data.scriptData?.speakers ?? local.data.brief?.speakers ?? [];
+        const annotated = tab.annotations !== null && usableForPreview(tab.annotationState);
+        segments = annotated
+          ? annotatedSegments(tab.audio.lines, speakers, tab.annotations!)
+          : localSegments(tab.audio.lines, speakers);
+      }
+      const savedPassages = validateShadowPassageIds(segments, rawSaved);
+      return {
+        kind: "ok",
+        slug,
+        title: local.data.title ?? slug,
+        source: "local",
+        hasOther,
+        dbStatus,
+        segments,
+        savedPassages,
+        base,
+        version: null,
+        edit,
+      };
+    }
+
+    if (stored.lesson) {
+      const parsed = segmentsFromPayload(stored.content?.payload);
+      const segments = parsed?.segments ?? [];
+      const rawSaved = extractShadowPassages(stored.content?.payload);
+      const savedPassages = validateShadowPassageIds(segments, rawSaved);
+      return {
+        kind: "ok",
+        slug,
+        title: stored.lesson.title,
+        source: "db",
+        hasOther,
+        dbStatus,
+        segments,
+        savedPassages,
+        base: String(stored.lesson.version),
+        version: stored.lesson.version,
+        edit: {
+          canSave: segments.length > 0,
+          reason: null,
+        },
+      };
+    }
+
+    return { kind: "not-found" };
+  } catch {
+    return { kind: "error" };
+  }
 }
