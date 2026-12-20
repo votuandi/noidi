@@ -13,6 +13,9 @@ const {
   assessMock,
   putObjectMock,
   deleteObjectMock,
+  matchApprovedErrorRulesForAssessmentMock,
+  recordErrorRuleMatchesMock,
+  getActiveSpeechThresholdsMock,
 } = vi.hoisted(() => ({
   getCurrentUserMock: vi.fn(),
   withUserMock: vi.fn(),
@@ -23,6 +26,9 @@ const {
   assessMock: vi.fn(),
   putObjectMock: vi.fn(),
   deleteObjectMock: vi.fn(),
+  matchApprovedErrorRulesForAssessmentMock: vi.fn(),
+  recordErrorRuleMatchesMock: vi.fn(),
+  getActiveSpeechThresholdsMock: vi.fn(),
 }));
 
 vi.mock("../../../lib/auth/session", () => ({
@@ -63,6 +69,21 @@ vi.mock("../../../lib/storage/objects", async () => {
     ...actual,
     putObject: putObjectMock,
     deleteObject: deleteObjectMock,
+  };
+});
+
+vi.mock("../../../lib/scoring/error-rules-server", () => ({
+  matchApprovedErrorRulesForAssessment: matchApprovedErrorRulesForAssessmentMock,
+  recordErrorRuleMatches: recordErrorRuleMatchesMock,
+}));
+
+vi.mock("../../../lib/scoring/thresholds", async () => {
+  const actual = await vi.importActual<typeof import("../../../lib/scoring/thresholds")>(
+    "../../../lib/scoring/thresholds",
+  );
+  return {
+    ...actual,
+    getActiveSpeechThresholds: getActiveSpeechThresholdsMock,
   };
 });
 
@@ -142,6 +163,14 @@ describe("POST /api/speech-assess", () => {
     recordSpeechUsageMock.mockResolvedValue(undefined);
     putObjectMock.mockResolvedValue(undefined);
     deleteObjectMock.mockResolvedValue(undefined);
+    matchApprovedErrorRulesForAssessmentMock.mockResolvedValue([]);
+    recordErrorRuleMatchesMock.mockResolvedValue(undefined);
+    getActiveSpeechThresholdsMock.mockResolvedValue({
+      default: { good: 80, warn: 60 },
+      A2: { good: 70, warn: 50 },
+      B1: { good: 80, warn: 60 },
+      B2: { good: 80, warn: 60 },
+    });
     assessMock.mockResolvedValue(SAMPLE_RESULT);
     createServerScoringAdapterMock.mockReturnValue({
       provider: "fake",
@@ -684,5 +713,114 @@ describe("POST /api/speech-assess", () => {
         status: "ok",
       }),
     );
+  });
+
+  it("purpose=sentence (mặc định): trả matchedErrorRules và ghi vn_error_rule_match_log", async () => {
+    const matchedRule = {
+      ruleId: "11111111-1111-1111-1111-111111111111",
+      slug: "missing-final-s",
+      titleVi: "Thiếu âm cuối /s/",
+      explainVi: "Tiếng Việt không có âm gió /s/ ở cuối từ.",
+      tipVi: "Khép nhẹ hai hàm răng và đẩy hơi qua khe răng.",
+      minimalPairs: [],
+      drills: [],
+      evidence: [{ wordIndex: 1, word: "works", phoneme: "s", score: 18, position: "final" }],
+      lowestScore: 18,
+    };
+    matchApprovedErrorRulesForAssessmentMock.mockResolvedValueOnce([matchedRule]);
+
+    const res = await POST(
+      makeRequest({
+        token: validToken,
+        audio: makeWavBlob(2),
+        referenceText: "He works on Tuesday",
+        extra: { level: "A2" },
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.result.matchedErrorRules).toEqual([matchedRule]);
+    expect(matchApprovedErrorRulesForAssessmentMock).toHaveBeenCalledWith(
+      expect.objectContaining({ id: TEST_USER_ID }),
+      SAMPLE_RESULT,
+      { threshold: { good: 70, warn: 50 }, limit: 2 },
+    );
+    expect(recordErrorRuleMatchesMock).toHaveBeenCalledWith([
+      "11111111-1111-1111-1111-111111111111",
+    ]);
+  });
+
+  it("purpose=drill: không khớp luật, không ghi match log, nhưng vẫn kiểm quota 429", async () => {
+    const okRes = await POST(
+      makeRequest({
+        token: validToken,
+        audio: makeWavBlob(2),
+        referenceText: "He works on Monday.",
+        extra: { purpose: "drill", level: "B1" },
+      }),
+    );
+
+    expect(okRes.status).toBe(200);
+    const okData = await okRes.json();
+    expect(okData.result.matchedErrorRules).toEqual([]);
+    expect(matchApprovedErrorRulesForAssessmentMock).not.toHaveBeenCalled();
+    expect(recordErrorRuleMatchesMock).not.toHaveBeenCalled();
+
+    // Khi hết quota, purpose=drill vẫn phải bị chặn 429
+    getUserSpeechQuotaMock.mockResolvedValueOnce({
+      usedSeconds: 30,
+      dailyLimitSeconds: 30,
+      remainingSeconds: 0,
+      exceeded: true,
+    });
+    const blockedRes = await POST(
+      makeRequest({
+        token: validToken,
+        audio: makeWavBlob(2),
+        referenceText: "He works on Monday.",
+        extra: { purpose: "drill" },
+      }),
+    );
+    expect(blockedRes.status).toBe(429);
+  });
+
+  it("không khớp luật nào trả matchedErrorRules: [] và không gọi recordErrorRuleMatches", async () => {
+    matchApprovedErrorRulesForAssessmentMock.mockResolvedValueOnce([]);
+
+    const res = await POST(
+      makeRequest({
+        token: validToken,
+        audio: makeWavBlob(2),
+        referenceText: "Hello world",
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.result.matchedErrorRules).toEqual([]);
+    expect(recordErrorRuleMatchesMock).not.toHaveBeenCalled();
+  });
+
+  it("trả 400 nếu purpose hoặc level không hợp lệ", async () => {
+    const badPurpose = await POST(
+      makeRequest({
+        token: validToken,
+        audio: makeWavBlob(2),
+        referenceText: "Hello world",
+        extra: { purpose: "cheat" },
+      }),
+    );
+    expect(badPurpose.status).toBe(400);
+
+    const badLevel = await POST(
+      makeRequest({
+        token: validToken,
+        audio: makeWavBlob(2),
+        referenceText: "Hello world",
+        extra: { level: "C2" },
+      }),
+    );
+    expect(badLevel.status).toBe(400);
   });
 });

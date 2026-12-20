@@ -7,6 +7,17 @@ import { withUser } from "../../../lib/db";
 import { createServerScoringAdapter, ScoringError } from "../../../lib/scoring";
 import { DEFAULT_ASSESS_TIMEOUT_MS } from "../../../lib/scoring/azure";
 import {
+  matchApprovedErrorRulesForAssessment,
+  recordErrorRuleMatches,
+} from "../../../lib/scoring/error-rules-server";
+import {
+  getActiveSpeechThresholds,
+  resolveThresholdsForLevel,
+  THRESHOLD_LEVEL_KEYS,
+  type ThresholdLevelKey,
+} from "../../../lib/scoring/thresholds";
+import type { AssessPurpose, MatchedErrorRuleView } from "../../../lib/scoring/types";
+import {
   buildSpeechQuota,
   DEFAULT_TIMEZONE,
   getActiveSpeechConfig,
@@ -142,6 +153,33 @@ export async function POST(request: Request): Promise<Response> {
   if (persistFlag !== "0" && persistFlag !== "1") {
     return jsonReply({ code: "invalid", message: "Tham số persist không hợp lệ." }, 400);
   }
+
+  const rawPurpose = formData.get("purpose");
+  const purposeValue =
+    rawPurpose === null || (typeof rawPurpose === "string" && rawPurpose.trim() === "")
+      ? "sentence"
+      : typeof rawPurpose === "string"
+        ? rawPurpose.trim()
+        : null;
+  if (purposeValue !== "sentence" && purposeValue !== "drill") {
+    return jsonReply({ code: "invalid", message: "Mục đích chấm phát âm không hợp lệ." }, 400);
+  }
+  const purpose: AssessPurpose = purposeValue;
+
+  const rawLevel = formData.get("level");
+  const levelValue =
+    rawLevel === null || (typeof rawLevel === "string" && rawLevel.trim() === "")
+      ? "default"
+      : typeof rawLevel === "string"
+        ? rawLevel.trim()
+        : null;
+  if (
+    levelValue === null ||
+    !(THRESHOLD_LEVEL_KEYS as readonly string[]).includes(levelValue)
+  ) {
+    return jsonReply({ code: "invalid", message: "Trình độ ngưỡng chấm không hợp lệ." }, 400);
+  }
+  const level = levelValue as ThresholdLevelKey;
 
   let persistReq: PersistRequest | null = null;
   if (persistFlag === "1") {
@@ -378,6 +416,28 @@ export async function POST(request: Request): Promise<Response> {
       config.dailyLimitSeconds,
     );
 
+    let matchedErrorRules: MatchedErrorRuleView[] = [];
+    if (purpose === "sentence") {
+      try {
+        const thresholds = await getActiveSpeechThresholds();
+        const { threshold } = resolveThresholdsForLevel(
+          thresholds,
+          level === "default" ? null : level,
+        );
+        matchedErrorRules = await matchApprovedErrorRulesForAssessment(user, result, {
+          threshold,
+          limit: 2,
+        });
+        if (matchedErrorRules.length > 0) {
+          await recordErrorRuleMatches(matchedErrorRules.map((m) => m.ruleId)).catch(
+            () => undefined,
+          );
+        }
+      } catch {
+        matchedErrorRules = [];
+      }
+    }
+
     if (persistReq && persistedLessonId) {
       const rawMeta: Record<string, unknown> = {
         provider: result.provider,
@@ -506,6 +566,7 @@ export async function POST(request: Request): Promise<Response> {
           {
             result: {
               ...result,
+              matchedErrorRules,
               ...(attemptId ? { attemptId } : {}),
               savedRecordings,
             },
@@ -529,7 +590,7 @@ export async function POST(request: Request): Promise<Response> {
       }
     }
 
-    return jsonReply({ result, quota: updatedQuota }, 200);
+    return jsonReply({ result: { ...result, matchedErrorRules }, quota: updatedQuota }, 200);
   });
 
   if (runResult.status === "rate_limited") {

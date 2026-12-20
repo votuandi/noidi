@@ -202,12 +202,19 @@ export function createClientScoringAdapter(opts?: {
     referenceText: string,
     locale: string,
     signal: AbortSignal,
-    persist?: AssessPersistContext,
+    options?: Pick<AssessOptions, "persist" | "purpose" | "level">,
   ): Promise<Response> {
     const form = new FormData();
     form.set("audio", toAudioBlob(audio), "recording.wav");
     form.set("referenceText", referenceText);
     form.set("locale", locale);
+    if (options?.purpose) {
+      form.set("purpose", options.purpose);
+    }
+    if (options?.level) {
+      form.set("level", options.level);
+    }
+    const persist: AssessPersistContext | undefined = options?.persist;
     if (persist) {
       form.set("persist", "1");
       form.set("lessonSlug", persist.lessonSlug);
@@ -270,7 +277,7 @@ export function createClientScoringAdapter(opts?: {
         let token = await ensureToken(signal);
         let res: Response;
         try {
-          res = await sendAssess(token, audio, referenceText, locale, signal, options?.persist);
+          res = await sendAssess(token, audio, referenceText, locale, signal, options);
         } catch (err) {
           if (didTimeout() || (err instanceof Error && err.name === "TimeoutError")) {
             throw new ScoringError(
@@ -290,7 +297,7 @@ export function createClientScoringAdapter(opts?: {
           cachedToken = null;
           token = await ensureToken(signal);
           try {
-            res = await sendAssess(token, audio, referenceText, locale, signal, options?.persist);
+            res = await sendAssess(token, audio, referenceText, locale, signal, options);
           } catch (err) {
             if (didTimeout() || (err instanceof Error && err.name === "TimeoutError")) {
               throw new ScoringError(

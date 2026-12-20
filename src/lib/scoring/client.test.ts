@@ -217,4 +217,47 @@ describe("createClientScoringAdapter", () => {
       status: 429,
     });
   });
+
+  it("gửi kèm purpose và level trong FormData khi truyền options.purpose và options.level", async () => {
+    let capturedForm: FormData | null = null;
+    const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
+      if (String(input) === "/api/speech-token") {
+        return new Response(
+          JSON.stringify({
+            token: "tok-drill",
+            expiresAt: new Date(Date.now() + 600_000).toISOString(),
+            ttlSeconds: 600,
+            provider: "fake",
+            usedSeconds: 0,
+            dailyLimitSeconds: 300,
+            remainingSeconds: 300,
+          }),
+          { status: 200 },
+        );
+      }
+      capturedForm = init?.body as FormData;
+      return new Response(
+        JSON.stringify({
+          result: { ...SAMPLE_RESULT, matchedErrorRules: [] },
+          quota: {
+            usedSeconds: 1.5,
+            dailyLimitSeconds: 300,
+            remainingSeconds: 298.5,
+            exceeded: false,
+          },
+        }),
+        { status: 200 },
+      );
+    });
+
+    const adapter = createClientScoringAdapter({ fetchFn: fetchMock });
+    await adapter.assess(new Uint8Array([1, 2, 3]), "He works on Monday.", "en-US", {
+      purpose: "drill",
+      level: "A2",
+    });
+
+    expect(capturedForm).toBeInstanceOf(FormData);
+    expect(capturedForm!.get("purpose")).toBe("drill");
+    expect(capturedForm!.get("level")).toBe("A2");
+  });
 });
