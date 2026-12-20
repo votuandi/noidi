@@ -94,6 +94,7 @@ export interface ShadowTextState {
   countdownValue: number;
   activeTimeMs: number;
   errorMessage: string | null;
+  canRetryScore: boolean;
   quotaExceeded: boolean;
   listeningWithoutScore: boolean;
   currentResult: PassageResultSnapshot | null;
@@ -103,6 +104,7 @@ export interface ShadowTextState {
 
 export interface ShadowTextController {
   getState(): ShadowTextState;
+  setSpeakerLocked(locked: boolean): void;
   setHeadphoneConfirmed(confirmed: boolean): void;
   setSpeed(speed: ShadowSpeed): void;
   selectPassage(index: number): void;
@@ -149,9 +151,11 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
   const playCue = deps.playCue ?? (() => void playTurnCue());
 
   let disposed = false;
+  let speakerLocked = deps.speakerLocked;
   let runToken = 0;
   let activeTimer: ReturnType<typeof setTimeout> | null = null;
   let resolveActiveWait: ((ok: boolean) => void) | null = null;
+  let activeAbortController: AbortController | null = null;
   let pendingWav: RecordedWav | null = null;
   let stoppingForScore = false;
   const prevMetricsByPassage = new Map<number, { fluency: number; prosody: number | null }>();
@@ -164,6 +168,7 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
     countdownValue: 3,
     activeTimeMs: deps.passages[0]?.startMs ?? 0,
     errorMessage: null,
+    canRetryScore: false,
     quotaExceeded: false,
     listeningWithoutScore: false,
     currentResult: null,
@@ -203,6 +208,10 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
 
   function stopHardware() {
     clearActiveTimer();
+    if (activeAbortController !== null) {
+      activeAbortController.abort();
+      activeAbortController = null;
+    }
     stoppingForScore = false;
     deps.audio.pause();
     deps.recorder.cancel();
@@ -213,12 +222,18 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
   }
 
   async function scoreWav(wav: RecordedWav, passage: ShadowPassage, token: number): Promise<void> {
-    emit({ phase: "scoring", errorMessage: null });
+    if (activeAbortController !== null) {
+      activeAbortController.abort();
+    }
+    const abortController = new AbortController();
+    activeAbortController = abortController;
+    emit({ phase: "scoring", errorMessage: null, canRetryScore: false });
 
     try {
       const result = await deps.adapter.assess(wav.wavBytes, passage.text, "en-US", {
         mode: "shadow_text",
         timeoutMs: 15_000,
+        signal: abortController.signal,
         level: deps.learnerLevel ?? "default",
         persist:
           deps.mode === "learner"
@@ -233,7 +248,10 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
             : undefined,
       });
 
-      if (disposed || token !== runToken) return;
+      if (activeAbortController === abortController) {
+        activeAbortController = null;
+      }
+      if (disposed || token !== runToken || abortController.signal.aborted) return;
 
       const sentences = splitPassageAssessmentBySentence(passage.segments, result);
       const prev = prevMetricsByPassage.get(passage.index);
@@ -263,6 +281,7 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
       emit({
         phase: "result",
         errorMessage: null,
+        canRetryScore: false,
         practicedScores: nextScores,
         maxPassedSpeed: nextMaxSpeed,
         currentResult: {
@@ -274,17 +293,23 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
         },
       });
     } catch (err) {
-      if (disposed || token !== runToken) return;
+      if (activeAbortController === abortController) {
+        activeAbortController = null;
+      }
+      if (disposed || token !== runToken || abortController.signal.aborted) return;
       if (err instanceof ScoringError && err.code === "quota_exceeded") {
+        pendingWav = null;
         emit({
           phase: "quota_exceeded",
           quotaExceeded: true,
+          canRetryScore: false,
           errorMessage: err.message || copy.quotaNotice,
         });
         return;
       }
       emit({
         phase: "error",
+        canRetryScore: pendingWav !== null,
         errorMessage: err instanceof Error && err.message ? err.message : copy.errors.score,
       });
     }
@@ -307,7 +332,8 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
     } catch {
       if (disposed || token !== runToken) return;
       stoppingForScore = false;
-      emit({ phase: "error", errorMessage: copy.errors.mic });
+      pendingWav = null;
+      emit({ phase: "error", canRetryScore: false, errorMessage: copy.errors.mic });
       return;
     }
 
@@ -317,9 +343,33 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
     await scoreWav(recorded, passage, token);
   }
 
+  function cancelRun() {
+    runToken += 1;
+    stopHardware();
+    pendingWav = null;
+    const passage = currentPassage();
+    emit({
+      phase: state.quotaExceeded ? "quota_exceeded" : "ready",
+      activeTimeMs: passage?.startMs ?? 0,
+      errorMessage: null,
+      canRetryScore: false,
+      listeningWithoutScore: false,
+    });
+  }
+
   return {
     getState() {
       return state;
+    },
+
+    setSpeakerLocked(locked: boolean) {
+      speakerLocked = locked;
+      if (
+        locked &&
+        (state.phase === "countdown" || state.phase === "shadowing" || state.phase === "scoring")
+      ) {
+        cancelRun();
+      }
     },
 
     setHeadphoneConfirmed(confirmed: boolean) {
@@ -343,13 +393,14 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
         passageIndex: index,
         activeTimeMs: deps.passages[index].startMs,
         errorMessage: null,
+        canRetryScore: false,
         listeningWithoutScore: false,
         currentResult: null,
       });
     },
 
     async startPassage(): Promise<void> {
-      if (deps.speakerLocked || !state.headphoneConfirmed) return;
+      if (speakerLocked || !state.headphoneConfirmed) return;
       const passage = currentPassage();
       if (!passage) return;
 
@@ -365,6 +416,7 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
           countdownValue: step,
           activeTimeMs: passage.startMs,
           errorMessage: null,
+          canRetryScore: false,
           currentResult: null,
         });
         playCue();
@@ -378,7 +430,7 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
         await deps.recorder.start();
       } catch {
         if (disposed || token !== runToken) return;
-        emit({ phase: "error", errorMessage: copy.errors.mic });
+        emit({ phase: "error", canRetryScore: false, errorMessage: copy.errors.mic });
         return;
       }
 
@@ -392,7 +444,7 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
       } catch {
         deps.recorder.cancel();
         if (disposed || token !== runToken) return;
-        emit({ phase: "error", errorMessage: copy.errors.audio });
+        emit({ phase: "error", canRetryScore: false, errorMessage: copy.errors.audio });
         return;
       }
 
@@ -431,6 +483,7 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
         phase: "ready",
         activeTimeMs: passage?.startMs ?? 0,
         errorMessage: null,
+        canRetryScore: false,
         currentResult: null,
       });
     },
@@ -445,6 +498,7 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
         speed: nextSpeed,
         activeTimeMs: passage?.startMs ?? 0,
         errorMessage: null,
+        canRetryScore: false,
         currentResult: null,
       });
     },
@@ -460,10 +514,11 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
           passageIndex: nextIndex,
           activeTimeMs: deps.passages[nextIndex].startMs,
           errorMessage: null,
+          canRetryScore: false,
           currentResult: null,
         });
       } else {
-        emit({ phase: "summary", errorMessage: null });
+        emit({ phase: "summary", errorMessage: null, canRetryScore: false });
       }
     },
 
@@ -478,6 +533,7 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
         speed: 0.75,
         activeTimeMs: deps.passages[0]?.startMs ?? 0,
         errorMessage: null,
+        canRetryScore: false,
         currentResult: null,
         practicedScores: {},
         maxPassedSpeed: null,
@@ -485,16 +541,7 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
     },
 
     cancel() {
-      runToken += 1;
-      stopHardware();
-      pendingWav = null;
-      const passage = currentPassage();
-      emit({
-        phase: state.quotaExceeded ? "quota_exceeded" : "ready",
-        activeTimeMs: passage?.startMs ?? 0,
-        errorMessage: null,
-        listeningWithoutScore: false,
-      });
+      cancelRun();
     },
 
     dispose() {
@@ -580,9 +627,20 @@ export function ShadowTextSession({
   const controllerRef = useRef<ShadowTextController | null>(null);
   const sentenceRefs = useRef<Map<string, HTMLElement>>(new Map());
   const lastScrolledIdRef = useRef<string | null>(null);
+  const initialSpeakerLockedRef = useRef(speakerLocked);
+  const initialMicCheckedGoodRef = useRef(micCheckedGood);
+  const liveVisualRef = useRef<{
+    activeSegId: string | null;
+    activeWordIndex: number;
+    progressPct: number;
+  }>({ activeSegId: null, activeWordIndex: -1, progressPct: 0 });
 
   const [showVi, setShowVi] = useState(false);
-  const [activeTimeMs, setActiveTimeMs] = useState<number>(passages[0]?.startMs ?? 0);
+  const [liveVisual, setLiveVisual] = useState<{
+    activeSegId: string | null;
+    activeWordIndex: number;
+    progressPct: number;
+  }>({ activeSegId: null, activeWordIndex: -1, progressPct: 0 });
   const [listeningNoScore, setListeningNoScore] = useState(false);
 
   const [sessionState, setSessionState] = useState<ShadowTextState>(() => ({
@@ -593,6 +651,7 @@ export function ShadowTextSession({
     countdownValue: 3,
     activeTimeMs: passages[0]?.startMs ?? 0,
     errorMessage: null,
+    canRetryScore: false,
     quotaExceeded: false,
     listeningWithoutScore: false,
     currentResult: null,
@@ -628,8 +687,8 @@ export function ShadowTextSession({
       version,
       mode,
       passages,
-      speakerLocked,
-      micCheckedGood,
+      speakerLocked: initialSpeakerLockedRef.current,
+      micCheckedGood: initialMicCheckedGoodRef.current,
       learnerLevel,
       recorder,
       adapter,
@@ -645,9 +704,6 @@ export function ShadowTextSession({
       },
       onStateChange: (next) => {
         setSessionState(next);
-        if (next.phase !== "shadowing") {
-          setActiveTimeMs(next.activeTimeMs);
-        }
       },
     });
     controllerRef.current = controller;
@@ -656,21 +712,33 @@ export function ShadowTextSession({
       controller.dispose();
       controllerRef.current = null;
     };
-  }, [lesson.slug, version, mode, passages, speakerLocked, micCheckedGood, learnerLevel]);
+  }, [lesson.slug, version, mode, passages, learnerLevel]);
 
   const currentPassage = passages[sessionState.passageIndex] ?? null;
+  const effectiveListeningNoScore = !speakerLocked && listeningNoScore;
 
-  // Cancel immediately if speakerLocked turns true
+  // Sync speakerLocked without recreating controller (preserves session progress)
   useEffect(() => {
+    initialSpeakerLockedRef.current = speakerLocked;
+    controllerRef.current?.setSpeakerLocked(speakerLocked);
     if (speakerLocked) {
-      controllerRef.current?.cancel();
       audioRef.current?.pause();
     }
   }, [speakerLocked]);
 
-  // rAF loop to highlight words and auto-stop at passage endMs
+  // Auto-confirm headphones when mic check becomes good without resetting session
   useEffect(() => {
-    if ((sessionState.phase !== "shadowing" && !listeningNoScore) || !currentPassage) {
+    initialMicCheckedGoodRef.current = micCheckedGood;
+    if (micCheckedGood && controllerRef.current && !controllerRef.current.getState().headphoneConfirmed) {
+      controllerRef.current.setHeadphoneConfirmed(true);
+    }
+  }, [micCheckedGood]);
+
+  // rAF loop to highlight words and auto-stop at passage endMs (only re-renders on word/pct change)
+  useEffect(() => {
+    if ((sessionState.phase !== "shadowing" && !effectiveListeningNoScore) || !currentPassage) {
+      liveVisualRef.current = { activeSegId: null, activeWordIndex: -1, progressPct: 0 };
+      lastScrolledIdRef.current = null;
       return;
     }
 
@@ -679,11 +747,24 @@ export function ShadowTextSession({
       const el = audioRef.current;
       if (!el) return;
       const nowMs = Math.round(el.currentTime * 1000);
-      setActiveTimeMs(nowMs);
 
-      const activeSeg = currentPassage.segments.find(
-        (s) => nowMs >= s.startMs && nowMs <= s.endMs,
-      );
+      const activeSeg =
+        currentPassage.segments.find((s) => nowMs >= s.startMs && nowMs <= s.endMs) ?? null;
+      const activeSegId = activeSeg?.id ?? null;
+      const activeWordIndex = activeSeg
+        ? activeSeg.words.findIndex((w) => nowMs >= w.s && nowMs <= w.e)
+        : -1;
+      const progressPct =
+        currentPassage.durationMs > 0
+          ? Math.max(
+              0,
+              Math.min(
+                100,
+                Math.round(((nowMs - currentPassage.startMs) / currentPassage.durationMs) * 100),
+              ),
+            )
+          : 0;
+
       if (activeSeg && activeSeg.id !== lastScrolledIdRef.current) {
         lastScrolledIdRef.current = activeSeg.id;
         sentenceRefs.current.get(activeSeg.id)?.scrollIntoView({
@@ -692,8 +773,19 @@ export function ShadowTextSession({
         });
       }
 
+      const prev = liveVisualRef.current;
+      if (
+        prev.activeSegId !== activeSegId ||
+        prev.activeWordIndex !== activeWordIndex ||
+        prev.progressPct !== progressPct
+      ) {
+        const next = { activeSegId, activeWordIndex, progressPct };
+        liveVisualRef.current = next;
+        setLiveVisual(next);
+      }
+
       if (nowMs >= currentPassage.endMs) {
-        if (listeningNoScore) {
+        if (effectiveListeningNoScore) {
           el.pause();
           setListeningNoScore(false);
         } else {
@@ -707,7 +799,7 @@ export function ShadowTextSession({
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [sessionState.phase, listeningNoScore, currentPassage, reduced]);
+  }, [sessionState.phase, effectiveListeningNoScore, currentPassage, reduced]);
 
   if (passages.length === 0) {
     return (
@@ -729,16 +821,8 @@ export function ShadowTextSession({
       ? Math.round(practicedValues.reduce((a, b) => a + b, 0) / practicedValues.length)
       : null;
 
-  const progressPct =
-    currentPassage && currentPassage.durationMs > 0
-      ? Math.max(
-          0,
-          Math.min(
-            100,
-            Math.round(((activeTimeMs - currentPassage.startMs) / currentPassage.durationMs) * 100),
-          ),
-        )
-      : 0;
+  const isLivePlayback = sessionState.phase === "shadowing" || effectiveListeningNoScore;
+  const progressPct = isLivePlayback ? liveVisual.progressPct : 0;
 
   const recommendedNextSpeed =
     sessionState.currentResult !== null
@@ -759,8 +843,8 @@ export function ShadowTextSession({
 
   async function toggleListenWithoutScore() {
     const el = audioRef.current;
-    if (!el || !currentPassage) return;
-    if (listeningNoScore) {
+    if (!el || !currentPassage || speakerLocked) return;
+    if (effectiveListeningNoScore) {
       el.pause();
       setListeningNoScore(false);
       return;
@@ -786,8 +870,11 @@ export function ShadowTextSession({
           src={audioUrl}
           preload="metadata"
           className="hidden"
+          onPause={() => {
+            if (listeningNoScore) setListeningNoScore(false);
+          }}
           onEnded={() => {
-            if (listeningNoScore) {
+            if (effectiveListeningNoScore) {
               setListeningNoScore(false);
             } else {
               controllerRef.current?.handleAudioEnded();
@@ -1077,12 +1164,12 @@ export function ShadowTextSession({
                     className="min-h-11"
                     onClick={() => void toggleListenWithoutScore()}
                   >
-                    {listeningNoScore ? (
+                    {effectiveListeningNoScore ? (
                       <Square className="size-4" aria-hidden />
                     ) : (
                       <Volume2 className="size-4" aria-hidden />
                     )}
-                    {listeningNoScore ? copy.stopListening : copy.playWithoutScoring}
+                    {effectiveListeningNoScore ? copy.stopListening : copy.playWithoutScoring}
                   </Button>
                 }
               >
@@ -1094,14 +1181,16 @@ export function ShadowTextSession({
                   <StateNotice
                     tone="error"
                     action={
-                      <Button
-                        tone="blue"
-                        className="min-h-11"
-                        onClick={() => void controllerRef.current?.retryScore()}
-                      >
-                        <RotateCcw className="size-4" aria-hidden />
-                        {copy.rescore}
-                      </Button>
+                      sessionState.canRetryScore ? (
+                        <Button
+                          tone="blue"
+                          className="min-h-11"
+                          onClick={() => void controllerRef.current?.retryScore()}
+                        >
+                          <RotateCcw className="size-4" aria-hidden />
+                          {copy.rescore}
+                        </Button>
+                      ) : undefined
                     }
                   >
                     {sessionState.errorMessage}
@@ -1139,10 +1228,7 @@ export function ShadowTextSession({
             </div>
             <div className="flex flex-col gap-4">
               {currentPassage.segments.map((seg) => {
-                const isActiveSeg =
-                  (sessionState.phase === "shadowing" || listeningNoScore) &&
-                  activeTimeMs >= seg.startMs &&
-                  activeTimeMs <= seg.endMs;
+                const isActiveSeg = isLivePlayback && liveVisual.activeSegId === seg.id;
 
                 return (
                   <div
@@ -1162,9 +1248,7 @@ export function ShadowTextSession({
                     >
                       {seg.words.map((w, wIdx) => {
                         const isSpeaking =
-                          (sessionState.phase === "shadowing" || listeningNoScore) &&
-                          activeTimeMs >= w.s &&
-                          activeTimeMs <= w.e;
+                          isActiveSeg && liveVisual.activeWordIndex === wIdx;
                         return (
                           <span
                             key={`${seg.id}-${wIdx}`}

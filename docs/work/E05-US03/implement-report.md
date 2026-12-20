@@ -55,3 +55,26 @@
 - **Nghiêm trọng (Critical/High):** 0
 - **Trung bình (Medium):** 0
 - **Nhỏ (Low):** 0
+
+## Sửa theo Review vòng 1 · 2026-12-20
+
+### Các bước đã xong
+
+- **Major #1:** Thêm `canRetryScore: boolean` vào `ShadowTextState` (`src/features/shadowing/components/shadow-text-session.tsx`), chỉ đặt `true` khi còn `pendingWav` hợp lệ và chỉ hiển thị nút **Chấm lại** khi `sessionState.canRetryScore` là `true`.
+- **Major #2:** Tách `speakerLocked` và `micCheckedGood` khỏi dependency khởi tạo `createShadowTextController` (thêm `setSpeakerLocked(locked)` trên controller để không reset phiên khi đổi thiết bị micro, tự bật `headphoneConfirmed` khi `micCheckedGood` chuyển `true`); suy xuất `effectiveListeningNoScore = !speakerLocked && listeningNoScore` kèm `onPause` trên `<audio>` để dừng vòng `rAF` ngay khi khóa loa; tạo `AbortController` cho mỗi lượt `scoreWav`, truyền `signal` vào `adapter.assess()` và `abort()` trong `stopHardware()`/`cancel()`/`dispose()`.
+- **Minor #3:** Đổi `key` của `ShadowPassagesEditor` trong `src/app/admin/lessons/[slug]/shadow-passages/page.tsx` thành `${slug}:${result.source}` để giữ nguyên thông báo lưu thành công sau `refresh()`.
+- **Minor #4:** Tối ưu vòng `requestAnimationFrame` trong `ShadowTextSession` bằng `liveVisualRef` (`activeSegId`, `activeWordIndex`, `progressPct`), chỉ gọi `setState` khi từ đang đọc hoặc phần trăm tiến độ thay đổi.
+- **Minor #5:** Bổ sung 4 unit test mới trong `src/features/shadowing/components/shadow-text-session.test.tsx` (hủy giữa `shadowing`, `dispose()` hủy `AbortSignal` lúc `scoring`, `canRetryScore` ở lỗi mic vs lỗi `assess()`, `setSpeakerLocked(true)` giữ nguyên `practicedScores`/`passageIndex`/`speed`) và thêm 3 fixture cho `shadowPassages` trong `packages/lesson-schema/fixtures/` (`valid/shadow-passages-hop-le.json`, `invalid/shadow-passages-rong.json`, `invalid/shadow-passages-sai-segment-id.json`).
+- **Nit #6:** Cập nhật thông báo fallback 504 trong `src/lib/scoring/client.ts` dùng `${timeoutSeconds} giây` cho nhất quán.
+
+### Lệnh xác minh
+
+- `node scripts/agents/verify.mjs` → ĐẠT toàn bộ: `lint`, `types`, `test`, `schema`, `seed`, `skills`, `pipeline`, `build`.
+
+### Chặn
+
+(Không có)
+
+### Ghi chú cho reviewer
+
+- Đã xử lý đủ 6/6 phát hiện vòng 1 (2 major, 3 minor, 1 nit), không có lỗi hay cảnh báo lint mới.

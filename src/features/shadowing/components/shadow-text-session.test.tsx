@@ -306,4 +306,106 @@ describe("ShadowTextSession UI & controller", () => {
     expect(h.controller.getState().phase).toBe("quota_exceeded");
     expect(h.controller.getState().quotaExceeded).toBe(true);
   });
+
+  it("cancels mid-shadowing cleanly: pauses audio, cancels recorder, and never scores", async () => {
+    const h = makeHarness();
+    const startPromise = h.controller.startPassage();
+    await vi.advanceTimersByTimeAsync(35);
+    await startPromise;
+    expect(h.controller.getState().phase).toBe("shadowing");
+
+    h.controller.cancel();
+    expect(h.controller.getState().phase).toBe("ready");
+    expect(h.audio.pause).toHaveBeenCalled();
+    expect(h.recorder.cancel).toHaveBeenCalled();
+    expect(h.adapter.assess).not.toHaveBeenCalled();
+  });
+
+  it("aborts in-flight assess AbortSignal when dispose() is called during scoring", async () => {
+    const h = makeHarness();
+    let capturedSignal: AbortSignal | undefined;
+    let rejectAssess!: (err: unknown) => void;
+    (h.adapter.assess as ReturnType<typeof vi.fn>).mockImplementationOnce(
+      (_audio, _text, _locale, opts) => {
+        capturedSignal = opts?.signal;
+        return new Promise((_resolve, reject) => {
+          rejectAssess = reject;
+        });
+      },
+    );
+
+    const startPromise = h.controller.startPassage();
+    await vi.advanceTimersByTimeAsync(35);
+    await startPromise;
+
+    const stopPromise = h.controller.stopAndScore();
+    await vi.advanceTimersByTimeAsync(15);
+
+    expect(h.controller.getState().phase).toBe("scoring");
+    expect(capturedSignal).toBeDefined();
+    expect(capturedSignal?.aborted).toBe(false);
+
+    const stateCountBeforeDispose = h.states.length;
+    h.controller.dispose();
+    expect(capturedSignal?.aborted).toBe(true);
+
+    rejectAssess(new DOMException("Aborted", "AbortError"));
+    await stopPromise;
+    expect(h.states.length).toBe(stateCountBeforeDispose);
+  });
+
+  it("sets canRetryScore=false on recorder.start() error and canRetryScore=true on assess() error", async () => {
+    const hMicErr = makeHarness();
+    (hMicErr.recorder.start as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+      new Error("Mic permission denied"),
+    );
+
+    const pMic = hMicErr.controller.startPassage();
+    await vi.advanceTimersByTimeAsync(35);
+    await pMic;
+
+    expect(hMicErr.controller.getState().phase).toBe("error");
+    expect(hMicErr.controller.getState().canRetryScore).toBe(false);
+
+    const hAssessErr = makeHarness();
+    (hAssessErr.adapter.assess as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+      new ScoringError("network", "Mất kết nối"),
+    );
+
+    const pStart = hAssessErr.controller.startPassage();
+    await vi.advanceTimersByTimeAsync(35);
+    await pStart;
+    const pStop = hAssessErr.controller.stopAndScore();
+    await vi.advanceTimersByTimeAsync(15);
+    await pStop;
+
+    expect(hAssessErr.controller.getState().phase).toBe("error");
+    expect(hAssessErr.controller.getState().canRetryScore).toBe(true);
+  });
+
+  it("setSpeakerLocked(true) preserves practicedScores, passageIndex, and speed", async () => {
+    const h = makeHarness();
+
+    // Complete passage 0 at 0.75× and upgrade to 0.9× on passage 1
+    const start1 = h.controller.startPassage();
+    await vi.advanceTimersByTimeAsync(35);
+    await start1;
+    const stop1 = h.controller.stopAndScore();
+    await vi.advanceTimersByTimeAsync(15);
+    await stop1;
+
+    h.controller.setSpeed(0.9);
+    h.controller.selectPassage(1);
+
+    h.controller.setSpeakerLocked(true);
+    const afterLock = h.controller.getState();
+    expect(afterLock.practicedScores).toEqual({ 0: 82 });
+    expect(afterLock.passageIndex).toBe(1);
+    expect(afterLock.speed).toBe(0.9);
+
+    // Locked controller must refuse starting a new passage
+    await h.controller.startPassage();
+    expect(h.controller.getState().phase).toBe("ready");
+    expect(h.recorder.start).toHaveBeenCalledTimes(1);
+  });
 });

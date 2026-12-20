@@ -1,0 +1,553 @@
+{
+  "id": "standup-delay-b1",
+  "title": "Báo trễ tiến độ trong daily standup",
+  "situation": "Báo trong daily standup rằng phần kiểm thử chậm hai ngày và nhờ đồng nghiệp hỗ trợ.",
+  "topic": "meetings",
+  "cefr": "B1",
+  "accent": "en-US",
+  "durationMs": 17051,
+  "wpm": 144,
+  "source": "original-tts",
+  "license": "owned",
+  "media": {
+    "audio": "audio.m4a",
+    "video": null
+  },
+  "focus": [
+    "final-s",
+    "linking-cv"
+  ],
+  "speakers": [
+    {
+      "id": "A",
+      "name": "Linh"
+    },
+    {
+      "id": "B",
+      "name": "Daniel"
+    }
+  ],
+  "segments": [
+    {
+      "id": "s1",
+      "speaker": "A",
+      "startMs": 0,
+      "endMs": 2276,
+      "text": "Yesterday I finished the login flow.",
+      "vi": "Hôm qua tôi đã hoàn thành luồng đăng nhập.",
+      "words": [
+        {
+          "t": "Yesterday",
+          "s": 110,
+          "e": 720,
+          "ipa": "ˈjestərdeɪ"
+        },
+        {
+          "t": "I",
+          "s": 720,
+          "e": 865,
+          "ipa": "aɪ"
+        },
+        {
+          "t": "finished",
+          "s": 865,
+          "e": 1300,
+          "ipa": "ˈfɪnɪʃt"
+        },
+        {
+          "t": "the",
+          "s": 1300,
+          "e": 1395,
+          "ipa": "ðə",
+          "weak": true
+        },
+        {
+          "t": "login",
+          "s": 1395,
+          "e": 1805,
+          "ipa": "ˈlɑːɡɪn"
+        },
+        {
+          "t": "flow.",
+          "s": 1805,
+          "e": 2276,
+          "ipa": "ˈfloʊ"
+        }
+      ],
+      "shadow": true
+    },
+    {
+      "id": "s2",
+      "speaker": "B",
+      "startMs": 2726,
+      "endMs": 5171,
+      "text": "The tests are taking two extra days.",
+      "vi": "Phần kiểm thử đang tốn thêm hai ngày.",
+      "words": [
+        {
+          "t": "The",
+          "s": 2836,
+          "e": 2941,
+          "ipa": "ðə"
+        },
+        {
+          "t": "tests",
+          "s": 2941,
+          "e": 3416,
+          "ipa": "ˈtests",
+          "linkNext": true
+        },
+        {
+          "t": "are",
+          "s": 3416,
+          "e": 3531,
+          "ipa": "ər",
+          "weak": true
+        },
+        {
+          "t": "taking",
+          "s": 3531,
+          "e": 3971,
+          "ipa": "ˈteɪkɪŋ"
+        },
+        {
+          "t": "two",
+          "s": 3971,
+          "e": 4221,
+          "ipa": "ˈtuː"
+        },
+        {
+          "t": "extra",
+          "s": 4221,
+          "e": 4596,
+          "ipa": "ˈekstrə"
+        },
+        {
+          "t": "days.",
+          "s": 4596,
+          "e": 5171,
+          "ipa": "ˈdeɪz"
+        }
+      ],
+      "shadow": false
+    },
+    {
+      "id": "s3",
+      "speaker": "A",
+      "startMs": 5621,
+      "endMs": 7896,
+      "text": "I need help with the failing checks.",
+      "vi": "Tôi cần hỗ trợ xử lý các bước kiểm tra bị lỗi.",
+      "words": [
+        {
+          "t": "I",
+          "s": 5731,
+          "e": 5876,
+          "ipa": "aɪ"
+        },
+        {
+          "t": "need",
+          "s": 5876,
+          "e": 6141,
+          "ipa": "ˈniːd"
+        },
+        {
+          "t": "help",
+          "s": 6141,
+          "e": 6436,
+          "ipa": "ˈhelp"
+        },
+        {
+          "t": "with",
+          "s": 6436,
+          "e": 6661,
+          "ipa": "wɪð"
+        },
+        {
+          "t": "the",
+          "s": 6661,
+          "e": 6766,
+          "ipa": "ðə"
+        },
+        {
+          "t": "failing",
+          "s": 6766,
+          "e": 7266,
+          "ipa": "ˈfeɪlɪŋ"
+        },
+        {
+          "t": "checks.",
+          "s": 7266,
+          "e": 7896,
+          "ipa": "ˈtʃeks"
+        }
+      ],
+      "shadow": true
+    },
+    {
+      "id": "s4",
+      "speaker": "B",
+      "startMs": 8346,
+      "endMs": 10734,
+      "text": "Please ask Priya to review them today.",
+      "vi": "Hãy nhờ Priya xem lại chúng hôm nay.",
+      "words": [
+        {
+          "t": "Please",
+          "s": 8456,
+          "e": 8796,
+          "ipa": "ˈpliːz"
+        },
+        {
+          "t": "ask",
+          "s": 8796,
+          "e": 9131,
+          "ipa": "ˈæsk"
+        },
+        {
+          "t": "Priya",
+          "s": 9131,
+          "e": 9531,
+          "ipa": "ˈprɪjə"
+        },
+        {
+          "t": "to",
+          "s": 9531,
+          "e": 9701,
+          "ipa": "tə"
+        },
+        {
+          "t": "review",
+          "s": 9701,
+          "e": 10066,
+          "ipa": "rɪˈvjuː"
+        },
+        {
+          "t": "them",
+          "s": 10066,
+          "e": 10236,
+          "ipa": "ðəm"
+        },
+        {
+          "t": "today.",
+          "s": 10236,
+          "e": 10734,
+          "ipa": "təˈdeɪ"
+        }
+      ],
+      "shadow": false
+    },
+    {
+      "id": "s5",
+      "speaker": "A",
+      "startMs": 11184,
+      "endMs": 13932,
+      "text": "We can still deliver by Friday afternoon.",
+      "vi": "Chúng ta vẫn có thể bàn giao vào chiều thứ Sáu.",
+      "words": [
+        {
+          "t": "We",
+          "s": 11294,
+          "e": 11449,
+          "ipa": "wiː"
+        },
+        {
+          "t": "can",
+          "s": 11449,
+          "e": 11649,
+          "ipa": "kən"
+        },
+        {
+          "t": "still",
+          "s": 11649,
+          "e": 11984,
+          "ipa": "ˈstɪl"
+        },
+        {
+          "t": "deliver",
+          "s": 11984,
+          "e": 12399,
+          "ipa": "dɪˈlɪvər"
+        },
+        {
+          "t": "by",
+          "s": 12399,
+          "e": 12609,
+          "ipa": "baɪ"
+        },
+        {
+          "t": "Friday",
+          "s": 12609,
+          "e": 13124,
+          "ipa": "ˈfraɪdeɪ"
+        },
+        {
+          "t": "afternoon.",
+          "s": 13124,
+          "e": 13932,
+          "ipa": "ˌæftərˈnuːn"
+        }
+      ],
+      "shadow": true
+    },
+    {
+      "id": "s6",
+      "speaker": "B",
+      "startMs": 14382,
+      "endMs": 17051,
+      "text": "Great, I will update the client now.",
+      "vi": "Tốt, tôi sẽ cập nhật cho khách hàng ngay.",
+      "words": [
+        {
+          "t": "Great,",
+          "s": 14492,
+          "e": 15342,
+          "ipa": "ˈɡreɪt"
+        },
+        {
+          "t": "I",
+          "s": 15342,
+          "e": 15467,
+          "ipa": "aɪ"
+        },
+        {
+          "t": "will",
+          "s": 15467,
+          "e": 15682,
+          "ipa": "wɪl"
+        },
+        {
+          "t": "update",
+          "s": 15682,
+          "e": 16092,
+          "ipa": "ʌpˈdeɪt"
+        },
+        {
+          "t": "the",
+          "s": 16092,
+          "e": 16202,
+          "ipa": "ðə"
+        },
+        {
+          "t": "client",
+          "s": 16202,
+          "e": 16682,
+          "ipa": "ˈklaɪənt"
+        },
+        {
+          "t": "now.",
+          "s": 16682,
+          "e": 17051,
+          "ipa": "ˈnaʊ"
+        }
+      ],
+      "shadow": false
+    }
+  ],
+  "vocab": [
+    {
+      "term": "finished",
+      "ipa": "ˈfɪnɪʃt",
+      "vi": "hoàn thành",
+      "segmentId": "s1",
+      "startMs": 865,
+      "endMs": 1300
+    },
+    {
+      "term": "extra days",
+      "ipa": "ˈekstrə ˈdeɪz",
+      "vi": "những ngày thêm",
+      "segmentId": "s2",
+      "startMs": 4221,
+      "endMs": 5171
+    },
+    {
+      "term": "failing checks",
+      "ipa": "ˈfeɪlɪŋ ˈtʃeks",
+      "vi": "các bước kiểm tra bị lỗi",
+      "segmentId": "s3",
+      "startMs": 6766,
+      "endMs": 7896
+    },
+    {
+      "term": "review",
+      "ipa": "rɪˈvjuː",
+      "vi": "xem lại",
+      "segmentId": "s4",
+      "startMs": 9701,
+      "endMs": 10066
+    },
+    {
+      "term": "deliver",
+      "ipa": "dɪˈlɪvər",
+      "vi": "bàn giao",
+      "segmentId": "s5",
+      "startMs": 11984,
+      "endMs": 12399
+    },
+    {
+      "term": "update",
+      "ipa": "ʌpˈdeɪt",
+      "vi": "cập nhật",
+      "segmentId": "s6",
+      "startMs": 15682,
+      "endMs": 16092
+    }
+  ],
+  "tests": {
+    "mcq": [
+      {
+        "id": "q1",
+        "kind": "main-idea",
+        "question": "Cuộc trao đổi chủ yếu nói về điều gì?",
+        "options": [
+          "A testing delay and a plan to finish.",
+          "A new office opening next month.",
+          "A request to cancel the project.",
+          "A finished client presentation."
+        ],
+        "answer": 0,
+        "segmentId": "s1",
+        "startMs": 0,
+        "endMs": 2276
+      },
+      {
+        "id": "q2",
+        "kind": "detail",
+        "question": "Phần kiểm thử cần thêm bao nhiêu ngày?",
+        "options": [
+          "One day.",
+          "Two days.",
+          "Three days.",
+          "Four days."
+        ],
+        "answer": 1,
+        "segmentId": "s2",
+        "startMs": 2726,
+        "endMs": 5171
+      },
+      {
+        "id": "q3",
+        "kind": "inference",
+        "question": "Có thể suy ra điều gì về thời hạn bàn giao?",
+        "options": [
+          "The deadline has already been cancelled.",
+          "The client must review every test.",
+          "The team expects to meet the deadline.",
+          "Priya cannot help with the project."
+        ],
+        "answer": 2,
+        "segmentId": "s5",
+        "startMs": 11184,
+        "endMs": 13932
+      }
+    ],
+    "gaps": [
+      {
+        "id": "g1",
+        "segmentId": "s3",
+        "wordStart": 6,
+        "wordCount": 1,
+        "answers": [
+          "checks"
+        ],
+        "kind": "final-s"
+      },
+      {
+        "id": "g2",
+        "segmentId": "s1",
+        "wordStart": 2,
+        "wordCount": 1,
+        "answers": [
+          "finished"
+        ],
+        "kind": "final-ed"
+      },
+      {
+        "id": "g3",
+        "segmentId": "s1",
+        "wordStart": 3,
+        "wordCount": 1,
+        "answers": [
+          "the"
+        ],
+        "kind": "weak-form"
+      },
+      {
+        "id": "g4",
+        "segmentId": "s2",
+        "wordStart": 1,
+        "wordCount": 2,
+        "answers": [
+          "tests are"
+        ],
+        "kind": "linking"
+      },
+      {
+        "id": "g5",
+        "segmentId": "s2",
+        "wordStart": 4,
+        "wordCount": 1,
+        "answers": [
+          "two"
+        ],
+        "kind": "number"
+      },
+      {
+        "id": "g6",
+        "segmentId": "s4",
+        "wordStart": 2,
+        "wordCount": 1,
+        "answers": [
+          "Priya"
+        ],
+        "kind": "proper-noun"
+      }
+    ],
+    "dictation": [
+      {
+        "id": "d1",
+        "segmentId": "s1"
+      },
+      {
+        "id": "d2",
+        "segmentId": "s3"
+      },
+      {
+        "id": "d3",
+        "segmentId": "s5"
+      }
+    ],
+    "summary": {
+      "prompt": "Tóm tắt tiến độ, khó khăn và kế hoạch của nhóm bằng tiếng Anh.",
+      "lang": "en",
+      "keyPoints": [
+        {
+          "text": "The login flow is finished.",
+          "weight": 1
+        },
+        {
+          "text": "Testing needs two extra days and Priya will be asked to help.",
+          "weight": 3
+        },
+        {
+          "text": "The team can deliver by Friday afternoon and will update the client.",
+          "weight": 2
+        }
+      ],
+      "sample": "The developer finished the login flow yesterday, but testing is taking two extra days. Some checks are failing, so the team needs help. Priya will be asked to review them today. The team still expects to deliver by Friday afternoon, and the developer will update the client now."
+    }
+  },
+  "shadowPassages": [
+    [
+      "s1",
+      "s2",
+      "s3"
+    ],
+    [
+      "s4",
+      "s5",
+      "s6"
+    ]
+  ]
+}

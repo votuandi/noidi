@@ -59,7 +59,7 @@ async function ShadowPassagesContent({
 
           {result.segments.length > 0 ? (
             <ShadowPassagesEditor
-              key={`${slug}:${result.source}:${result.base}`}
+              key={`${slug}:${result.source}`}
               slug={slug}
               source={result.source}
               base={result.base}

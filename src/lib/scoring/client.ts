@@ -368,7 +368,7 @@ export function createClientScoringAdapter(opts?: {
           throw new ScoringError(
             "timeout",
             body?.message ||
-              "Quá thời gian chấm phát âm (8 giây). Bản ghi vẫn được giữ — hãy bấm Chấm lại.",
+              `Quá thời gian chấm phát âm (${timeoutSeconds} giây). Bản ghi vẫn được giữ — hãy bấm Chấm lại.`,
             { status: 504 },
           );
         }
