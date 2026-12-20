@@ -3,13 +3,17 @@ import type { PlayerSegment } from "@/features/player/controls";
 import type { AssessmentResult, WordScore } from "@/lib/scoring/types";
 import {
   autoBuildShadowPassages,
+  buildShadowFullHistory,
+  canAccessShadowBlind,
   formatPassageTime,
   movePassageBoundary,
   nextRecommendedSpeed,
   passageDurationStatus,
+  PEEK_DURATION_MS,
   resolveShadowPassages,
   SHADOW_PASS_SCORE,
   splitPassageAssessmentBySentence,
+  summarizeShadowFullComparison,
   validateShadowPassageIds,
 } from "./passages";
 
@@ -300,5 +304,134 @@ describe("nextRecommendedSpeed", () => {
   it("returns null when score is below threshold", () => {
     expect(nextRecommendedSpeed(0.75, SHADOW_PASS_SCORE - 1)).toBeNull();
     expect(nextRecommendedSpeed(0.9, 60)).toBeNull();
+  });
+});
+
+describe("PEEK_DURATION_MS", () => {
+  it("is 3000ms", () => {
+    expect(PEEK_DURATION_MS).toBe(3_000);
+  });
+});
+
+describe("canAccessShadowBlind", () => {
+  it("prioritizes speaker lock over everything", () => {
+    expect(
+      canAccessShadowBlind({
+        speakerLocked: true,
+        mode: "learner",
+        requirePass: false,
+        hasPassedShadowText: true,
+      }),
+    ).toEqual({ allowed: false, reason: "speaker" });
+    expect(
+      canAccessShadowBlind({
+        speakerLocked: true,
+        mode: "preview",
+        requirePass: true,
+        hasPassedShadowText: false,
+      }),
+    ).toEqual({ allowed: false, reason: "speaker" });
+  });
+
+  it("locks for learner when requirePass=true and hasPassedShadowText=false", () => {
+    expect(
+      canAccessShadowBlind({
+        speakerLocked: false,
+        mode: "learner",
+        requirePass: true,
+        hasPassedShadowText: false,
+      }),
+    ).toEqual({ allowed: false, reason: "need_shadow_text" });
+  });
+
+  it("allows when requirePass=false, or hasPassedShadowText=true, or preview mode", () => {
+    expect(
+      canAccessShadowBlind({
+        speakerLocked: false,
+        mode: "learner",
+        requirePass: false,
+        hasPassedShadowText: false,
+      }),
+    ).toEqual({ allowed: true, reason: null });
+    expect(
+      canAccessShadowBlind({
+        speakerLocked: false,
+        mode: "learner",
+        requirePass: true,
+        hasPassedShadowText: true,
+      }),
+    ).toEqual({ allowed: true, reason: null });
+    expect(
+      canAccessShadowBlind({
+        speakerLocked: false,
+        mode: "preview",
+        requirePass: true,
+        hasPassedShadowText: false,
+      }),
+    ).toEqual({ allowed: true, reason: null });
+  });
+});
+
+describe("buildShadowFullHistory & summarizeShadowFullComparison", () => {
+  it("returns null for empty or non-finite scores", () => {
+    expect(buildShadowFullHistory([])).toBeNull();
+    expect(buildShadowFullHistory([Number.NaN])).toBeNull();
+  });
+
+  it("builds history from oldest-first scores", () => {
+    expect(buildShadowFullHistory([68.4, 82.6, 79.1])).toEqual({
+      firstScore: 68.4,
+      bestScore: 82.6,
+      latestScore: 79.1,
+      attemptCount: 3,
+    });
+  });
+
+  it("summarizes first attempt without setting isNewBest", () => {
+    expect(summarizeShadowFullComparison(null, 74.2)).toEqual({
+      firstScore: 74.2,
+      bestScore: 74.2,
+      previousBestScore: null,
+      attemptCount: 1,
+      deltaFromFirst: 0,
+      deltaFromBest: 0,
+      isNewBest: false,
+    });
+  });
+
+  it("marks isNewBest=true when current exceeds previous best", () => {
+    const history = buildShadowFullHistory([70, 81.5]);
+    expect(summarizeShadowFullComparison(history, 86.2)).toEqual({
+      firstScore: 70,
+      bestScore: 86.2,
+      previousBestScore: 81.5,
+      attemptCount: 3,
+      deltaFromFirst: 16.2,
+      deltaFromBest: 4.7,
+      isNewBest: true,
+    });
+  });
+
+  it("keeps previous best and computes negative delta when current is lower or equal", () => {
+    const history = buildShadowFullHistory([70, 85]);
+    expect(summarizeShadowFullComparison(history, 80)).toEqual({
+      firstScore: 70,
+      bestScore: 85,
+      previousBestScore: 85,
+      attemptCount: 3,
+      deltaFromFirst: 10,
+      deltaFromBest: -5,
+      isNewBest: false,
+    });
+
+    expect(summarizeShadowFullComparison(history, 85)).toEqual({
+      firstScore: 70,
+      bestScore: 85,
+      previousBestScore: 85,
+      attemptCount: 3,
+      deltaFromFirst: 15,
+      deltaFromBest: 0,
+      isNewBest: false,
+    });
   });
 });

@@ -1,11 +1,19 @@
 import type { PlayerSegment } from "@/features/player/controls";
-import type { AssessmentResult, WordScore } from "@/lib/scoring/types";
+import type {
+  AssessmentResult,
+  ShadowFullComparison,
+  ShadowFullHistory,
+  WordScore,
+} from "@/lib/scoring/types";
+
+export type { ShadowFullComparison, ShadowFullHistory };
 
 export type ShadowSpeed = 0.75 | 0.9 | 1;
 export const SHADOW_SPEEDS: readonly ShadowSpeed[] = [0.75, 0.9, 1];
 export const SHADOW_PASSAGE_MIN_MS = 15_000;
 export const SHADOW_PASSAGE_MAX_MS = 30_000;
 export const SHADOW_PASS_SCORE = 75;
+export const PEEK_DURATION_MS = 3_000;
 
 const SHADOW_PASSAGE_TARGET_MS = (SHADOW_PASSAGE_MIN_MS + SHADOW_PASSAGE_MAX_MS) / 2;
 
@@ -351,4 +359,81 @@ export function formatPassageTime(ms: number): string {
   const minutes = Math.floor(totalSec / 60);
   const seconds = totalSec % 60;
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
+
+export interface ShadowBlindAccessInput {
+  speakerLocked: boolean;
+  mode: "learner" | "preview";
+  requirePass: boolean;
+  hasPassedShadowText: boolean;
+}
+
+export interface ShadowBlindAccessResult {
+  allowed: boolean;
+  reason: "speaker" | "need_shadow_text" | null;
+}
+
+export function canAccessShadowBlind(
+  input: ShadowBlindAccessInput,
+): ShadowBlindAccessResult {
+  if (input.speakerLocked) {
+    return { allowed: false, reason: "speaker" };
+  }
+  if (input.mode === "learner" && input.requirePass && !input.hasPassedShadowText) {
+    return { allowed: false, reason: "need_shadow_text" };
+  }
+  return { allowed: true, reason: null };
+}
+
+function round1(value: number): number {
+  const rounded = Math.round(value * 10) / 10;
+  return Object.is(rounded, -0) ? 0 : rounded;
+}
+
+export function buildShadowFullHistory(
+  scoresOldestFirst: readonly number[],
+): ShadowFullHistory | null {
+  const valid = scoresOldestFirst.filter((s) => Number.isFinite(s));
+  if (valid.length === 0) return null;
+  const firstScore = round1(valid[0]);
+  const bestScore = round1(Math.max(...valid));
+  const latestScore = round1(valid[valid.length - 1]);
+  return {
+    firstScore,
+    bestScore,
+    latestScore,
+    attemptCount: valid.length,
+  };
+}
+
+export function summarizeShadowFullComparison(
+  history: ShadowFullHistory | null,
+  currentOverall: number,
+): ShadowFullComparison {
+  const current = round1(currentOverall);
+  if (!history) {
+    return {
+      firstScore: current,
+      bestScore: current,
+      previousBestScore: null,
+      attemptCount: 1,
+      deltaFromFirst: 0,
+      deltaFromBest: 0,
+      isNewBest: false,
+    };
+  }
+
+  const firstScore = round1(history.firstScore);
+  const previousBestScore = round1(history.bestScore);
+  const bestScore = Math.max(previousBestScore, current);
+
+  return {
+    firstScore,
+    bestScore,
+    previousBestScore,
+    attemptCount: history.attemptCount + 1,
+    deltaFromFirst: round1(current - firstScore),
+    deltaFromBest: round1(current - previousBestScore),
+    isNewBest: current > previousBestScore,
+  };
 }
