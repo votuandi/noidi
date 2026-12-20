@@ -457,12 +457,18 @@ export function PronunciationFeedback({
       </div>
 
       {/* Hàng 5: Mẹo sửa lỗi tiếng Việt (chỉ hiện khi có luật khớp) */}
-      <ErrorRuleTips
-        rules={result.matchedErrorRules ?? []}
-        threshold={threshold}
-        levelKey={levelKey}
-        onRetrySentence={onRetrySentence}
-      />
+      {result.matchedErrorRules && result.matchedErrorRules.length > 0 ? (
+        <ErrorRuleTips
+          key={
+            result.attemptId ??
+            `${result.referenceText}:${result.overall}:${result.latencyMs}:${result.audioSeconds}:${result.matchedErrorRules.map((r) => r.ruleId).join(",")}`
+          }
+          rules={result.matchedErrorRules}
+          threshold={threshold}
+          levelKey={levelKey}
+          onRetrySentence={onRetrySentence}
+        />
+      ) : null}
     </div>
   );
 }

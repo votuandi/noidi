@@ -511,7 +511,7 @@ function DrillList({
                   <button
                     type="button"
                     onClick={() => onStopRecord(drillKey, drill)}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-full bg-orange px-4 text-sm font-semibold text-white transition hover:opacity-95"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-full bg-tangerine px-4 text-sm font-semibold text-white transition hover:opacity-95"
                   >
                     <span
                       className="size-2.5 rounded-full bg-bad ring-2 ring-white/80"
@@ -591,7 +591,7 @@ function DrillList({
                   <button
                     type="button"
                     onClick={() => onStartRecord(drillKey, drill)}
-                    className="inline-flex min-h-9 items-center rounded-full bg-white px-3 text-xs font-semibold text-bad shadow-xs hover:bg-mist"
+                    className="inline-flex min-h-11 items-center rounded-full bg-white px-3 text-xs font-semibold text-bad shadow-xs hover:bg-mist"
                   >
                     {tipCopy.retryDrill}
                   </button>
@@ -654,15 +654,19 @@ export function ErrorRuleTips({
       }
       recorderRef.current = null;
     }
-    setActiveRecordingKey((prev) => {
-      if (prev) {
-        setDrillStates((states) => {
-          const current = states[prev];
-          if (current?.status !== "recording") return states;
-          return { ...states, [prev]: { status: "idle" } };
-        });
+    setActiveRecordingKey(null);
+    setDrillStates((states) => {
+      let changed = false;
+      const next: Record<string, DrillAttemptState> = {};
+      for (const [key, value] of Object.entries(states)) {
+        if (value.status === "recording") {
+          next[key] = { status: "idle" };
+          changed = true;
+        } else {
+          next[key] = value;
+        }
       }
-      return null;
+      return changed ? next : states;
     });
   }, []);
 
