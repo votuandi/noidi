@@ -43,9 +43,9 @@ Kiểm tra tay trên `/dev/scoring` hoặc `/lesson/<slug>/learn` (bước Shado
 ### Trước khi merge
 
 - [ ] Đã xem link preview
-- [ ] Review đạt (PR đã bỏ nháp) — không merge PR nháp
+- [x] Review đạt (PR đã bỏ nháp) — không merge PR nháp
 - [ ] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
 
 ### Review
 
-Đang chờ review (Pha 5).
+`verdict: approved` sau 2 vòng review độc lập (vòng 1 phát hiện 2 major + 2 minor đã sửa ở `f30a2bb`; vòng 2 xác nhận 0 blocker, 0 major, 0 minor, 0 nit). Chi tiết: [review.md](https://github.com/votuandi/noidi/blob/story/e06-us03-meo-sua-loi-bang-tieng-viet/docs/work/E06-US03/review.md).
