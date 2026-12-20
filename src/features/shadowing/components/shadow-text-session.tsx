@@ -7,6 +7,8 @@ import {
   ArrowLeft,
   Check,
   ChevronRight,
+  Eye,
+  EyeOff,
   Headphones,
   Loader2,
   Lock,
@@ -41,6 +43,7 @@ import { playTurnCue } from "../cue";
 import {
   formatPassageTime,
   nextRecommendedSpeed,
+  PEEK_DURATION_MS,
   resolveShadowPassages,
   SHADOW_PASS_SCORE,
   SHADOW_SPEEDS,
@@ -51,7 +54,10 @@ import {
 } from "../passages";
 
 const copy = shadowingCopy.shadowText;
+const blindCopy = shadowingCopy.shadowBlind;
 const repeatWordLabels = shadowingCopy.repeat.feedback.wordStatusLabels;
+
+export type ShadowTextVariant = "text" | "blind";
 
 export type ShadowTextPhase =
   | "ready"
@@ -84,6 +90,7 @@ export interface PassageResultSnapshot {
   fluencyDelta: number | null;
   prosodyDelta: number | null;
   speed: ShadowSpeed;
+  peekCount: number;
 }
 
 export interface ShadowTextState {
@@ -100,6 +107,11 @@ export interface ShadowTextState {
   currentResult: PassageResultSnapshot | null;
   practicedScores: Record<number, number>;
   maxPassedSpeed: ShadowSpeed | null;
+  isPeeking: boolean;
+  peekRemainingSec: number;
+  peekCount: number;
+  totalPeeks: number;
+  peeksByPassage: Record<number, number>;
 }
 
 export interface ShadowTextController {
@@ -109,6 +121,7 @@ export interface ShadowTextController {
   setSpeed(speed: ShadowSpeed): void;
   selectPassage(index: number): void;
   startPassage(): Promise<void>;
+  triggerPeek(): void;
   stopAndScore(): Promise<void>;
   retryScore(): Promise<void>;
   repeatCurrent(): void;
@@ -124,6 +137,7 @@ export interface ShadowTextControllerDeps {
   lessonSlug: string;
   version: number | null;
   mode: "learner" | "preview";
+  variant?: ShadowTextVariant;
   passages: readonly ShadowPassage[];
   speakerLocked: boolean;
   micCheckedGood: boolean;
@@ -133,9 +147,11 @@ export interface ShadowTextControllerDeps {
   audio: ShadowAudioLike;
   playCue?: () => void;
   onTrack?: (score: number, segmentId: string) => void;
+  onPassedShadowText?: () => void;
   onStateChange?: (state: ShadowTextState) => void;
   countdownStepMs?: number;
   tailWaitMs?: number;
+  peekDurationMs?: number;
   setTimeoutFn?: typeof setTimeout;
   clearTimeoutFn?: typeof clearTimeout;
 }
@@ -144,16 +160,19 @@ const TAIL_WAIT_MS = 450;
 const COUNTDOWN_STEP_MS = 1_000;
 
 export function createShadowTextController(deps: ShadowTextControllerDeps): ShadowTextController {
+  const variant: ShadowTextVariant = deps.variant ?? "text";
   const setTimeoutFn = deps.setTimeoutFn ?? setTimeout;
   const clearTimeoutFn = deps.clearTimeoutFn ?? clearTimeout;
   const countdownStepMs = deps.countdownStepMs ?? COUNTDOWN_STEP_MS;
   const tailWaitMs = deps.tailWaitMs ?? TAIL_WAIT_MS;
+  const peekDurationMs = deps.peekDurationMs ?? PEEK_DURATION_MS;
   const playCue = deps.playCue ?? (() => void playTurnCue());
 
   let disposed = false;
   let speakerLocked = deps.speakerLocked;
   let runToken = 0;
   let activeTimer: ReturnType<typeof setTimeout> | null = null;
+  let peekTimer: ReturnType<typeof setTimeout> | null = null;
   let resolveActiveWait: ((ok: boolean) => void) | null = null;
   let activeAbortController: AbortController | null = null;
   let pendingWav: RecordedWav | null = null;
@@ -174,12 +193,24 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
     currentResult: null,
     practicedScores: {},
     maxPassedSpeed: null,
+    isPeeking: false,
+    peekRemainingSec: 0,
+    peekCount: 0,
+    totalPeeks: 0,
+    peeksByPassage: {},
   };
 
   function emit(patch: Partial<ShadowTextState>) {
     if (disposed) return;
     state = { ...state, ...patch };
     deps.onStateChange?.(state);
+  }
+
+  function clearPeekTimer() {
+    if (peekTimer !== null) {
+      clearTimeoutFn(peekTimer);
+      peekTimer = null;
+    }
   }
 
   function clearActiveTimer() {
@@ -208,6 +239,7 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
 
   function stopHardware() {
     clearActiveTimer();
+    clearPeekTimer();
     if (activeAbortController !== null) {
       activeAbortController.abort();
       activeAbortController = null;
@@ -229,9 +261,12 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
     activeAbortController = abortController;
     emit({ phase: "scoring", errorMessage: null, canRetryScore: false });
 
+    const assessMode = variant === "blind" ? "shadow_blind" : "shadow_text";
+    const attemptPeekCount = variant === "blind" ? state.peekCount : 0;
+
     try {
       const result = await deps.adapter.assess(wav.wavBytes, passage.text, "en-US", {
-        mode: "shadow_text",
+        mode: assessMode,
         timeoutMs: 15_000,
         signal: abortController.signal,
         level: deps.learnerLevel ?? "default",
@@ -240,10 +275,11 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
             ? {
                 lessonSlug: deps.lessonSlug,
                 segmentId: passage.segmentIds[0],
-                mode: "shadow_text",
+                mode: assessMode,
                 passageIndex: passage.index,
                 passageSegmentIds: passage.segmentIds,
                 speed: state.speed,
+                ...(variant === "blind" ? { peekCount: attemptPeekCount } : {}),
               }
             : undefined,
       });
@@ -266,6 +302,10 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
       });
 
       const nextScores = { ...state.practicedScores, [passage.index]: result.overall };
+      const nextPeeksByPassage = {
+        ...state.peeksByPassage,
+        [passage.index]: attemptPeekCount,
+      };
       const nextMaxSpeed: ShadowSpeed | null =
         result.overall >= SHADOW_PASS_SCORE &&
         (state.maxPassedSpeed === null || state.speed > state.maxPassedSpeed)
@@ -277,12 +317,18 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
       if (deps.mode === "learner") {
         deps.onTrack?.(result.overall, passage.segmentIds[0]);
       }
+      if (variant === "text" && result.overall >= SHADOW_PASS_SCORE) {
+        deps.onPassedShadowText?.();
+      }
 
       emit({
         phase: "result",
         errorMessage: null,
         canRetryScore: false,
+        isPeeking: false,
+        peekRemainingSec: 0,
         practicedScores: nextScores,
+        peeksByPassage: nextPeeksByPassage,
         maxPassedSpeed: nextMaxSpeed,
         currentResult: {
           result,
@@ -290,6 +336,7 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
           fluencyDelta,
           prosodyDelta,
           speed: state.speed,
+          peekCount: attemptPeekCount,
         },
       });
     } catch (err) {
@@ -307,6 +354,15 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
         });
         return;
       }
+      if (err instanceof ScoringError && err.code === "locked") {
+        pendingWav = null;
+        emit({
+          phase: "error",
+          canRetryScore: false,
+          errorMessage: err.message || blindCopy.lockedApiError,
+        });
+        return;
+      }
       emit({
         phase: "error",
         canRetryScore: pendingWav !== null,
@@ -320,6 +376,10 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
     const passage = currentPassage();
     if (!passage) return;
     stoppingForScore = true;
+    clearPeekTimer();
+    if (state.isPeeking) {
+      emit({ isPeeking: false, peekRemainingSec: 0 });
+    }
     const token = runToken;
 
     deps.audio.pause();
@@ -354,6 +414,8 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
       errorMessage: null,
       canRetryScore: false,
       listeningWithoutScore: false,
+      isPeeking: false,
+      peekRemainingSec: 0,
     });
   }
 
@@ -396,6 +458,9 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
         canRetryScore: false,
         listeningWithoutScore: false,
         currentResult: null,
+        isPeeking: false,
+        peekRemainingSec: 0,
+        peekCount: 0,
       });
     },
 
@@ -418,6 +483,9 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
           errorMessage: null,
           canRetryScore: false,
           currentResult: null,
+          isPeeking: false,
+          peekRemainingSec: 0,
+          peekCount: 0,
         });
         playCue();
         const ok = await waitMs(countdownStepMs, token);
@@ -454,6 +522,48 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
       }
 
       emit({ phase: "shadowing", activeTimeMs: passage.startMs });
+    },
+
+    triggerPeek() {
+      if (
+        disposed ||
+        variant !== "blind" ||
+        state.phase !== "shadowing" ||
+        state.isPeeking
+      ) {
+        return;
+      }
+
+      clearPeekTimer();
+      const token = runToken;
+      const stepMs = Math.min(1_000, peekDurationMs);
+      let remainingMs = peekDurationMs;
+
+      emit({
+        isPeeking: true,
+        peekRemainingSec: Math.max(1, Math.ceil(remainingMs / 1_000)),
+        peekCount: state.peekCount + 1,
+        totalPeeks: state.totalPeeks + 1,
+      });
+
+      const scheduleNext = () => {
+        const delay = Math.min(stepMs, remainingMs);
+        peekTimer = setTimeoutFn(() => {
+          peekTimer = null;
+          if (disposed || token !== runToken || state.phase !== "shadowing") {
+            return;
+          }
+          remainingMs -= delay;
+          if (remainingMs <= 0) {
+            emit({ isPeeking: false, peekRemainingSec: 0 });
+          } else {
+            emit({ peekRemainingSec: Math.max(1, Math.ceil(remainingMs / 1_000)) });
+            scheduleNext();
+          }
+        }, delay);
+      };
+
+      scheduleNext();
     },
 
     async stopAndScore(): Promise<void> {
@@ -537,6 +647,11 @@ export function createShadowTextController(deps: ShadowTextControllerDeps): Shad
         currentResult: null,
         practicedScores: {},
         maxPassedSpeed: null,
+        isPeeking: false,
+        peekRemainingSec: 0,
+        peekCount: 0,
+        totalPeeks: 0,
+        peeksByPassage: {},
       });
     },
 
@@ -590,6 +705,7 @@ export function ShadowTextSession({
   lesson,
   version,
   mode,
+  variant = "text",
   audioUrl,
   shadowPassages = null,
   speakerLocked,
@@ -598,10 +714,12 @@ export function ShadowTextSession({
   speechThresholds,
   onExit,
   onRecheckMic,
+  onPassedShadowText,
 }: {
   lesson: PlayerLesson;
   version: number | null;
   mode: "learner" | "preview";
+  variant?: ShadowTextVariant;
   audioUrl: string | null;
   shadowPassages?: string[][] | null;
   speakerLocked: boolean;
@@ -610,7 +728,10 @@ export function ShadowTextSession({
   speechThresholds?: SpeechColorThresholds;
   onExit: () => void;
   onRecheckMic?: () => void;
+  onPassedShadowText?: () => void;
 }) {
+  const isBlind = variant === "blind";
+  const sessionTitle = isBlind ? blindCopy.title : copy.title;
   const passages = useMemo(
     () => resolveShadowPassages(lesson.segments, shadowPassages),
     [lesson.segments, shadowPassages],
@@ -629,6 +750,10 @@ export function ShadowTextSession({
   const lastScrolledIdRef = useRef<string | null>(null);
   const initialSpeakerLockedRef = useRef(speakerLocked);
   const initialMicCheckedGoodRef = useRef(micCheckedGood);
+  const onPassedShadowTextRef = useRef(onPassedShadowText);
+  useEffect(() => {
+    onPassedShadowTextRef.current = onPassedShadowText;
+  }, [onPassedShadowText]);
   const liveVisualRef = useRef<{
     activeSegId: string | null;
     activeWordIndex: number;
@@ -657,6 +782,11 @@ export function ShadowTextSession({
     currentResult: null,
     practicedScores: {},
     maxPassedSpeed: null,
+    isPeeking: false,
+    peekRemainingSec: 0,
+    peekCount: 0,
+    totalPeeks: 0,
+    peeksByPassage: {},
   }));
 
   useEffect(() => {
@@ -686,6 +816,7 @@ export function ShadowTextSession({
       lessonSlug: lesson.slug,
       version,
       mode,
+      variant,
       passages,
       speakerLocked: initialSpeakerLockedRef.current,
       micCheckedGood: initialMicCheckedGoodRef.current,
@@ -698,9 +829,12 @@ export function ShadowTextSession({
         track("sentence_recorded", {
           lesson_slug: lesson.slug,
           lesson_version: version,
-          mode: "shadow_text",
+          mode: variant === "blind" ? "shadow_blind" : "shadow_text",
           score,
         });
+      },
+      onPassedShadowText: () => {
+        onPassedShadowTextRef.current?.();
       },
       onStateChange: (next) => {
         setSessionState(next);
@@ -712,7 +846,7 @@ export function ShadowTextSession({
       controller.dispose();
       controllerRef.current = null;
     };
-  }, [lesson.slug, version, mode, passages, learnerLevel]);
+  }, [lesson.slug, version, mode, variant, passages, learnerLevel]);
 
   const currentPassage = passages[sessionState.passageIndex] ?? null;
   const effectiveListeningNoScore = !speakerLocked && listeningNoScore;
@@ -810,7 +944,7 @@ export function ShadowTextSession({
             {copy.back}
           </Button>
         </div>
-        <StateNotice>{copy.emptyPassages}</StateNotice>
+        <StateNotice>{isBlind ? blindCopy.emptyPassages : copy.emptyPassages}</StateNotice>
       </div>
     );
   }
@@ -897,7 +1031,7 @@ export function ShadowTextSession({
           {copy.back}
         </Button>
         <div className="flex items-center gap-2 text-sm font-semibold text-ink tabular-nums">
-          <span className="font-display text-xl font-bold text-ink">{copy.title}</span>
+          <span className="font-display text-xl font-bold text-ink">{sessionTitle}</span>
           <span aria-hidden className="text-ink-soft">·</span>
           <span className="rounded-full bg-white px-3 py-1 text-azure">
             {copy.passageLabel(sessionState.passageIndex + 1, passages.length)}
@@ -925,13 +1059,15 @@ export function ShadowTextSession({
             </Button>
           }
         >
-          <p className="font-semibold text-ink">{copy.speakerLockedTitle}</p>
+          <p className="font-semibold text-ink">
+            {isBlind ? blindCopy.speakerLockedTitle : copy.speakerLockedTitle}
+          </p>
           <p className="mt-1 text-sm text-ink-soft">{copy.speakerLockedBody}</p>
         </StateNotice>
       ) : null}
 
       {sessionState.phase !== "summary" ? (
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={copy.title}>
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={sessionTitle}>
           {passages.map((p, idx) => {
             const active = idx === sessionState.passageIndex;
             const doneScore = sessionState.practicedScores[idx];
@@ -973,8 +1109,10 @@ export function ShadowTextSession({
           transition={transition}
           className="flex flex-col gap-5 rounded-2xl border border-ink/10 bg-white p-5 sm:p-6"
         >
-          <h3 className="font-display text-xl font-bold text-ink">{copy.summary.title}</h3>
-          <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <h3 className="font-display text-xl font-bold text-ink">
+            {isBlind ? blindCopy.summary.title : copy.summary.title}
+          </h3>
+          <dl className={`grid grid-cols-1 gap-3 ${isBlind ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
             <div className="rounded-2xl bg-mist/50 p-4">
               <dt className="text-sm text-ink-soft">{copy.summary.practicedLabel}</dt>
               <dd className="mt-1 font-display text-2xl font-bold tabular-nums text-ink">
@@ -995,6 +1133,14 @@ export function ShadowTextSession({
                   : copy.summary.noSpeed}
               </dd>
             </div>
+            {isBlind ? (
+              <div className="rounded-2xl bg-mist/50 p-4">
+                <dt className="text-sm text-ink-soft">{blindCopy.summary.totalPeeksLabel}</dt>
+                <dd className="mt-1 font-display text-2xl font-bold tabular-nums text-ink">
+                  {sessionState.totalPeeks}
+                </dd>
+              </div>
+            ) : null}
           </dl>
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <Button
@@ -1118,7 +1264,7 @@ export function ShadowTextSession({
                       <span className="h-4 w-1 rounded-full bg-azure animate-wave [animation-delay:120ms] motion-reduce:animate-none" />
                       <span className="h-2.5 w-1 rounded-full bg-azure animate-wave [animation-delay:240ms] motion-reduce:animate-none" />
                     </span>
-                    <span>{copy.shadowingLive}</span>
+                    <span>{isBlind ? blindCopy.shadowingLive : copy.shadowingLive}</span>
                   </div>
                   <span className="text-xs font-semibold text-ink-soft tabular-nums">
                     {progressPct}%
@@ -1130,7 +1276,7 @@ export function ShadowTextSession({
                     style={{ width: `${progressPct}%` }}
                   />
                 </div>
-                <div className="flex flex-col gap-2 sm:flex-row">
+                <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                   <Button
                     tone="blue"
                     className="min-h-13 w-full sm:w-auto"
@@ -1139,6 +1285,21 @@ export function ShadowTextSession({
                     <Square className="size-4" aria-hidden />
                     {copy.stopAndScore}
                   </Button>
+                  {isBlind ? (
+                    <Button
+                      tone="outlineInk"
+                      className="min-h-11 w-full sm:w-auto"
+                      disabled={sessionState.isPeeking}
+                      onClick={() => controllerRef.current?.triggerPeek()}
+                    >
+                      <Eye className="size-4" aria-hidden />
+                      <span aria-live="polite">
+                        {sessionState.isPeeking
+                          ? blindCopy.peekingButton(sessionState.peekRemainingSec)
+                          : blindCopy.peekButton}
+                      </span>
+                    </Button>
+                  ) : null}
                   <Button
                     tone="outlineInk"
                     className="min-h-11 w-full sm:w-auto"
@@ -1212,65 +1373,90 @@ export function ShadowTextSession({
             )}
           </div>
 
-          {/* Live synchronized transcript box */}
-          <div className="flex flex-col gap-3 rounded-2xl border border-ink/10 bg-white p-4 sm:p-6">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-semibold text-ink-soft">
-                {copy.passageTab(sessionState.passageIndex + 1)}
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowVi((prev) => !prev)}
-                className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold text-azure hover:bg-mist"
-              >
-                {showVi ? copy.hideVi : copy.showVi}
-              </button>
-            </div>
-            <div className="flex flex-col gap-4">
-              {currentPassage.segments.map((seg) => {
-                const isActiveSeg = isLivePlayback && liveVisual.activeSegId === seg.id;
-
-                return (
-                  <div
-                    key={seg.id}
-                    ref={(el) => {
-                      if (el) sentenceRefs.current.set(seg.id, el);
-                      else sentenceRefs.current.delete(seg.id);
-                    }}
-                    className={`rounded-xl p-3 transition-colors ${
-                      isActiveSeg ? "bg-mist/70" : "bg-mist/25"
-                    }`}
-                  >
-                    <p className="text-xs font-semibold text-ink-soft">{seg.speakerLabel}</p>
-                    <p
-                      lang="en"
-                      className="mt-1 flex flex-wrap gap-x-1.5 gap-y-1 text-lg leading-relaxed text-ink sm:text-xl"
+          {/* Live synchronized transcript box (hidden in blind mode unless peeking) */}
+          {!isBlind || sessionState.isPeeking ? (
+            <div className="flex flex-col gap-3 rounded-2xl border border-ink/10 bg-white p-4 sm:p-6">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-semibold text-ink-soft">
+                    {copy.passageTab(sessionState.passageIndex + 1)}
+                  </span>
+                  {isBlind && sessionState.isPeeking ? (
+                    <span
+                      aria-live="polite"
+                      className="rounded-full bg-sun/40 px-3 py-0.5 text-xs font-semibold text-ink tabular-nums"
                     >
-                      {seg.words.map((w, wIdx) => {
-                        const isSpeaking =
-                          isActiveSeg && liveVisual.activeWordIndex === wIdx;
-                        return (
-                          <span
-                            key={`${seg.id}-${wIdx}`}
-                            className={
-                              isSpeaking
-                                ? "rounded-md bg-sun/60 px-0.5 text-ink"
-                                : "px-0.5"
-                            }
-                          >
-                            {w.t}
-                          </span>
-                        );
-                      })}
-                    </p>
-                    {showVi && seg.vi ? (
-                      <p className="mt-1 text-sm text-ink-soft">{seg.vi}</p>
-                    ) : null}
-                  </div>
-                );
-              })}
+                      {blindCopy.peekingButton(sessionState.peekRemainingSec)}
+                    </span>
+                  ) : null}
+                </div>
+                {!isBlind ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowVi((prev) => !prev)}
+                    className="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-semibold text-azure hover:bg-mist"
+                  >
+                    {showVi ? copy.hideVi : copy.showVi}
+                  </button>
+                ) : null}
+              </div>
+              <div className="flex flex-col gap-4">
+                {currentPassage.segments.map((seg) => {
+                  const isActiveSeg = isLivePlayback && liveVisual.activeSegId === seg.id;
+
+                  return (
+                    <div
+                      key={seg.id}
+                      ref={(el) => {
+                        if (el) sentenceRefs.current.set(seg.id, el);
+                        else sentenceRefs.current.delete(seg.id);
+                      }}
+                      className={`rounded-xl p-3 transition-colors ${
+                        isActiveSeg ? "bg-mist/70" : "bg-mist/25"
+                      }`}
+                    >
+                      <p className="text-xs font-semibold text-ink-soft">{seg.speakerLabel}</p>
+                      <p
+                        lang="en"
+                        className="mt-1 flex flex-wrap gap-x-1.5 gap-y-1 text-lg leading-relaxed text-ink sm:text-xl"
+                      >
+                        {seg.words.map((w, wIdx) => {
+                          const isSpeaking =
+                            isActiveSeg && liveVisual.activeWordIndex === wIdx;
+                          return (
+                            <span
+                              key={`${seg.id}-${wIdx}`}
+                              className={
+                                isSpeaking
+                                  ? "rounded-md bg-sun/60 px-0.5 text-ink"
+                                  : "px-0.5"
+                              }
+                            >
+                              {w.t}
+                            </span>
+                          );
+                        })}
+                      </p>
+                      {!isBlind && showVi && seg.vi ? (
+                        <p className="mt-1 text-sm text-ink-soft">{seg.vi}</p>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          ) : sessionState.phase !== "result" ? (
+            <div className="flex flex-col items-center gap-3 rounded-2xl border border-ink/10 bg-white p-4 sm:p-5">
+              <div className="flex w-full flex-col items-center gap-2 rounded-2xl bg-mist/50 p-5 text-center">
+                <EyeOff className="size-7 text-azure" aria-hidden />
+                <p className="text-base font-semibold text-ink">{blindCopy.hiddenTitle}</p>
+                <p className="text-sm text-ink-soft">{blindCopy.hiddenHint}</p>
+                <span className="mt-1 rounded-full bg-white px-3 py-1 text-xs font-semibold text-ink tabular-nums">
+                  {blindCopy.peekBadge(sessionState.peekCount)}
+                </span>
+              </div>
+            </div>
+          ) : null}
 
           {/* Assessment result + per-sentence breakdown */}
           {sessionState.phase === "result" && sessionState.currentResult ? (
@@ -1297,9 +1483,16 @@ export function ShadowTextSession({
                     </span>
                   )}
                 </div>
-                <span className="rounded-full bg-mist px-3 py-1 text-sm font-semibold text-ink-soft tabular-nums">
-                  {formatSpeed(sessionState.currentResult.speed)}
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {isBlind ? (
+                    <span className="rounded-full bg-mist px-3 py-1 text-sm font-semibold text-ink tabular-nums">
+                      {blindCopy.resultPeekBadge(sessionState.currentResult.peekCount)}
+                    </span>
+                  ) : null}
+                  <span className="rounded-full bg-mist px-3 py-1 text-sm font-semibold text-ink-soft tabular-nums">
+                    {formatSpeed(sessionState.currentResult.speed)}
+                  </span>
+                </div>
               </div>
 
               <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">

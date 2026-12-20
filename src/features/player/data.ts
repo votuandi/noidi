@@ -18,6 +18,7 @@ import {
   type SummaryPublic,
 } from "../tests/summary";
 import { sortCards, vocabFromPayload, type VocabCard } from "../vocab/cards";
+import { buildShadowFullHistory, SHADOW_PASS_SCORE } from "../shadowing/passages";
 import { extractShadowSegmentIds } from "../shadowing/queue";
 import "server-only";
 import { withUser } from "@/lib/db";
@@ -32,7 +33,7 @@ import {
   type CefrLevel,
   type SpeechColorThresholds,
 } from "@/lib/scoring/thresholds";
-import type { SavedRecordingPair } from "@/lib/scoring/types";
+import type { SavedRecordingPair, ShadowFullHistory } from "@/lib/scoring/types";
 import { lessonMediaUrl } from "@/lib/storage/objects";
 import { extractShadowPassages, segmentsFromPayload, type PlayerLesson } from "./controls";
 
@@ -122,6 +123,9 @@ type LearnResult =
       speechThresholds: SpeechColorThresholds;
       previousSpeechScores: Record<string, number>;
       savedSpeechRecordings: Record<string, SavedRecordingPair>;
+      hasPassedShadowText: boolean;
+      shadowBlindRequirePass: boolean;
+      shadowFullHistory: ShadowFullHistory | null;
     }
   | { kind: "not-found" }
   | { kind: "error" };
@@ -141,8 +145,13 @@ export async function getLearnLesson(userId: string, slug: string): Promise<Lear
             "select p.step, p.listen_passes, p.position_ms, p.content_version, p.completed_at from public.lesson_progress p join public.lesson l on l.id = p.lesson_id where l.slug = $1 and l.status = 'published' and p.user_id = $2",
             [slug, userId],
           ),
-          db.one<{ timezone: string | null; speak_level: string | null; listen_level: string | null }>(
-            "select timezone, speak_level, listen_level from public.profile where user_id = $1",
+          db.one<{
+            timezone: string | null;
+            speak_level: string | null;
+            listen_level: string | null;
+            shadow_blind_require_pass: boolean | null;
+          }>(
+            "select timezone, speak_level, listen_level, shadow_blind_require_pass from public.profile where user_id = $1",
             [userId],
           ),
         ]);
@@ -171,6 +180,8 @@ export async function getLearnLesson(userId: string, slug: string): Promise<Lear
           latestTestParts,
           latestSummary,
           speechAttemptRows,
+          shadowTextPassedRow,
+          shadowFullRows,
         ] = await Promise.all([
           db.one<{ payload: unknown; media: { audio?: unknown } }>(
             "select c.payload, coalesce(c.media, l.media) as media from public.lesson_content c join public.lesson l on l.id = c.lesson_id where c.lesson_id = $1 and c.version = $2",
@@ -225,6 +236,20 @@ export async function getLearnLesson(userId: string, slug: string): Promise<Lear
              from public.speech_attempt
              where user_id = $1 and lesson_id = $2 and mode = 'repeat'
              order by created_at desc`,
+            [userId, lesson.id],
+          ),
+          db.one<{ passed: boolean }>(
+            `select exists(
+               select 1 from public.speech_attempt
+               where user_id = $1 and lesson_id = $2 and mode = 'shadow_text' and overall >= $3
+             ) as passed`,
+            [userId, lesson.id, SHADOW_PASS_SCORE],
+          ),
+          db.query<{ overall: number | string }>(
+            `select overall
+             from public.speech_attempt
+             where user_id = $1 and lesson_id = $2 and mode = 'shadow_passage' and overall is not null
+             order by created_at asc`,
             [userId, lesson.id],
           ),
         ]);
@@ -313,6 +338,13 @@ export async function getLearnLesson(userId: string, slug: string): Promise<Lear
           learnerLevel,
           previousSpeechScores,
           savedSpeechRecordings,
+          hasPassedShadowText: Boolean(shadowTextPassedRow?.passed),
+          shadowBlindRequirePass: profile?.shadow_blind_require_pass ?? true,
+          shadowFullHistory: buildShadowFullHistory(
+            shadowFullRows
+              .map((r) => toNumber(r.overall))
+              .filter((n): n is number => n !== null),
+          ),
           lesson: {
             slug: lesson.slug,
             title: lesson.title,
