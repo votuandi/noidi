@@ -40,9 +40,9 @@ npm run dev
 ### Trước khi merge
 
 - [ ] Đã xem link preview
-- [ ] Review đạt (PR đã bỏ nháp) — không merge PR nháp
+- [x] Review đạt (PR đã bỏ nháp) — không merge PR nháp
 - [ ] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
 
 ### Review
 
-Chờ review (Pha 5).
+`approved` sau 2 vòng (`story-reviewer`, 6/6 phát hiện vòng 1 đã sửa và xác minh). Chi tiết trong [review.md](https://github.com/votuandi/noidi/blob/story/e05-us03-shadow-co-chu-dong-thoi/docs/work/E05-US03/review.md).
