@@ -97,14 +97,18 @@ export interface SpeechQuota {
 export interface AssessPersistContext {
   lessonSlug: string;
   segmentId: string;
-  mode: "repeat";
+  mode: "repeat" | "shadow_text";
   chunkIndex?: number;
   chunkTotal?: number;
+  passageIndex?: number;
+  passageSegmentIds?: string[];
+  speed?: number;
 }
 
 export interface AssessOptions {
   signal?: AbortSignal;
   timeoutMs?: number;
+  mode?: "repeat" | "shadow_text";
   persist?: AssessPersistContext;
   purpose?: AssessPurpose;
   level?: ThresholdLevelKey;

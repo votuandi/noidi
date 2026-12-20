@@ -45,17 +45,69 @@ const LOCALE_PATTERN = /^[a-z]{2,3}(-[A-Z]{2})?$/;
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const SEGMENT_ID_PATTERN = /^s[1-9][0-9]*$/;
 const MAX_REFERENCE_TEXT_LEN = 500;
+const MAX_SHADOW_TEXT_REFERENCE_LEN = 1200;
+const SHADOW_TEXT_MAX_SECONDS = 45;
+const SHADOW_TEXT_TIMEOUT_MS = 15_000;
+const SHADOW_TEXT_MAX_PASSAGE_SEGMENTS = 30;
+const VALID_SHADOW_SPEEDS = new Set(["0.75", "0.9", "1"]);
 const MAX_SLUG_LEN = 80;
 
 const coordinator = createInFlightCoordinator(1);
 
-type PersistRequest = {
-  lessonSlug: string;
-  segmentId: string;
-  mode: "repeat";
-  chunkIndex: number | null;
-  chunkTotal: number | null;
-};
+type AssessMode = "repeat" | "shadow_text";
+
+type PersistRequest =
+  | {
+      lessonSlug: string;
+      segmentId: string;
+      mode: "repeat";
+      chunkIndex: number | null;
+      chunkTotal: number | null;
+    }
+  | {
+      lessonSlug: string;
+      segmentId: string;
+      mode: "shadow_text";
+      passageIndex: number | null;
+      passageSegmentIds: string[];
+      speed: number | null;
+    };
+
+function parsePassageSegmentIds(raw: FormDataEntryValue | null): string[] | null {
+  if (typeof raw !== "string") return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (
+    !Array.isArray(parsed) ||
+    parsed.length < 1 ||
+    parsed.length > SHADOW_TEXT_MAX_PASSAGE_SEGMENTS
+  ) {
+    return null;
+  }
+  const seen = new Set<string>();
+  const ids: string[] = [];
+  for (const item of parsed) {
+    if (typeof item !== "string" || !SEGMENT_ID_PATTERN.test(item) || seen.has(item)) {
+      return null;
+    }
+    seen.add(item);
+    ids.push(item);
+  }
+  return ids;
+}
+
+function parseOptionalShadowSpeed(raw: FormDataEntryValue | null): number | null | "invalid" {
+  if (raw === null) return null;
+  if (typeof raw !== "string") return "invalid";
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) return null;
+  if (!VALID_SHADOW_SPEEDS.has(trimmed)) return "invalid";
+  return Number(trimmed);
+}
 
 function parseOptionalInt(raw: FormDataEntryValue | null, min: number): number | null | "invalid" {
   if (raw === null) return null;
@@ -124,13 +176,27 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
+  const rawMode = formData.get("mode");
+  const modeValue =
+    rawMode === null || (typeof rawMode === "string" && rawMode.trim() === "")
+      ? "repeat"
+      : typeof rawMode === "string"
+        ? rawMode.trim()
+        : null;
+  if (modeValue !== "repeat" && modeValue !== "shadow_text") {
+    return jsonReply({ code: "invalid", message: "Chế độ luyện không hợp lệ." }, 400);
+  }
+  const mode: AssessMode = modeValue;
+
+  const maxReferenceTextLen =
+    mode === "shadow_text" ? MAX_SHADOW_TEXT_REFERENCE_LEN : MAX_REFERENCE_TEXT_LEN;
   const rawText = formData.get("referenceText");
   const referenceText = typeof rawText === "string" ? rawText.trim() : "";
-  if (referenceText.length < 1 || referenceText.length > MAX_REFERENCE_TEXT_LEN) {
+  if (referenceText.length < 1 || referenceText.length > maxReferenceTextLen) {
     return jsonReply(
       {
         code: "invalid",
-        message: `Câu tham chiếu phải dài từ 1 đến ${MAX_REFERENCE_TEXT_LEN} ký tự.`,
+        message: `Câu tham chiếu phải dài từ 1 đến ${maxReferenceTextLen} ký tự.`,
       },
       400,
     );
@@ -187,8 +253,6 @@ export async function POST(request: Request): Promise<Response> {
     const lessonSlug = typeof rawSlug === "string" ? rawSlug.trim() : "";
     const rawSegmentId = formData.get("segmentId");
     const segmentId = typeof rawSegmentId === "string" ? rawSegmentId.trim() : "";
-    const rawMode = formData.get("mode");
-    const mode = typeof rawMode === "string" ? rawMode.trim() : "";
 
     if (
       lessonSlug.length === 0 ||
@@ -200,23 +264,47 @@ export async function POST(request: Request): Promise<Response> {
     if (!SEGMENT_ID_PATTERN.test(segmentId)) {
       return jsonReply({ code: "invalid", message: "Mã câu không hợp lệ." }, 400);
     }
-    if (mode !== "repeat") {
-      return jsonReply({ code: "invalid", message: "Chế độ luyện không hợp lệ." }, 400);
-    }
 
-    const chunkIndex = parseOptionalInt(formData.get("chunkIndex"), 0);
-    const chunkTotal = parseOptionalInt(formData.get("chunkTotal"), 1);
-    if (chunkIndex === "invalid" || chunkTotal === "invalid") {
-      return jsonReply({ code: "invalid", message: "Thông tin cụm câu không hợp lệ." }, 400);
-    }
+    if (mode === "repeat") {
+      const chunkIndex = parseOptionalInt(formData.get("chunkIndex"), 0);
+      const chunkTotal = parseOptionalInt(formData.get("chunkTotal"), 1);
+      if (chunkIndex === "invalid" || chunkTotal === "invalid") {
+        return jsonReply({ code: "invalid", message: "Thông tin cụm câu không hợp lệ." }, 400);
+      }
 
-    persistReq = {
-      lessonSlug,
-      segmentId,
-      mode: "repeat",
-      chunkIndex,
-      chunkTotal,
-    };
+      persistReq = {
+        lessonSlug,
+        segmentId,
+        mode: "repeat",
+        chunkIndex,
+        chunkTotal,
+      };
+    } else {
+      const passageSegmentIds = parsePassageSegmentIds(formData.get("passageSegmentIds"));
+      if (!passageSegmentIds || passageSegmentIds[0] !== segmentId) {
+        return jsonReply(
+          { code: "invalid", message: "Danh sách câu trong đoạn shadow không hợp lệ." },
+          400,
+        );
+      }
+      const passageIndex = parseOptionalInt(formData.get("passageIndex"), 0);
+      const speed = parseOptionalShadowSpeed(formData.get("speed"));
+      if (passageIndex === "invalid" || speed === "invalid") {
+        return jsonReply(
+          { code: "invalid", message: "Thông tin đoạn shadow không hợp lệ." },
+          400,
+        );
+      }
+
+      persistReq = {
+        lessonSlug,
+        segmentId,
+        mode: "shadow_text",
+        passageIndex,
+        passageSegmentIds,
+        speed,
+      };
+    }
   }
 
   const audioField = formData.get("audio");
@@ -234,7 +322,10 @@ export async function POST(request: Request): Promise<Response> {
   const audioBytes = new Uint8Array(await audioField.arrayBuffer());
   let wavInfo: ReturnType<typeof parseWavInfo>;
   try {
-    wavInfo = parseWavInfo(audioBytes);
+    wavInfo = parseWavInfo(
+      audioBytes,
+      mode === "shadow_text" ? { maxSeconds: SHADOW_TEXT_MAX_SECONDS } : undefined,
+    );
   } catch (err) {
     if (err instanceof ScoringError) {
       return jsonReply(
@@ -275,8 +366,14 @@ export async function POST(request: Request): Promise<Response> {
           [lesson.id, pinnedVersion],
         );
         const parsed = segmentsFromPayload(content?.payload);
-        const hasSegment = parsed?.segments.some((s) => s.id === persistReq.segmentId) ?? false;
-        if (!hasSegment) return { kind: "invalid_segment" as const };
+        if (!parsed) return { kind: "invalid_segment" as const };
+        const segmentIdSet = new Set(parsed.segments.map((s) => s.id));
+        if (persistReq.mode === "shadow_text") {
+          const allValid = persistReq.passageSegmentIds.every((id) => segmentIdSet.has(id));
+          if (!allValid) return { kind: "invalid_segment" as const };
+        } else if (!segmentIdSet.has(persistReq.segmentId)) {
+          return { kind: "invalid_segment" as const };
+        }
         return { kind: "ok" as const, lessonId: lesson.id };
       });
 
@@ -363,7 +460,7 @@ export async function POST(request: Request): Promise<Response> {
     let result: Awaited<ReturnType<typeof adapter.assess>>;
     try {
       result = await adapter.assess(audioBytes, referenceText, locale, {
-        timeoutMs: DEFAULT_ASSESS_TIMEOUT_MS,
+        timeoutMs: mode === "shadow_text" ? SHADOW_TEXT_TIMEOUT_MS : DEFAULT_ASSESS_TIMEOUT_MS,
       });
     } catch (err) {
       const elapsed = Math.max(0, Date.now() - startedAt);
@@ -446,6 +543,63 @@ export async function POST(request: Request): Promise<Response> {
         latencyMs: result.latencyMs,
         audioSeconds: result.audioSeconds,
       };
+
+      if (persistReq.mode === "shadow_text") {
+        rawMeta.passageSegmentIds = persistReq.passageSegmentIds;
+        if (persistReq.passageIndex !== null) rawMeta.passageIndex = persistReq.passageIndex;
+        if (persistReq.speed !== null) rawMeta.speed = persistReq.speed;
+
+        try {
+          const inserted = await withUser(user, (db) =>
+            db.one<{ id: string }>(
+              `insert into public.speech_attempt (
+                 user_id, lesson_id, segment_id, mode, audio_path, audio_expires_at,
+                 overall, accuracy, fluency, completeness, prosody,
+                 words, raw
+               ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13::jsonb)
+               returning id`,
+              [
+                user.id,
+                persistedLessonId,
+                persistReq.segmentId,
+                "shadow_text",
+                null,
+                null,
+                result.overall,
+                result.accuracy,
+                result.fluency,
+                result.completeness,
+                result.prosody,
+                JSON.stringify(result.words),
+                JSON.stringify(rawMeta),
+              ],
+            ),
+          );
+
+          const attemptId = inserted?.id;
+          return jsonReply(
+            {
+              result: {
+                ...result,
+                matchedErrorRules,
+                ...(attemptId ? { attemptId } : {}),
+              },
+              quota: updatedQuota,
+              ...(attemptId ? { attemptId } : {}),
+            },
+            200,
+          );
+        } catch {
+          return jsonReply(
+            {
+              code: "provider_error",
+              message: "Không thể lưu kết quả chấm phát âm lúc này. Hãy bấm Chấm lại.",
+            },
+            500,
+          );
+        }
+      }
+
       if (persistReq.chunkIndex !== null) rawMeta.chunkIndex = persistReq.chunkIndex;
       if (persistReq.chunkTotal !== null) rawMeta.chunkTotal = persistReq.chunkTotal;
 

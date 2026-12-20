@@ -823,4 +823,234 @@ describe("POST /api/speech-assess", () => {
     );
     expect(badLevel.status).toBe(400);
   });
+
+  it("mode=shadow_text: chấp nhận WAV 38s, timeout 15s, lưu speech_attempt với audio_path=null và không tải lên kho recordings", async () => {
+    getActiveSpeechConfigMock.mockResolvedValue({ provider: "fake", dailyLimitSeconds: 600 });
+    getUserSpeechQuotaMock.mockResolvedValue({
+      usedSeconds: 10,
+      dailyLimitSeconds: 600,
+      remainingSeconds: 590,
+      exceeded: false,
+    });
+
+    const insertCalls: Array<{ params: unknown[] }> = [];
+    const lessonPayload = {
+      segments: [
+        {
+          id: "s1",
+          speaker: "A",
+          startMs: 0,
+          endMs: 12_000,
+          text: "First sentence",
+          words: [{ t: "First", s: 0, e: 5000 }, { t: "sentence", s: 5000, e: 12_000 }],
+        },
+        {
+          id: "s2",
+          speaker: "A",
+          startMs: 12_000,
+          endMs: 25_000,
+          text: "Second sentence",
+          words: [{ t: "Second", s: 12_000, e: 18_000 }, { t: "sentence", s: 18_000, e: 25_000 }],
+        },
+      ],
+    };
+
+    withUserMock.mockImplementation(async (_user, fn) => {
+      const db = {
+        query: vi.fn(async () => []),
+        one: vi.fn(async (sql: string, params: unknown[]) => {
+          if (sql.includes("from public.lesson where slug")) {
+            return { id: "lesson-uuid-shadow", published: 1 };
+          }
+          if (sql.includes("from public.lesson_progress")) return null;
+          if (sql.includes("from public.lesson_content")) return { payload: lessonPayload };
+          if (sql.includes("from public.profile")) {
+            return { timezone: "Asia/Ho_Chi_Minh", recording_retention_days: 30 };
+          }
+          if (sql.includes("insert into public.speech_attempt")) {
+            insertCalls.push({ params });
+            return { id: "attempt-shadow-1" };
+          }
+          return null;
+        }),
+      };
+      return fn(db);
+    });
+
+    const res = await POST(
+      makeRequest({
+        token: validToken,
+        audio: makeWavBlob(38),
+        referenceText: "First sentence Second sentence",
+        extra: {
+          persist: "1",
+          mode: "shadow_text",
+          lessonSlug: "daily-standup",
+          segmentId: "s1",
+          passageIndex: "0",
+          passageSegmentIds: JSON.stringify(["s1", "s2"]),
+          speed: "0.75",
+        },
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.attemptId).toBe("attempt-shadow-1");
+    expect(putObjectMock).not.toHaveBeenCalled();
+
+    const [, , , optsArg] = assessMock.mock.calls[0];
+    expect(optsArg).toEqual({ timeoutMs: 15_000 });
+
+    expect(insertCalls).toHaveLength(1);
+    expect(insertCalls[0].params.slice(0, 6)).toEqual([
+      TEST_USER_ID,
+      "lesson-uuid-shadow",
+      "s1",
+      "shadow_text",
+      null,
+      null,
+    ]);
+    expect(JSON.parse(String(insertCalls[0].params[12]))).toMatchObject({
+      passageIndex: 0,
+      passageSegmentIds: ["s1", "s2"],
+      speed: 0.75,
+    });
+  });
+
+  it("mode=shadow_text: từ chối bài draft (404), passageSegmentIds sai/trùng (400), và WAV > 45s (400)", async () => {
+    // Bài draft -> 404
+    withUserMock.mockImplementationOnce(async (_user, fn) => {
+      const db = { one: vi.fn(async () => null) };
+      return fn(db);
+    });
+    const draftRes = await POST(
+      makeRequest({
+        token: validToken,
+        audio: makeWavBlob(5),
+        referenceText: "Hello",
+        extra: {
+          persist: "1",
+          mode: "shadow_text",
+          lessonSlug: "draft-lesson",
+          segmentId: "s1",
+          passageSegmentIds: JSON.stringify(["s1"]),
+        },
+      }),
+    );
+    expect(draftRes.status).toBe(404);
+
+    // Trùng segment -> 400
+    const dupRes = await POST(
+      makeRequest({
+        token: validToken,
+        audio: makeWavBlob(5),
+        referenceText: "Hello",
+        extra: {
+          persist: "1",
+          mode: "shadow_text",
+          lessonSlug: "daily-standup",
+          segmentId: "s1",
+          passageSegmentIds: JSON.stringify(["s1", "s1"]),
+        },
+      }),
+    );
+    expect(dupRes.status).toBe(400);
+
+    // Segment không thuộc bài -> 400
+    withUserMock.mockImplementationOnce(async (_user, fn) => {
+      const db = {
+        one: vi.fn(async (sql: string) => {
+          if (sql.includes("from public.lesson where slug")) {
+            return { id: "lesson-uuid-1", published: 1 };
+          }
+          if (sql.includes("from public.lesson_progress")) return null;
+          if (sql.includes("from public.lesson_content")) {
+            return {
+              payload: {
+                segments: [
+                  {
+                    id: "s1",
+                    speaker: "A",
+                    startMs: 0,
+                    endMs: 2000,
+                    text: "Hello",
+                    words: [{ t: "Hello", s: 0, e: 2000 }],
+                  },
+                ],
+              },
+            };
+          }
+          return null;
+        }),
+      };
+      return fn(db);
+    });
+    const missingSegRes = await POST(
+      makeRequest({
+        token: validToken,
+        audio: makeWavBlob(5),
+        referenceText: "Hello",
+        extra: {
+          persist: "1",
+          mode: "shadow_text",
+          lessonSlug: "daily-standup",
+          segmentId: "s1",
+          passageSegmentIds: JSON.stringify(["s1", "s99"]),
+        },
+      }),
+    );
+    expect(missingSegRes.status).toBe(400);
+
+    // WAV > 45s -> 400
+    const tooLongRes = await POST(
+      makeRequest({
+        token: validToken,
+        audio: makeWavBlob(46),
+        referenceText: "Hello",
+        extra: {
+          persist: "0",
+          mode: "shadow_text",
+        },
+      }),
+    );
+    expect(tooLongRes.status).toBe(400);
+    expect(assessMock).not.toHaveBeenCalled();
+  });
+
+  it("mode=shadow_text với persist=0 (preview admin): cho phép text > 500 ký tự và không ghi speech_attempt", async () => {
+    getActiveSpeechConfigMock.mockResolvedValue({ provider: "fake", dailyLimitSeconds: 600 });
+    getUserSpeechQuotaMock.mockResolvedValue({
+      usedSeconds: 10,
+      dailyLimitSeconds: 600,
+      remainingSeconds: 590,
+      exceeded: false,
+    });
+
+    const insertCalls: string[] = [];
+    withUserMock.mockImplementation(async (_user, fn) => {
+      const db = {
+        one: vi.fn(async (sql: string) => {
+          if (sql.includes("insert into public.speech_attempt")) {
+            insertCalls.push(sql);
+          }
+          return { timezone: "Asia/Ho_Chi_Minh" };
+        }),
+      };
+      return fn(db);
+    });
+
+    const longText = "Hello world ".repeat(60).trim(); // > 500 chars, <= 1200 chars
+    const res = await POST(
+      makeRequest({
+        token: validToken,
+        audio: makeWavBlob(35),
+        referenceText: longText,
+        extra: { persist: "0", mode: "shadow_text" },
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(insertCalls).toHaveLength(0);
+    expect(putObjectMock).not.toHaveBeenCalled();
+  });
 });
