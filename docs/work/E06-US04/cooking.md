@@ -3,6 +3,7 @@ id: E06-US04
 status: implemented
 implementer: story-implementer
 updated: 2026-12-20
+pr: https://github.com/votuandi/noidi/pull/41
 ---
 
 # Cooking · E06-US04 · Báo chấm sai
