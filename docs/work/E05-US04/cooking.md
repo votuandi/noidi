@@ -3,6 +3,7 @@ id: E05-US04
 status: implemented
 implementer: subagent
 updated: 2026-12-20
+pr: https://github.com/votuandi/noidi/pull/43
 ---
 
 # Cooking · E05-US04 · Shadow không chữ và shadow cả đoạn
