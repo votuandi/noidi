@@ -1,6 +1,6 @@
 ---
 id: E06-US03
-status: approved
+status: implemented
 implementer: antigravity-subagent
 updated: 2026-12-20
 ---
@@ -151,7 +151,7 @@ Wireframe (375 px — trạng thái đóng và mở):
 
 ### Bước 1 — Kiểu `MatchedErrorRuleView` và server helper ánh xạ luật
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/lib/scoring/types.ts` (sửa), `src/lib/scoring/error-rules-server.ts` (tạo), `src/lib/scoring/error-rules-server.test.ts` (tạo)
 - **Dùng:** `matchErrorRules`, `normalizeMatchCondition`, `isValidErrorRuleAudioPath`, `VnErrorRuleRecord`, `MatchedErrorRule` từ `src/lib/scoring/error-rules.ts`; `lessonMediaUrl` từ `src/lib/storage/objects.ts`; `withUser`, `system` từ `src/lib/db`; `LevelThreshold` từ `src/lib/scoring/thresholds.ts`
 - **Tạo ra:**
@@ -169,7 +169,7 @@ Wireframe (375 px — trạng thái đóng và mở):
 
 ### Bước 2 — Tích hợp ánh xạ luật vào `POST /api/speech-assess` và browser client
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/api/speech-assess/route.ts` (sửa), `src/app/api/speech-assess/route.test.ts` (sửa), `src/lib/scoring/client.ts` (sửa), `src/lib/scoring/client.test.ts` (sửa)
 - **Dùng:** `matchApprovedErrorRulesForAssessment`, `recordErrorRuleMatches` (Bước 1); `getActiveSpeechColorThresholds`, `resolveThresholdForLevel`, `THRESHOLD_LEVEL_KEYS` từ `src/lib/scoring/thresholds.ts`
 - **Tạo ra:** `POST /api/speech-assess` trả `result.matchedErrorRules`
@@ -192,7 +192,7 @@ Wireframe (375 px — trạng thái đóng và mở):
 
 ### Bước 3 — Kiểm độ phủ 22 luật seed & script sinh audio cho bộ luật
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/lib/scoring/error-rules-seed.test.ts` (sửa), `db/scripts/seed-error-rules-audio.mjs` (tạo), `package.json` (sửa)
 - **Dùng:** `db/seed/vn-error-rules.json`, `db/scripts/lib.mjs`, `src/lib/tts/error-rule-tts.ts` (hoặc logic Azure/Fake MP3 cùng định dạng `error-rules/<slug>/<slot>-<hash10>.mp3`)
 - **Làm gì:**
@@ -207,7 +207,7 @@ Wireframe (375 px — trạng thái đóng và mở):
 
 ### Bước 4 — Component `ErrorRuleTips` (thẻ mẹo + cặp từ tối thiểu + luyện 3 câu ngắn)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/content/shadowing.ts` (sửa), `src/features/scoring/components/error-rule-tips.tsx` (tạo), `src/features/scoring/components/error-rule-tips.test.tsx` (tạo)
 - **Skill:** `react-best-practices` (`rerender-derived-state-no-effect`, `rerender-functional-setstate`), `composition-patterns` (tách sub-component nội bộ gọn cho phần `MinimalPairList` và `DrillList`)
 - **Dùng:** `MatchedErrorRuleView`, `AssessmentResult` (`src/lib/scoring/types.ts`), `LevelThreshold`, `ThresholdLevelKey` (`src/lib/scoring/thresholds.ts`), `classifyWordByThreshold` (`src/features/scoring/feedback.ts`), `createWavRecorder` (`src/features/scoring/recorder.ts`), `createBrowserScoringClient` (`src/lib/scoring/client.ts`), `Button` (`src/components/ui/button.tsx`)
@@ -250,7 +250,7 @@ Wireframe (375 px — trạng thái đóng và mở):
 
 ### Bước 5 — Gắn `ErrorRuleTips` vào `PronunciationFeedback`, `RepeatSession` và `/dev/scoring`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/scoring/components/pronunciation-feedback.tsx` (sửa), `src/features/scoring/components/pronunciation-feedback.test.tsx` (sửa), `src/features/shadowing/components/repeat-session.tsx` (sửa), `src/app/dev/scoring/scoring-dev-client.tsx` (sửa)
 - **Dùng:** `ErrorRuleTips` (Bước 4)
 - **Làm gì:**
@@ -268,7 +268,7 @@ Wireframe (375 px — trạng thái đóng và mở):
 
 ### Bước 6 — Kiểm thử E2E Playwright cho user journey người học & admin
 
-- [ ] Xong
+- [x] Xong
 - **File:** `tests/e2e/e06-us03-error-tips.spec.ts` (tạo)
 - **Làm gì:**
   - Theo mẫu các file `tests/e2e/e06-*.spec.ts` hiện có (dùng `NOIDI_SPEECH_FAKE=1` và `NOIDI_TTS_FAKE=1` khi chạy local):
