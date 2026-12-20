@@ -3,6 +3,7 @@ id: E05-US03
 status: implemented
 implementer: story-implementer
 updated: 2026-12-20
+pr: https://github.com/votuandi/noidi/pull/42
 ---
 
 # Cooking · E05-US03 · Shadow có chữ, đồng thời
