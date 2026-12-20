@@ -280,7 +280,9 @@ export function ScoringDevClient({
     setIsScoring(true);
     setScoreError(null);
     try {
-      const res = await adapter.assess(recordedWav.wavBytes, text, "en-US");
+      const res = await adapter.assess(recordedWav.wavBytes, text, "en-US", {
+        level: levelKey,
+      });
       const prev = previousScoresByText[text] ?? null;
       setLastPreviousScore(prev);
       setPreviousScoresByText((map) => ({ ...map, [text]: res.overall }));
@@ -613,6 +615,11 @@ export function ScoringDevClient({
                 levelKey={levelKey}
                 previousScore={lastPreviousScore}
                 userAudioUrl={audioUrl}
+                onRetrySentence={() => {
+                  const el = document.getElementById("reference-text");
+                  el?.scrollIntoView({ behavior: "smooth", block: "center" });
+                  el?.focus();
+                }}
               />
 
               <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">

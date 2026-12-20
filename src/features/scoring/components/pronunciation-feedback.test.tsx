@@ -179,4 +179,46 @@ describe("PronunciationFeedback", () => {
     expect(html).not.toContain("Nghe từ gốc");
     expect(html).not.toContain("Nghe từ của mình");
   });
+
+  it("hiện thẻ mẹo sửa lỗi tiếng Việt khi result.matchedErrorRules có luật khớp", () => {
+    const html = renderToStaticMarkup(
+      <PronunciationFeedback
+        result={makeResult({
+          matchedErrorRules: [
+            {
+              ruleId: "rule-missing-s",
+              slug: "missing-final-s",
+              titleVi: "Thiếu âm cuối /s/",
+              explainVi: "Tiếng Việt không có âm gió /s/ ở cuối từ.",
+              tipVi: "Khép nhẹ hai hàm răng và đẩy hơi qua khe răng.",
+              minimalPairs: [],
+              drills: [],
+              evidence: [
+                { wordIndex: 1, word: "works", phoneme: "s", score: 18, position: "final" },
+              ],
+              lowestScore: 18,
+            },
+          ],
+        })}
+        threshold={{ good: 80, warn: 60 }}
+        levelKey="default"
+      />,
+    );
+
+    expect(html).toContain("Mẹo sửa lỗi cho câu này");
+    expect(html).toContain("Lỗi: thiếu âm cuối /s/");
+    expect(html).toContain('<em lang="en" class="font-bold italic">works</em>');
+  });
+
+  it("không hiện thẻ mẹo sửa lỗi khi matchedErrorRules rỗng", () => {
+    const html = renderToStaticMarkup(
+      <PronunciationFeedback
+        result={makeResult({ matchedErrorRules: [] })}
+        threshold={{ good: 80, warn: 60 }}
+        levelKey="default"
+      />,
+    );
+
+    expect(html).not.toContain("Mẹo sửa lỗi cho câu này");
+  });
 });

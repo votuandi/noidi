@@ -22,7 +22,11 @@ import { useClipPlayer } from "../../vocab/use-clip-player";
 import { createActiveTimer } from "../../../lib/analytics/active-timer";
 import { track as defaultTrack } from "../../../lib/analytics/track";
 import { createClientScoringAdapter } from "../../../lib/scoring/client";
-import type { CefrLevel, SpeechColorThresholds } from "../../../lib/scoring/thresholds";
+import type {
+  CefrLevel,
+  SpeechColorThresholds,
+  ThresholdLevelKey,
+} from "../../../lib/scoring/thresholds";
 import {
   ScoringError,
   type AssessOptions,
@@ -105,6 +109,7 @@ export interface RepeatControllerDeps {
   lessonSlug: string;
   version: number | null;
   mode: "learner" | "preview";
+  levelKey?: ThresholdLevelKey;
   audioUrl: string | null;
   items: PracticeItem[];
   initialNoiseDb: number | null;
@@ -261,6 +266,7 @@ export function createRepeatController(deps: RepeatControllerDeps) {
     try {
       const result = await getScoringAdapter().assess(wavBytes, item.text, "en-US", {
         signal: controller.signal,
+        level: deps.levelKey ?? "default",
         ...(deps.mode === "learner"
           ? {
               persist: {
@@ -657,6 +663,7 @@ export function RepeatSession({
       lessonSlug,
       version,
       mode,
+      levelKey,
       audioUrl,
       items,
       initialNoiseDb,
@@ -987,6 +994,7 @@ export function RepeatSession({
                 referenceWords={currentItem.words}
                 userAudioUrl={compareOpen ? null : lastWavUrl}
                 passScore={PASS_SCORE}
+                onRetrySentence={reachedLimit ? undefined : controller.handleRetry}
                 headerRight={
                   autoCountdownSec !== null ? (
                     <div className="flex items-center gap-2">
