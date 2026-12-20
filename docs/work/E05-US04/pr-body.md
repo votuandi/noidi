@@ -39,9 +39,9 @@ node scripts/agents/verify.mjs
 ### Trước khi merge
 
 - [ ] Đã xem link preview
-- [ ] Review đạt (PR đã bỏ nháp) — không merge PR nháp
+- [x] Review đạt (PR đã bỏ nháp) — không merge PR nháp
 - [ ] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
 
 ### Review
 
-Đang chờ review vòng 1.
+`approved` sau vòng 1 (0 blocker, 0 major; đã sửa luôn 3 mục minor). Xem chi tiết tại [review.md](https://github.com/votuandi/noidi/blob/story/e05-us04-shadow-khong-chu-va-shadow-ca-doan/docs/work/E05-US04/review.md).
