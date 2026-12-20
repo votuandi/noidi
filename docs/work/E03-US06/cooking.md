@@ -3,6 +3,7 @@ id: E03-US06
 status: implemented
 implementer: subagent
 updated: 2026-12-20
+pr: https://github.com/votuandi/noidi/pull/44
 ---
 
 # Cooking · E03-US06 · Nghe khi di chuyển
