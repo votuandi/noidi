@@ -34,6 +34,7 @@ import {
   type SavedRecordingPair,
 } from "../../../lib/scoring/types";
 import { PronunciationFeedback } from "../../scoring/components/pronunciation-feedback";
+import { ScoreReportPanel } from "../../scoring/components/score-report-panel";
 import { resolveClientThresholds } from "../../scoring/feedback";
 import type { PracticeItem } from "../chunks";
 import { playTurnCue as defaultPlayTurnCue } from "../cue";
@@ -1013,16 +1014,25 @@ export function RepeatSession({
                   ) : null
                 }
               />
-              {audioUrl || lastWavUrl ? (
+              {audioUrl || lastWavUrl || lastResult.attemptId ? (
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    tone={lastResult.overall < PASS_SCORE ? "blue" : "mist"}
-                    aria-expanded={compareOpen}
-                    onClick={compareOpen ? controller.closeCompare : controller.openCompare}
-                  >
-                    <ArrowLeftRight className="size-4" aria-hidden="true" />
-                    {copy.compare.openButton}
-                  </Button>
+                  {audioUrl || lastWavUrl ? (
+                    <Button
+                      tone={lastResult.overall < PASS_SCORE ? "blue" : "mist"}
+                      aria-expanded={compareOpen}
+                      onClick={compareOpen ? controller.closeCompare : controller.openCompare}
+                    >
+                      <ArrowLeftRight className="size-4" aria-hidden="true" />
+                      {copy.compare.openButton}
+                    </Button>
+                  ) : null}
+                  {lastResult.attemptId ? (
+                    <ScoreReportPanel
+                      key={lastResult.attemptId}
+                      attemptId={lastResult.attemptId}
+                      onOpen={controller.clearCountdown}
+                    />
+                  ) : null}
                 </div>
               ) : null}
               <AnimatePresence>

@@ -153,6 +153,11 @@ export type Database = {
       reason: string;
       note: string | null;
       created_at: string;
+      status: string;
+      admin_note: string | null;
+      reviewed_by: string | null;
+      reviewed_at: string | null;
+      phonemes: string[];
     };
     speech_attempt: {
       id: string;
