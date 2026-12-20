@@ -1,6 +1,6 @@
 ---
 id: E05-US03
-status: approved
+status: implemented
 implementer: story-implementer
 updated: 2026-12-20
 ---
@@ -180,7 +180,7 @@ Wireframe (375 px):
 
 ### Bước 1 — Mở rộng JSON Schema & Python `package.py` cho `shadowPassages`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `packages/lesson-schema/lesson.schema.json` (sửa), `packages/lesson-schema/src/lesson.generated.ts` (sinh lại), `pipeline/src/noidi_pipeline/lesson/package.py` (sửa), `pipeline/tests/test_package.py` (sửa)
 - **Làm gì:**
   1. Thêm trường tùy chọn `shadowPassages` vào `properties` của root `Lesson` trong `packages/lesson-schema/lesson.schema.json` như mục 4.
@@ -192,7 +192,7 @@ Wireframe (375 px):
 
 ### Bước 2 — Module thuần `src/features/shadowing/passages.ts` + unit tests
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/shadowing/passages.ts` (tạo), `src/features/shadowing/passages.test.ts` (tạo)
 - **Tạo ra:**
   - `autoBuildShadowPassages(segments: readonly PlayerSegment[]): ShadowPassage[]`
@@ -212,7 +212,7 @@ Wireframe (375 px):
 
 ### Bước 3 — Mở rộng `POST /api/speech-assess` & `ClientScoringAdapter` cho `shadow_text`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/lib/scoring/types.ts` (sửa), `src/lib/scoring/client.ts` (sửa), `src/app/api/speech-assess/route.ts` (sửa), `src/app/api/speech-assess/route.test.ts` (sửa)
 - **Dùng:** `parseWavInfo` (`src/lib/scoring/wav.ts`)
 - **Làm gì:**
@@ -228,7 +228,7 @@ Wireframe (375 px):
 
 ### Bước 4 — Copy, `extractShadowPassages` và DAL (`player/data.ts`, `admin/data.ts`)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/content/shadowing.ts` (sửa), `src/content/admin.ts` (sửa), `src/features/player/controls.ts` (sửa), `src/features/player/data.ts` (sửa), `src/features/admin/data.ts` (sửa)
 - **Dùng:** `validateShadowPassageIds` (`src/features/shadowing/passages.ts`)
 - **Làm gì:**
@@ -245,7 +245,7 @@ Wireframe (375 px):
 
 ### Bước 5 — Trang Admin **Xem đoạn shadow**, server action và liên kết từ trang bài
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/admin/lessons/[slug]/shadow-passages/actions.ts` (tạo), `src/app/admin/lessons/[slug]/shadow-passages/actions.test.ts` (tạo), `src/features/admin/components/shadow-passages-editor.tsx` (tạo), `src/features/admin/components/shadow-passages-editor.test.tsx` (tạo), `src/app/admin/lessons/[slug]/shadow-passages/page.tsx` (tạo), `src/app/admin/lessons/system/[slug]/page.tsx` (sửa), `src/app/admin/lessons/[slug]/page.tsx` (sửa)
 - **Dùng:** `resolveShadowPassages`, `validateShadowPassageIds`, `movePassageBoundary`, `passageDurationStatus`, `formatPassageTime` (`src/features/shadowing/passages.ts`), `getShadowPassagesPage` (`src/features/admin/data.ts`), `save_lesson_content` RPC
 - **Làm gì:**
@@ -262,7 +262,7 @@ Wireframe (375 px):
 
 ### Bước 6 — Giao diện `ShadowTextSession` và tích hợp vào `ShadowingStep` / `LessonFlow`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/shadowing/components/shadow-text-session.tsx` (tạo), `src/features/shadowing/components/shadow-text-session.test.tsx` (tạo), `src/features/shadowing/components/shadowing-step.tsx` (sửa), `src/features/listening/components/lesson-flow.tsx` (sửa), `src/app/(app)/lesson/[slug]/learn/page.tsx` (sửa), `src/app/admin/lessons/[slug]/preview/page.tsx` (sửa)
 - **Dùng:** `resolveShadowPassages`, `splitPassageAssessmentBySentence`, `nextRecommendedSpeed`, `SHADOW_SPEEDS`, `SHADOW_PASS_SCORE`, `formatPassageTime` (`src/features/shadowing/passages.ts`), `createWavRecorder` (`src/features/scoring/recorder.ts`), `createClientScoringAdapter` (`src/lib/scoring/client.ts`), `playTurnCue` (`src/features/shadowing/cue.ts`), `resolveThresholdsForLevel`, `classifyWordByThreshold` (`src/lib/scoring/thresholds.ts`, `src/features/scoring/feedback.ts`)
 - **Làm gì:**
