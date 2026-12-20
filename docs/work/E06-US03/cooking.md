@@ -3,6 +3,7 @@ id: E06-US03
 status: implemented
 implementer: antigravity-subagent
 updated: 2026-12-20
+pr: https://github.com/votuandi/noidi/pull/40
 ---
 
 # Cooking · E06-US03 · Mẹo sửa lỗi bằng tiếng Việt
