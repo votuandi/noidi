@@ -6,7 +6,11 @@ import {
   parseStoredWords,
   validateCreateScoreReportInput,
 } from "../../../lib/scoring/score-reports";
-import { getActiveSpeechThresholds } from "../../../lib/scoring/thresholds";
+import {
+  getActiveSpeechThresholds,
+  isCefrLevel,
+  resolveThresholdsForLevel,
+} from "../../../lib/scoring/thresholds";
 
 const HEADERS = { "Cache-Control": "no-store" };
 
@@ -49,23 +53,25 @@ export async function POST(request: Request): Promise<Response> {
 
   const { attemptId, reason, note } = parsed.value;
   const thresholds = await getActiveSpeechThresholds();
-  const goodThreshold = thresholds.default.good;
 
   try {
     const result = await withUser(user, async (db) => {
-      const attempt = await db.one<{ id: string; words: unknown }>(
-        `select id, words
-         from public.speech_attempt
-         where id = $1 and user_id = $2`,
+      const attempt = await db.one<{ id: string; words: unknown; cefr?: string | null }>(
+        `select a.id, a.words, l.cefr
+         from public.speech_attempt a
+         left join public.lesson l on l.id = a.lesson_id
+         where a.id = $1 and a.user_id = $2`,
         [attemptId, user.id],
       );
       if (!attempt) {
         return { kind: "not_found" as const };
       }
 
+      const level = isCefrLevel(attempt.cefr) ? attempt.cefr : null;
+      const { threshold } = resolveThresholdsForLevel(thresholds, level);
       const phonemes = extractReportPhonemes(
         parseStoredWords(attempt.words),
-        goodThreshold,
+        threshold.good,
       );
 
       const inserted = await db.one<{ id: string; created_at: string | Date }>(

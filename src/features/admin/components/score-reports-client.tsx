@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { CheckCircle2, Clock, Loader2, Volume2 } from "lucide-react";
 import {
   getScoreReportDetailAction,
@@ -110,9 +110,10 @@ export function ScoreReportsClient({
   const [reasonFilter, setReasonFilter] = useState<"all" | ScoreReportReason>("all");
   const [phonemeFilter, setPhonemeFilter] = useState<string>("all");
 
-  const [selectedId, setSelectedId] = useState<string | null>(
-    initialDetail?.id ?? initialReports[0]?.id ?? null,
-  );
+  const initialSelectedId = initialDetail?.id ?? initialReports[0]?.id ?? null;
+  const [selectedId, setSelectedId] = useState<string | null>(initialSelectedId);
+  const selectedIdRef = useRef<string | null>(initialSelectedId);
+  const detailRequestIdRef = useRef(0);
   const [detail, setDetail] = useState<AdminScoreReportDetail | null>(initialDetail);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -157,6 +158,8 @@ export function ScoreReportsClient({
   };
 
   const handleSelectReport = async (reportId: string) => {
+    const reqId = ++detailRequestIdRef.current;
+    selectedIdRef.current = reportId;
     setSelectedId(reportId);
     setLoadError(null);
     setSaveMessage(null);
@@ -164,6 +167,7 @@ export function ScoreReportsClient({
     setLoadingDetail(true);
 
     const res = await loadScoreReportDetail(reportId);
+    if (detailRequestIdRef.current !== reqId) return;
     setLoadingDetail(false);
 
     if (res.ok) {
@@ -175,24 +179,27 @@ export function ScoreReportsClient({
   };
 
   const handleSave = async (nextStatus: ScoreReportStatus) => {
-    if (!detail || saving) return;
+    if (!detail || saving || selectedIdRef.current !== detail.id) return;
+    const savedId = detail.id;
     setSaving(true);
     setSaveMessage(null);
     setSaveError(null);
 
     const res = await saveScoreReportUpdate({
-      id: detail.id,
+      id: savedId,
       status: nextStatus,
       adminNote: adminNote.trim() || null,
     });
     setSaving(false);
 
     if (res.ok) {
-      setDetail(res.report);
-      setAdminNote(res.report.adminNote ?? "");
       setReports((prev) => applyUpdatedReportToList(prev, res.report));
-      setSaveMessage(copy.savedNotice);
-    } else {
+      if (selectedIdRef.current === savedId) {
+        setDetail(res.report);
+        setAdminNote(res.report.adminNote ?? "");
+        setSaveMessage(copy.savedNotice);
+      }
+    } else if (selectedIdRef.current === savedId) {
       setSaveError(res.message);
     }
   };
@@ -256,7 +263,7 @@ export function ScoreReportsClient({
               onChange={(e) =>
                 setReasonFilter(e.target.value as "all" | ScoreReportReason)
               }
-              className="min-h-11 rounded-2xl border border-ink/15 bg-white px-3.5 py-2 text-sm text-ink focus:border-azure focus:outline-none"
+              className="min-h-11 rounded-2xl border border-ink/15 bg-white px-3.5 py-2 text-sm text-ink focus:border-azure"
             >
               <option value="all">{copy.reasons.all}</option>
               {SCORE_REPORT_REASONS.map((reasonKey) => (
@@ -278,7 +285,7 @@ export function ScoreReportsClient({
               id="score-report-phoneme-filter"
               value={phonemeFilter}
               onChange={(e) => setPhonemeFilter(e.target.value)}
-              className="min-h-11 rounded-2xl border border-ink/15 bg-white px-3.5 py-2 text-sm text-ink focus:border-azure focus:outline-none"
+              className="min-h-11 rounded-2xl border border-ink/15 bg-white px-3.5 py-2 text-sm text-ink focus:border-azure"
             >
               <option value="all">{copy.allPhonemes}</option>
               {availablePhonemes.map((phoneme) => (
@@ -396,16 +403,15 @@ export function ScoreReportsClient({
                     <h2 className="font-display text-xl font-bold text-ink">
                       {copy.detailTitle}
                     </h2>
-                    <div className="flex flex-wrap items-center gap-2 text-sm text-ink-soft">
-                      <span>{formatAdminDate(detail.createdAt)}</span>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-soft">
+                      <span className="whitespace-nowrap">
+                        {formatAdminDate(detail.createdAt)}
+                      </span>
                       {detail.lessonTitle ? (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span>
-                            {copy.lessonLabel}: {detail.lessonTitle}
-                            {detail.lessonCefr ? ` (${detail.lessonCefr})` : ""}
-                          </span>
-                        </>
+                        <span>
+                          {copy.lessonLabel}: {detail.lessonTitle}
+                          {detail.lessonCefr ? ` (${detail.lessonCefr})` : ""}
+                        </span>
                       ) : null}
                     </div>
                   </div>
@@ -495,6 +501,7 @@ export function ScoreReportsClient({
                       <audio
                         key={detail.id}
                         controls
+                        preload="none"
                         src={detail.recordingUrl}
                         aria-label={copy.recordingAudioAria}
                         className="w-full"
@@ -516,6 +523,7 @@ export function ScoreReportsClient({
                     {copy.feedbackLabel}
                   </span>
                   <PronunciationFeedback
+                    key={detail.id}
                     result={detail.assessment}
                     threshold={detail.threshold}
                     levelKey={detail.levelKey}
@@ -543,7 +551,7 @@ export function ScoreReportsClient({
                     maxLength={SCORE_REPORT_ADMIN_NOTE_MAX_LENGTH}
                     rows={3}
                     placeholder={copy.adminNotePlaceholder}
-                    className="w-full rounded-2xl border border-ink/15 bg-white px-4 py-3 text-sm text-ink placeholder:text-ink-soft focus:border-azure focus:outline-none"
+                    className="w-full rounded-2xl border border-ink/15 bg-white px-4 py-3 text-sm text-ink placeholder:text-ink-soft focus:border-azure"
                   />
 
                   {saveMessage ? (

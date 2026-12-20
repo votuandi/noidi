@@ -203,11 +203,24 @@ export async function getAdminScoreReportDetail(
 
   let recordingUrl: string | null = null;
   if (summary.hasRecording && row.audio_path) {
+    let ttlSeconds = SCORE_REPORT_SIGNED_URL_SECONDS;
+    if (row.audio_expires_at !== null) {
+      const expiresMs =
+        row.audio_expires_at instanceof Date
+          ? row.audio_expires_at.getTime()
+          : Date.parse(row.audio_expires_at);
+      if (Number.isFinite(expiresMs)) {
+        ttlSeconds = Math.min(
+          SCORE_REPORT_SIGNED_URL_SECONDS,
+          Math.max(1, Math.floor((expiresMs - effectiveNow) / 1000)),
+        );
+      }
+    }
     try {
       recordingUrl = createRecordingSignedUrl(
         row.attempt_user_id,
         row.audio_path,
-        SCORE_REPORT_SIGNED_URL_SECONDS,
+        ttlSeconds,
         effectiveNow,
       );
     } catch {
@@ -247,8 +260,8 @@ export async function updateAdminScoreReport(
       `update public.score_report
        set status = $2,
            admin_note = $3,
-           reviewed_by = $4,
-           reviewed_at = $5
+           reviewed_by = case when $2 = 'reviewed' then coalesce(reviewed_by, $4) else null end,
+           reviewed_at = case when $2 = 'reviewed' then coalesce(reviewed_at, $5) else null end
        where id = $1
        returning id`,
       [reportId.trim(), input.status, input.adminNote, reviewedBy, reviewedAt],

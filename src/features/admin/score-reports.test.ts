@@ -174,6 +174,22 @@ describe("admin score-reports DAL", () => {
     expect(nullDetail?.hasRecording).toBe(false);
   });
 
+  it("clamps signed URL TTL to remaining audio_expires_at duration when < 15 minutes", async () => {
+    const expiringSoonMock = vi
+      .fn()
+      .mockResolvedValue(makeRow({ audio_expires_at: "2026-12-20T10:02:00.000Z" }));
+    withUserMock.mockImplementationOnce(async (_user, fn) => fn({ one: expiringSoonMock }));
+
+    const detail = await getAdminScoreReportDetail(REPORT_ID, NOW_MS);
+    expect(detail?.hasRecording).toBe(true);
+    expect(createRecordingSignedUrlMock).toHaveBeenCalledWith(
+      LEARNER_ID,
+      `${LEARNER_ID}/clip.wav`,
+      120,
+      NOW_MS,
+    );
+  });
+
   it("returns null on invalid UUID without querying DB", async () => {
     expect(await getAdminScoreReportDetail("not-a-uuid", NOW_MS)).toBeNull();
     expect(withUserMock).not.toHaveBeenCalled();

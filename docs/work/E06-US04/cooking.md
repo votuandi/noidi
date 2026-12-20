@@ -14,7 +14,7 @@ pr: https://github.com/votuandi/noidi/pull/41
 
 **Làm:**
 - Migration SQL mở rộng `public.score_report`, siết policy INSERT của người học, thêm RLS admin cho `score_report` và policy RLS trên `speech_attempt` chỉ cho admin đọc lượt chấm có `score_report`.
-- Test pgTAP `db/tests/18_score_reports.test.sql` và cập nhật `src/lib/db/types.ts`.
+- Test pgTAP `db/tests/19_score_reports.test.sql` và cập nhật `src/lib/db/types.ts`.
 - Logic thuần `src/lib/scoring/score-reports.ts` + unit test.
 - API `POST /api/score-reports` + unit test.
 - Component `ScoreReportPanel` gắn vào `RepeatSession` khi có `lastResult.attemptId` + copy tiếng Việt + unit test.
@@ -42,7 +42,7 @@ Không cần gói npm mới, không cần biến môi trường mới.
 | Đường dẫn | Hành động | Mục đích | Bước |
 | --- | --- | --- | --- |
 | `db/migrations/20261220090000_score_reports.sql` | tạo | Mở rộng `score_report`, thêm RLS admin trên `score_report` & `speech_attempt` | 1 |
-| `db/tests/18_score_reports.test.sql` | tạo | Test pgTAP cột, ràng buộc, RLS người học & admin (chặn đọc `speech_attempt` không có báo cáo) | 1 |
+| `db/tests/19_score_reports.test.sql` | tạo | Test pgTAP cột, ràng buộc, RLS người học & admin (chặn đọc `speech_attempt` không có báo cáo) | 1 |
 | `src/lib/db/types.ts` | sửa | Cập nhật kiểu bảng `score_report` (bổ sung 5 cột mới) | 1 |
 | `src/lib/scoring/score-reports.ts` | tạo | Kiểu, validator, trích xuất âm vị, lọc danh sách báo cáo | 2 |
 | `src/lib/scoring/score-reports.test.ts` | tạo | Unit test logic thuần `score-reports.ts` | 2 |
@@ -235,11 +235,11 @@ Wireframe (1280 px): `grid-cols-1 xl:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] g
 ### Bước 1 — Migration SQL, cập nhật `types.ts` và test pgTAP
 
 - [x] Xong
-- **File:** `db/migrations/20261220090000_score_reports.sql` (tạo), `db/tests/18_score_reports.test.sql` (tạo), `src/lib/db/types.ts` (sửa)
+- **File:** `db/migrations/20261220090000_score_reports.sql` (tạo), `db/tests/19_score_reports.test.sql` (tạo), `src/lib/db/types.ts` (sửa)
 - **Làm gì:**
   - Tạo migration đúng như mục 4.
   - Cập nhật bảng `score_report` trong `src/lib/db/types.ts` thêm 5 cột mới (`status`, `admin_note`, `reviewed_by`, `reviewed_at`, `phonemes`).
-  - Viết `db/tests/18_score_reports.test.sql` (pgTAP, `begin; select plan(...); ... select * from finish(); rollback;`) kiểm tra:
+  - Viết `db/tests/19_score_reports.test.sql` (pgTAP, `begin; select plan(...); ... select * from finish(); rollback;`) kiểm tra:
     1. Các cột mới của `score_report` tồn tại, `status` mặc định `'new'`, chặn giá trị `status` lạ (`23514`), chặn `note > 500`, `admin_note > 1000`.
     2. Người học A tạo báo cáo cho `attempt` của mình thành công; bị chặn khi tạo trùng cùng `(attempt_id, user_id)` (`23505`); bị chặn khi tự điền `status='reviewed'` hoặc `admin_note` (`42501`); bị chặn UPDATE `score_report` (0 dòng ảnh hưởng).
     3. Người học B không đọc được `score_report` của A và không tạo báo cáo cho `attempt` của A (`42501`).
@@ -335,12 +335,12 @@ Wireframe (1280 px): `grid-cols-1 xl:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] g
 
 | AC / Trọng tâm review | Loại | File | Ca kiểm thử |
 | --- | --- | --- | --- |
-| AC 1 · Lưu `score_report` gắn lần chấm & bản ghi | unit + pgTAP | `src/app/api/score-reports/route.test.ts`, `db/tests/18_score_reports.test.sql` | Tạo báo cáo hợp lệ trả 201, lưu đúng `attempt_id`, `phonemes`; trùng trả 409 |
+| AC 1 · Lưu `score_report` gắn lần chấm & bản ghi | unit + pgTAP | `src/app/api/score-reports/route.test.ts`, `db/tests/19_score_reports.test.sql` | Tạo báo cáo hợp lệ trả 201, lưu đúng `attempt_id`, `phonemes`; trùng trả 409 |
 | AC 2 · Admin liệt kê, nghe bản ghi URL ký ≤ 1h, lọc âm vị | unit | `src/features/admin/score-reports.test.ts`, `src/features/admin/components/score-reports-client.test.tsx` | Tạo URL qua `createRecordingSignedUrl` TTL 900 s; lọc theo âm vị/lý do/trạng thái; đánh dấu Đã xem |
-| AC 3 · Admin chỉ thấy bản ghi gắn báo cáo | pgTAP + unit | `db/tests/18_score_reports.test.sql`, `src/features/admin/score-reports.test.ts` | Admin đọc được `speech_attempt` có `score_report`, đọc 0 dòng với `speech_attempt` không có `score_report`; không trả `audio_path` thô |
+| AC 3 · Admin chỉ thấy bản ghi gắn báo cáo | pgTAP + unit | `db/tests/19_score_reports.test.sql`, `src/features/admin/score-reports.test.ts` | Admin đọc được `speech_attempt` có `score_report`, đọc 0 dòng với `speech_attempt` không có `score_report`; không trả `audio_path` thô |
 | AC 4 · Gửi báo cáo < 10 giây | unit + Playwright | `src/features/scoring/components/score-report-panel.test.tsx` | Mở → chọn lý do → bấm Gửi (3 thao tác), thấy lời cảm ơn |
-| Trọng tâm #1 · Client giả mạo `attemptId`/`status`/`adminNote` | unit + pgTAP | `src/app/api/score-reports/route.test.ts`, `db/tests/18_score_reports.test.sql` | `attemptId` người khác → 404; payload thừa `status: "reviewed"` bị bỏ qua; RLS chặn INSERT cột admin |
-| Trọng tâm #2 · Admin đọc kho bản ghi không có báo cáo | pgTAP | `db/tests/18_score_reports.test.sql` | `select count(*) from speech_attempt where id = att-private` = 0 |
+| Trọng tâm #1 · Client giả mạo `attemptId`/`status`/`adminNote` | unit + pgTAP | `src/app/api/score-reports/route.test.ts`, `db/tests/19_score_reports.test.sql` | `attemptId` người khác → 404; payload thừa `status: "reviewed"` bị bỏ qua; RLS chặn INSERT cột admin |
+| Trọng tâm #2 · Admin đọc kho bản ghi không có báo cáo | pgTAP | `db/tests/19_score_reports.test.sql` | `select count(*) from speech_attempt where id = att-private` = 0 |
 | Trọng tâm #3 · Non-admin gọi Server Action | unit | `src/app/admin/score-reports/actions.test.ts` | `requireAdmin` chặn ngay khi không phải admin |
 | Trọng tâm #4 · Bản ghi hết hạn hoặc `audio_path = null` | unit | `src/features/admin/score-reports.test.ts`, `src/features/admin/components/score-reports-client.test.tsx` | `recordingUrl` là `null`, UI hiện thông báo rõ ràng |
 | Trọng tâm #5 · Mở form khi auto-next đang đếm ngược | unit | `src/features/shadowing/components/repeat-session.test.tsx` | Bấm **Chấm sai?** gọi dừng đếm ngược |

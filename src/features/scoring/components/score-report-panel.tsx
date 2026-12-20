@@ -229,7 +229,7 @@ export function ScoreReportPanel({ attemptId, onOpen }: ScoreReportPanelProps) {
                   rows={2}
                   placeholder={copy.notePlaceholder}
                   aria-label={copy.notePlaceholder}
-                  className="w-full resize-none rounded-2xl border border-ink/15 bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-soft focus:border-azure focus:outline-none"
+                  className="w-full resize-none rounded-2xl border border-ink/15 bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-soft focus:border-azure"
                 />
                 <span className="self-end text-xs text-ink-soft">
                   {copy.noteCounter(note.length, SCORE_REPORT_NOTE_MAX_LENGTH)}

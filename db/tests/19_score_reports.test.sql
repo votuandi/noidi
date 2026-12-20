@@ -1,5 +1,5 @@
 begin;
-select plan(20);
+select plan(23);
 
 insert into auth.users (id, email) values
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'a-sr@test.local'),
@@ -170,6 +170,31 @@ select is(
   (select count(*)::int from public.speech_attempt where id = '22222222-2222-4222-8222-222222222222'),
   0,
   'admin không đọc được speech_attempt không có score_report'
+);
+
+-- 6. Biên bảo mật bổ sung
+update public.speech_attempt
+set mode = 'tampered'
+where id = '11111111-1111-4111-8111-111111111111';
+
+select is(
+  (select mode from public.speech_attempt where id = '11111111-1111-4111-8111-111111111111'),
+  'shadowing',
+  'admin không sửa được speech_attempt của người học A'
+);
+
+select throws_ok(
+  $$update public.score_report set reason = 'tampered' where id = '33333333-3333-4333-8333-333333333333'$$,
+  '42501', null, 'admin không có quyền UPDATE cột reason của score_report'
+);
+
+set local app.user_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+set local app.user_email = 'b-sr@test.local';
+
+select is(
+  public.speech_attempt_has_score_report('11111111-1111-4111-8111-111111111111'),
+  false,
+  'non-admin gọi speech_attempt_has_score_report luôn trả false'
 );
 
 reset role;

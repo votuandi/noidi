@@ -5,7 +5,7 @@
 - [x] **Bước 1 — Migration SQL, cập nhật `types.ts` và test pgTAP**
   - Tạo `db/migrations/20261220090000_score_reports.sql` (thêm 5 cột quản trị, index unique/status/GIN phonemes, `grant update (status, admin_note, reviewed_by, reviewed_at)`, siết policy INSERT của người học, thêm RLS admin cho `score_report` và `speech_attempt` chỉ cho lượt có `score_report`).
   - Cập nhật `src/lib/db/types.ts` bổ sung 5 cột mới cho `score_report`.
-  - Tạo `db/tests/18_score_reports.test.sql` (20 assertion pgTAP bao phủ ràng buộc, RLS người học A/B, RLS admin và AC #3).
+  - Tạo `db/tests/19_score_reports.test.sql` (23 assertion pgTAP bao phủ ràng buộc, RLS người học A/B, RLS admin, AC #3 và các biên bảo mật).
 - [x] **Bước 2 — Module logic thuần `src/lib/scoring/score-reports.ts`**
   - Tạo `src/lib/scoring/score-reports.ts` (validator tạo/cập nhật báo cáo, `parseStoredWords`, `parseReferenceText`, `extractReportPhonemes`, `isRecordingAvailable`, `filterScoreReports`, `collectAvailablePhonemes`, `SCORE_REPORT_SIGNED_URL_SECONDS = 900`).
   - Tạo `src/lib/scoring/score-reports.test.ts` (13 ca kiểm thử).
@@ -33,6 +33,7 @@
 - `./node_modules/.bin/vitest run src/features/admin/components/score-reports-client.test.tsx` → 5/5 ĐẠT
 - `node scripts/agents/verify.mjs` → `lint`, `types`, `test`, `schema`, `seed`, `skills`, `pipeline` ĐẠT; phát hiện lỗi prerender `Date.now()` trước `requireAdmin()` trong `src/features/admin/score-reports.ts` và đã sửa.
 - `node scripts/agents/verify.mjs lint types test build` → `lint`, `types`, `test`, `build` ĐẠT (0 lỗi).
+- `npm run db:reset && npm run db:types && node scripts/agents/verify.mjs db` → ĐẠT toàn bộ migration + pgTAP (kể cả `19_score_reports.test.sql` 23/23) + DB integration tests.
 
 ### Chặn
 
@@ -41,32 +42,40 @@
 ### Ghi chú cho reviewer
 
 - Ruling: Đổi tham số mặc định `nowMs = Date.now()` trong `src/features/admin/score-reports.ts` thành `nowMs?: number` và gọi `nowMs ?? Date.now()` sau `await requireAdmin("/admin/score-reports")` — Next.js 16.4 Cache Components báo lỗi prerender nếu `Date.now()` chạy trước dynamic data access (`cookies()` trong `requireAdmin`) — Cái giá nếu sai: bằng 0 (hành vi runtime giống hệt, chỉ dời đánh giá thời gian xuống sau bước xác thực).
-- Điều phối viên cần chạy bước xác minh DB ngoài sandbox: `npm run db:reset && npm run db:types && node scripts/agents/verify.mjs db`.
+- Đã chạy xác minh DB ngoài sandbox (`npm run db:reset`, `npm run db:types`, `node scripts/agents/verify.mjs db`) — ĐẠT (dùng helper `SECURITY DEFINER` `public.speech_attempt_has_score_report` để tránh đệ quy RLS giữa `score_report` và `speech_attempt`).
 
 ## Kiểm tra UI
 
-- **Môi trường:** `NOIDI_SPEECH_FAKE=1 npm run dev` (`http://localhost:8050`), trình duyệt Chromium headless qua Playwright (lưu ý: `noidi_playwright` MCP báo thiếu `/opt/google/chrome/chrome` trên máy nên dùng trực tiếp `playwright` Chromium đã cài sẵn ở `~/.cache/ms-playwright/chromium-1248`). Dữ liệu kiểm thử tạm (1 admin session, 2 báo cáo mẫu gồm 1 bản ghi WAV thật trong `.storage/recordings/<userId>/sample.wav` và 1 báo cáo không có bản ghi) đã được dọn sạch và dev server đã tắt sau khi kiểm tra.
-- **Lỗi runtime:** `0` console error, `0` console warning, `0` page error, `0` failed network request.
+- **Môi trường:** `NOIDI_SPEECH_FAKE=1 npm run dev` (`http://localhost:8050`), trình duyệt Chromium headless qua Playwright (`~/.cache/ms-playwright/chromium-1248`). Dữ liệu kiểm thử tạm (tài khoản & phiên người học/admin, lượt chấm và báo cáo mẫu cùng tệp WAV tạm trong `.storage/recordings/`) đã được dọn sạch và dev server đã tắt sau khi kiểm tra.
+- **Lỗi runtime:** `0` console error, `0` console warning, `0` page error, `0` failed network request trên tất cả các màn hình kiểm tra.
 
 ### Ma trận màn hình × khổ
 
 | Màn hình | 375 px | 768 px | 1280 px | Ảnh chụp |
 | --- | --- | --- | --- | --- |
-| `/admin/score-reports` (mặc định, có bản ghi WAV) | Đạt (0 tràn ngang) | Đạt (0 tràn ngang) | Đạt (0 tràn ngang) | `docs/work/E06-US04/screens/admin-score-reports-375.png`, `docs/work/E06-US04/screens/admin-score-reports-768.png`, `docs/work/E06-US04/screens/admin-score-reports-1280.png` |
+| `/lesson/standup-delay-b1/learn` (Shadowing → Nghe – nhắc lại, `ScoreReportPanel`) | Đạt (0 tràn ngang) | Đạt (0 tràn ngang) | Đạt (0 tràn ngang) | `docs/work/E06-US04/screens/learner-score-report-375.png`, `docs/work/E06-US04/screens/learner-score-report-768.png`, `docs/work/E06-US04/screens/learner-score-report-1280.png` |
+| `/admin/lessons/standup-delay-b1/preview` (chế độ xem trước, không có `attemptId`) | — | — | Đạt (ẩn nút **Chấm sai?**) | Kiểm tra trực tiếp DOM (`count = 0`) |
+| `/admin/score-reports` (mặc định, có bản ghi WAV — đã xác minh lại sau vòng sửa) | Đạt (0 tràn ngang) | Đạt (0 tràn ngang) | Đạt (0 tràn ngang) | `docs/work/E06-US04/screens/admin-score-reports-375.png`, `docs/work/E06-US04/screens/admin-score-reports-768.png`, `docs/work/E06-US04/screens/admin-score-reports-1280.png` |
 | `/admin/score-reports` (báo cáo không có bản ghi) | — | — | Đạt | `docs/work/E06-US04/screens/admin-score-reports-no-recording-1280.png` |
 | `/admin/score-reports` (sau khi lưu ghi chú & đánh dấu Đã xem) | Đạt (xem ảnh 375) | Đạt (xem ảnh 768) | Đạt | `docs/work/E06-US04/screens/admin-score-reports-reviewed-1280.png` |
 
 ### Các hạng mục đã xác minh
 
-- **Menu trái:** Có mục **Báo chấm sai** (`/admin/score-reports`) với icon `Flag`, highlight đúng trạng thái đang chọn.
-- **Bản ghi âm thanh (`<audio controls>`):** URL ký `/media/recordings/<userId>/sample.wav?expires=...&sig=...` tải thành công (`200` và `206 Partial Content`, `content-type: audio/wav`, `readyState = 4`, `duration = 1.2s`). Báo cáo không có bản ghi hiển thị hộp thông báo *"Người học không lưu bản ghi hoặc bản ghi đã hết hạn lưu trữ."*.
-- **Bộ lọc:** Lọc theo âm vị (`/θ/` → còn 1 báo cáo), kết hợp lý do (`wrong_not_caught` → hiện `StateNotice` rỗng + nút `Xóa bộ lọc`), bấm `Xóa bộ lọc` (khôi phục 2 báo cáo), lọc trạng thái (`Đã xem (0)` → rỗng, `Tất cả (2)` → 2 báo cáo) đều hoạt động chính xác.
-- **Chi tiết & `PronunciationFeedback`:** Hiển thị đầy đủ câu tham chiếu (`lang="en"`), bài học + CEFR, lý do & ghi chú người học, 5 ô điểm thành phần, chip từ màu đúng token (`good`/`warn`/`bad`), bấm chip từ mở thẻ chi tiết từ.
-- **Cập nhật quản trị:** Nhập ghi chú admin → bấm **Lưu ghi chú** hiện thông báo `role="status"` *"Đã cập nhật báo cáo."*; bấm **Đánh dấu Đã xem** cập nhật ngay badge thành **Đã xem**, đổi nút thành **Chuyển về Mới**, cập nhật số đếm bộ lọc (`Mới (1)`, `Đã xem (1)`).
-- **A11y & Design tokens:** Không có vùng chạm `< 44 px` trong `main`; đủ `<label htmlFor>` cho 2 `<select>`, `role="group"` `aria-label="Lọc theo trạng thái"`, `aria-label="Bản ghi của người học"` trên `<audio>`, `lang="en"` trên câu tiếng Anh; màu và bo góc khớp `design-system.md`.
+- **Luồng người học (`/lesson/standup-delay-b1/learn`, Shadowing → Nghe – nhắc lại):**
+  - Sau khi hoàn thành 1 lượt chấm thật trả về `attemptId`, nút **Chấm sai?** hiển thị ngay cạnh nút **So sánh** dưới `PronunciationFeedback`.
+  - Khi đạt điểm chuyển tự động (`autoCountdownSec` đang hiện *"Tự sang câu tiếp sau 2 giây"*), bấm **Chấm sai?** lập tức dừng đếm ngược và giữ nguyên câu hiện tại (chờ 2.5 s không tự chuyển câu).
+  - Biểu mẫu inline mở mượt với đủ 3 lựa chọn lý do (`role="radiogroup"`, 3 `role="radio"`), ô ghi chú tùy chọn có đếm ký tự (`37/500`), nút **Gửi báo cáo** và **Hủy**.
+  - Chọn lý do, nhập ghi chú và bấm **Gửi báo cáo** hoàn tất nhanh (`< 10 s`), hiển thị thông báo cảm ơn `role="status"` (*"Cảm ơn bạn đã báo cáo! Đội ngũ sẽ nghe lại để cải thiện độ chính xác."*) và khóa nút thành **Đã báo cáo** (`disabled`).
+  - Ở chế độ xem trước admin (`/admin/lessons/standup-delay-b1/preview`, `persist=0`, không có `attemptId`), nút **Chấm sai?** không hiển thị (`count = 0`).
+- **Trang quản trị (`/admin/score-reports`):**
+  - **Menu trái:** Có mục **Báo chấm sai** (`/admin/score-reports`) với icon `Flag`, highlight đúng trạng thái đang chọn.
+  - **Bố cục chi tiết (xác minh lại ở 1280 px):** Cả 5 ô **Điểm chi tiết** (`Tổng`, `Chính xác`, `Trôi chảy`, `Đầy đủ`, `Ngữ điệu`) thẳng đáy tuyệt đối (`justify-between`, lệch `0 px`); dòng metadata danh sách (*"Đọc đúng bị chấm sai · 72/100"*) không còn dấu `·` lẻ cuối dòng.
+  - **Bản ghi âm thanh (`<audio controls>`):** URL ký ngắn hạn (15 phút) tải thành công (`200`/`206`, `audio/wav`). Báo cáo không có bản ghi hiển thị hộp thông báo *"Người học không lưu bản ghi hoặc bản ghi đã hết hạn lưu trữ."*.
+  - **Bộ lọc & cập nhật quản trị:** Lọc theo âm vị, lý do, trạng thái, nút `Xóa bộ lọc`, lưu ghi chú (`role="status"` *"Đã cập nhật báo cáo."*) và chuyển trạng thái **Đánh dấu Đã xem** / **Chuyển về Mới** đều hoạt động chính xác; báo cáo người học vừa gửi xuất hiện ngay trên trang quản trị.
+- **A11y & Design tokens:** Không có vùng chạm `< 44 px` trong `main` ở cả 3 khổ 375/768/1280 px cho cả 2 màn hình; viền focus `tangerine` 3 px rõ ràng; đủ `aria-expanded`, `role="radiogroup"`, `role="radio"`, `role="status"`, `<label htmlFor>`, `aria-label` trên `<audio>` và `lang="en"` trên câu tiếng Anh.
 
 ### Chỗ lệch theo mức nghiêm trọng
 
 - **Nghiêm trọng:** 0
 - **Trung bình:** 0
-- **Nhẹ:** 1 — Ở khổ `1280 px`, trong hàng 5 ô **Điểm chi tiết**, nhãn *"Chính xác"* xuống 2 dòng còn 4 nhãn kia 1 dòng nên số điểm `68` nằm thấp hơn nhẹ so với 4 ô còn lại (có thể thêm `justify-between` nếu muốn căn đáy đều, không ảnh hưởng chức năng).
+- **Nhẹ:** 0 (lệch căn đáy 5 ô điểm chi tiết ở `1280 px` và dấu `·` lẻ ở dòng metadata từ vòng trước đã được khắc phục và xác minh lại).
