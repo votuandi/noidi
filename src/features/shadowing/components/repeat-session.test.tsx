@@ -554,4 +554,57 @@ describe("RepeatSession & createRepeatController", () => {
     controller.openCompare();
     expect(controller.getState().compareOpen).toBe(true);
   });
+
+  it("có attemptId ở chế độ học (không có ở preview) và clearCountdown dừng tự chuyển câu khi mở báo chấm sai", async () => {
+    vi.useFakeTimers();
+    const { controller, assessMock, getLastClipOpts, getLastStartOpts } = makeHarness({
+      mode: "learner",
+    });
+
+    assessMock.mockResolvedValueOnce({
+      ...makeResult(86),
+      attemptId: "11111111-1111-4111-8111-111111111111",
+    });
+
+    controller.startCurrent();
+    getLastClipOpts()?.onEnded?.();
+    await flushMicrotasks();
+
+    getLastStartOpts()?.onAutoStop?.({
+      wavBytes: new Uint8Array([1, 2, 3]),
+      blob: new Blob([new Uint8Array([1, 2, 3])], { type: "audio/wav" }),
+      durationMs: 1200,
+      hadSpeech: true,
+      stopReason: "silence",
+    });
+    await flushMicrotasks();
+
+    expect(controller.getState().lastResult?.attemptId).toBe(
+      "11111111-1111-4111-8111-111111111111",
+    );
+    expect(controller.getState().autoCountdownSec).toBe(2);
+
+    // Giả lập onOpen={controller.clearCountdown} khi bấm "Chấm sai?"
+    controller.clearCountdown();
+    expect(controller.getState().autoCountdownSec).toBeNull();
+
+    vi.advanceTimersByTime(3000);
+    expect(controller.getState().index).toBe(0);
+
+    // Chế độ preview không trả attemptId -> ẩn nút Chấm sai?
+    const previewHarness = makeHarness({ mode: "preview" });
+    previewHarness.assessMock.mockResolvedValueOnce(makeResult(82));
+    previewHarness.controller.startCurrent();
+    previewHarness.getLastClipOpts()?.onEnded?.();
+    await flushMicrotasks();
+    previewHarness.getLastStartOpts()?.onAutoStop?.({
+      wavBytes: new Uint8Array([4, 5]),
+      blob: new Blob([new Uint8Array([4, 5])], { type: "audio/wav" }),
+      durationMs: 1000,
+      hadSpeech: true,
+      stopReason: "silence",
+    });
+    await flushMicrotasks();
+    expect(previewHarness.controller.getState().lastResult?.attemptId).toBeUndefined();
+  });
 });
