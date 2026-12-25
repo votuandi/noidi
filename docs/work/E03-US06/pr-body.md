@@ -8,8 +8,8 @@ Thêm chế độ **Nghe khi di chuyển** (`/commute`) giúp người học ngh
 
 ### Tiêu chí chấp nhận
 
-- [x] Hiển thị tên bài và điều khiển trên màn hình khóa qua Media Session API trên Android Chrome và iOS Safari — `src/features/commute/media-session.ts`, `media-session.test.ts`.
-- [x] Phát tiếp khi khóa màn hình (với PWA đã cài và trình duyệt thường) — 1 `<audio playsInline preload="auto">` không unmount khi đổi bài, chuyển bài qua `ended`, canh câu qua `timeupdate` (`src/features/commute/components/commute-player.tsx`, `commute-player.test.tsx`).
+- [ ] (code xong, chờ thử trên máy thật) Hiển thị tên bài và điều khiển trên màn hình khóa qua Media Session API trên Android Chrome và iOS Safari — `src/features/commute/media-session.ts`, `media-session.test.ts`.
+- [ ] (code xong, chờ thử trên máy thật) Phát tiếp khi khóa màn hình (với PWA đã cài và trình duyệt thường) — 1 `<audio playsInline preload="auto">` không unmount khi đổi bài, chuyển bài qua `ended`, canh câu qua `timeupdate` (`src/features/commute/components/commute-player.tsx`, `commute-player.test.tsx`).
 - [x] Tùy chọn "lặp mỗi câu 2 lần" và khoảng lặng giữa các câu để nhẩm theo — `src/features/commute/engine.ts`, `engine.test.ts`, `commute-player.tsx`.
 - [x] Phút nghe ở chế độ này được tính vào mục tiêu ngày — `db/migrations/20261220120000_commute_listening.sql`, `db/tests/21_commute_listening.test.sql`, `POST /api/commute/activity` (`route.test.ts`), ô thống kê 7 ngày trên `/admin/dashboard`.
 
@@ -39,9 +39,11 @@ node scripts/agents/verify.mjs
 ### Trước khi merge
 
 - [ ] Đã xem link preview
-- [ ] Review đạt (PR đã bỏ nháp) — không merge PR nháp
+- [x] Review đạt (PR đã bỏ nháp) — không merge PR nháp
 - [ ] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
 
 ### Review
 
-Đang chờ review vòng 1.
+Đạt ở vòng 2 (`review.md`): sửa hết major và minor vòng 1. Các mục #7, #8, #10 của vòng 2 đã sửa sau khi duyệt, chưa review lại. Còn mở #9 (minor): chưa có test tự động cho trần 14400 giây/ngày, mới kiểm bằng tay trên Postgres local.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
