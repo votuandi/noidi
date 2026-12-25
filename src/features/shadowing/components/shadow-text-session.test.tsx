@@ -85,6 +85,8 @@ function makeHarness(overrides?: {
   speakerLocked?: boolean;
   micCheckedGood?: boolean;
   mode?: "learner" | "preview";
+  variant?: "text" | "blind";
+  peekDurationMs?: number;
 }) {
   const passages = resolveShadowPassages(SEGMENTS, [["s1", "s2"], ["s3"]]);
   const recorded = makeRecordedWav();
@@ -108,12 +110,14 @@ function makeHarness(overrides?: {
 
   const playCue = vi.fn();
   const onTrack = vi.fn();
+  const onPassedShadowText = vi.fn();
   const states: ShadowTextState[] = [];
 
   const controller = createShadowTextController({
     lessonSlug: LESSON.slug,
     version: 2,
     mode: overrides?.mode ?? "learner",
+    variant: overrides?.variant ?? "text",
     passages,
     speakerLocked: overrides?.speakerLocked ?? false,
     micCheckedGood: overrides?.micCheckedGood ?? true,
@@ -123,12 +127,24 @@ function makeHarness(overrides?: {
     audio,
     playCue,
     onTrack,
+    onPassedShadowText,
     countdownStepMs: 10,
     tailWaitMs: 10,
+    peekDurationMs: overrides?.peekDurationMs,
     onStateChange: (s) => states.push(s),
   });
 
-  return { controller, recorder, audio, adapter, playCue, onTrack, states, passages };
+  return {
+    controller,
+    recorder,
+    audio,
+    adapter,
+    playCue,
+    onTrack,
+    onPassedShadowText,
+    states,
+    passages,
+  };
 }
 
 describe("ShadowTextSession UI & controller", () => {
@@ -407,5 +423,132 @@ describe("ShadowTextSession UI & controller", () => {
     await h.controller.startPassage();
     expect(h.controller.getState().phase).toBe("ready");
     expect(h.recorder.start).toHaveBeenCalledTimes(1);
+  });
+
+  it("variant=blind: hides transcript by default, peeks for exactly 3s without double-counting, and sends mode=shadow_blind with peekCount", async () => {
+    const blindHtml = renderToStaticMarkup(
+      <ShadowTextSession
+        lesson={LESSON}
+        version={1}
+        mode="learner"
+        variant="blind"
+        audioUrl={LESSON.audioUrl}
+        speakerLocked={false}
+        micCheckedGood={true}
+        onExit={() => undefined}
+      />,
+    );
+    expect(blindHtml).toContain(shadowingCopy.shadowBlind.title);
+    expect(blindHtml).toContain(shadowingCopy.shadowBlind.hiddenTitle);
+    expect(blindHtml).toContain(shadowingCopy.shadowBlind.peekBadge(0));
+    expect(blindHtml).not.toContain("Good morning everyone.");
+
+    const h = makeHarness({ variant: "blind", peekDurationMs: 3_000 });
+
+    // triggerPeek ignored outside shadowing phase
+    h.controller.triggerPeek();
+    expect(h.controller.getState().isPeeking).toBe(false);
+    expect(h.controller.getState().peekCount).toBe(0);
+
+    const startP = h.controller.startPassage();
+    await vi.advanceTimersByTimeAsync(35);
+    await startP;
+    expect(h.controller.getState().phase).toBe("shadowing");
+
+    // First peek: opens for 3s, counts down 3 -> 2 -> 1 -> 0 (hidden)
+    h.controller.triggerPeek();
+    expect(h.controller.getState().isPeeking).toBe(true);
+    expect(h.controller.getState().peekRemainingSec).toBe(3);
+    expect(h.controller.getState().peekCount).toBe(1);
+
+    // Calling triggerPeek again during 3s window must not double-count
+    h.controller.triggerPeek();
+    expect(h.controller.getState().peekCount).toBe(1);
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(h.controller.getState().isPeeking).toBe(true);
+    expect(h.controller.getState().peekRemainingSec).toBe(2);
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(h.controller.getState().isPeeking).toBe(true);
+    expect(h.controller.getState().peekRemainingSec).toBe(1);
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(h.controller.getState().isPeeking).toBe(false);
+    expect(h.controller.getState().peekRemainingSec).toBe(0);
+
+    // Second peek allowed after 3s ends
+    h.controller.triggerPeek();
+    expect(h.controller.getState().peekCount).toBe(2);
+    expect(h.controller.getState().totalPeeks).toBe(2);
+
+    const stopP = h.controller.stopAndScore();
+    await vi.advanceTimersByTimeAsync(15);
+    await stopP;
+
+    expect(h.controller.getState().isPeeking).toBe(false);
+    expect(h.controller.getState().currentResult?.peekCount).toBe(2);
+    expect(h.adapter.assess).toHaveBeenCalledWith(
+      expect.any(Uint8Array),
+      "Good morning everyone. Let's review the schedule.",
+      "en-US",
+      expect.objectContaining({
+        mode: "shadow_blind",
+        persist: expect.objectContaining({
+          mode: "shadow_blind",
+          peekCount: 2,
+        }),
+      }),
+    );
+  });
+
+  it("variant=blind: cancel() and dispose() clear peek timer cleanly without late state emissions", async () => {
+    const hCancel = makeHarness({ variant: "blind", peekDurationMs: 3_000 });
+    const start1 = hCancel.controller.startPassage();
+    await vi.advanceTimersByTimeAsync(35);
+    await start1;
+
+    hCancel.controller.triggerPeek();
+    expect(hCancel.controller.getState().isPeeking).toBe(true);
+    hCancel.controller.cancel();
+    expect(hCancel.controller.getState().isPeeking).toBe(false);
+    const statesAfterCancel = hCancel.states.length;
+
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(hCancel.states.length).toBe(statesAfterCancel);
+
+    const hDispose = makeHarness({ variant: "blind", peekDurationMs: 3_000 });
+    const start2 = hDispose.controller.startPassage();
+    await vi.advanceTimersByTimeAsync(35);
+    await start2;
+
+    hDispose.controller.triggerPeek();
+    hDispose.controller.dispose();
+    const statesAfterDispose = hDispose.states.length;
+
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(hDispose.states.length).toBe(statesAfterDispose);
+  });
+
+  it("variant=text: invokes onPassedShadowText only when overall >= 75", async () => {
+    const hFail = makeHarness({ variant: "text" });
+    (hFail.adapter.assess as ReturnType<typeof vi.fn>).mockResolvedValueOnce(makeAssessment(70));
+    const s1 = hFail.controller.startPassage();
+    await vi.advanceTimersByTimeAsync(35);
+    await s1;
+    const e1 = hFail.controller.stopAndScore();
+    await vi.advanceTimersByTimeAsync(15);
+    await e1;
+    expect(hFail.onPassedShadowText).not.toHaveBeenCalled();
+
+    const hPass = makeHarness({ variant: "text" });
+    (hPass.adapter.assess as ReturnType<typeof vi.fn>).mockResolvedValueOnce(makeAssessment(78));
+    const s2 = hPass.controller.startPassage();
+    await vi.advanceTimersByTimeAsync(35);
+    await s2;
+    const e2 = hPass.controller.stopAndScore();
+    await vi.advanceTimersByTimeAsync(15);
+    await e2;
+    expect(hPass.onPassedShadowText).toHaveBeenCalledTimes(1);
   });
 });

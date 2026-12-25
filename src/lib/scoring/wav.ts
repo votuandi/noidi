@@ -1,4 +1,4 @@
-import { ScoringError } from "./types";
+import { ScoringError, type AssessMode } from "./types";
 
 export const TARGET_WAV_SAMPLE_RATE = 16_000;
 export const TARGET_WAV_CHANNELS = 1;
@@ -8,6 +8,41 @@ export const TARGET_WAV_BYTES_PER_SECOND =
 
 export const MAX_ASSESS_WAV_BYTES = 2 * 1024 * 1024;
 export const MAX_ASSESS_AUDIO_SECONDS = 30;
+
+export interface ModeAudioLimits {
+  maxSeconds: number;
+  maxBytes: number;
+  maxReferenceTextLen: number;
+  timeoutMs: number;
+}
+
+export function getModeAudioLimits(mode?: AssessMode): ModeAudioLimits {
+  switch (mode) {
+    case "shadow_text":
+    case "shadow_blind":
+      return {
+        maxSeconds: 45,
+        maxBytes: 2 * 1024 * 1024,
+        maxReferenceTextLen: 1_200,
+        timeoutMs: 15_000,
+      };
+    case "shadow_passage":
+      return {
+        maxSeconds: 180,
+        maxBytes: 6 * 1024 * 1024,
+        maxReferenceTextLen: 4_000,
+        timeoutMs: 30_000,
+      };
+    case "repeat":
+    default:
+      return {
+        maxSeconds: MAX_ASSESS_AUDIO_SECONDS,
+        maxBytes: MAX_ASSESS_WAV_BYTES,
+        maxReferenceTextLen: 500,
+        timeoutMs: 8_000,
+      };
+  }
+}
 
 export interface WavInfo {
   sampleRate: number;

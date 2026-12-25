@@ -147,6 +147,7 @@ export type Database = {
       created_at: string;
       updated_at: string;
       recording_retention_days: number;
+      shadow_blind_require_pass: boolean;
     };
     score_report: {
       id: string;

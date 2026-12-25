@@ -56,7 +56,7 @@ import type {
 import { track } from "@/lib/analytics/track";
 import { createActiveTimer } from "@/lib/analytics/active-timer";
 import type { CefrLevel, SpeechColorThresholds } from "@/lib/scoring/thresholds";
-import type { SavedRecordingPair } from "@/lib/scoring/types";
+import type { SavedRecordingPair, ShadowFullHistory } from "@/lib/scoring/types";
 import {
   currentPass,
   initialView,
@@ -108,6 +108,9 @@ export function LessonFlow({
   speechThresholds,
   initialPreviousScores,
   initialSavedRecordings,
+  hasPassedShadowText = false,
+  shadowBlindRequirePass = true,
+  shadowFullHistory = null,
   shadowing,
   pass2Player,
 }: {
@@ -137,6 +140,9 @@ export function LessonFlow({
   speechThresholds?: SpeechColorThresholds;
   initialPreviousScores?: Record<string, number>;
   initialSavedRecordings?: Record<string, SavedRecordingPair>;
+  hasPassedShadowText?: boolean;
+  shadowBlindRequirePass?: boolean;
+  shadowFullHistory?: ShadowFullHistory | null;
   shadowing?: ReactNode;
   pass2Player?: ReactNode;
 }) {
@@ -631,6 +637,9 @@ export function LessonFlow({
                 speechThresholds={speechThresholds}
                 initialPreviousScores={initialPreviousScores}
                 initialSavedRecordings={initialSavedRecordings}
+                initialHasPassedShadowText={hasPassedShadowText}
+                shadowBlindRequirePass={shadowBlindRequirePass}
+                initialShadowFullHistory={shadowFullHistory}
               />
             )}
             {mode === "learner" ? (

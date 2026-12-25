@@ -1,22 +1,25 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { Lock, Play, Square } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { shadowingCopy as copy } from "@/content/shadowing";
-import { testsCopy } from "@/content/tests";
-import { StateNotice } from "@/features/admin/components/state-notice";
-import type { PlayerLesson } from "@/features/player/controls";
-import type { MissedSentenceView } from "@/features/tests/results";
-import { useClipPlayer } from "@/features/vocab/use-clip-player";
-import type { CefrLevel, SpeechColorThresholds } from "@/lib/scoring/thresholds";
-import type { SavedRecordingPair } from "@/lib/scoring/types";
+import { Button } from "../../../components/ui/button";
+import { shadowingCopy as copy } from "../../../content/shadowing";
+import { testsCopy } from "../../../content/tests";
+import { StateNotice } from "../../admin/components/state-notice";
+import type { PlayerLesson } from "../../player/controls";
+import type { MissedSentenceView } from "../../tests/results";
+import { useClipPlayer } from "../../vocab/use-clip-player";
+import type { CefrLevel, SpeechColorThresholds } from "../../../lib/scoring/thresholds";
+import type { SavedRecordingPair, ShadowFullHistory } from "../../../lib/scoring/types";
 import { buildPracticePlan } from "../chunks";
 import { SHADOW_MODES, modeAvailability } from "../mic-check";
+import { canAccessShadowBlind } from "../passages";
 import { buildRepeatQueue } from "../queue";
 import { useMicCheck } from "../use-mic-check";
 import { MicCheckPanel } from "./mic-check-panel";
 import { RepeatSession } from "./repeat-session";
+import { ShadowFullSession } from "./shadow-full-session";
 import { ShadowTextSession } from "./shadow-text-session";
 
 export function ShadowingStep({
@@ -31,6 +34,9 @@ export function ShadowingStep({
   speechThresholds,
   initialPreviousScores,
   initialSavedRecordings,
+  initialHasPassedShadowText = false,
+  shadowBlindRequirePass = true,
+  initialShadowFullHistory = null,
 }: {
   lesson?: PlayerLesson;
   version?: number | null;
@@ -43,6 +49,9 @@ export function ShadowingStep({
   speechThresholds?: SpeechColorThresholds;
   initialPreviousScores?: Record<string, number>;
   initialSavedRecordings?: Record<string, SavedRecordingPair>;
+  initialHasPassedShadowText?: boolean;
+  shadowBlindRequirePass?: boolean;
+  initialShadowFullHistory?: ShadowFullHistory | null;
 }) {
   const { phase, result, level, start } = useMicCheck();
   const availability = modeAvailability(phase === "done" ? result : null);
@@ -50,7 +59,13 @@ export function ShadowingStep({
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const clip = useClipPlayer(audioRef);
   const prioritized = prioritySegments.slice(0, 5);
-  const [activeMode, setActiveMode] = useState<"none" | "repeat" | "shadowText">("none");
+  const [activeMode, setActiveMode] = useState<
+    "none" | "repeat" | "shadowText" | "shadowBlind" | "shadowFull"
+  >("none");
+  const [hasPassedShadowText, setHasPassedShadowText] = useState(initialHasPassedShadowText);
+  const [shadowFullHistory, setShadowFullHistory] = useState<ShadowFullHistory | null>(
+    initialShadowFullHistory,
+  );
 
   const effectiveAudioUrl = audioUrl ?? lesson?.audioUrl ?? null;
   const repeatItems = useMemo(() => {
@@ -63,10 +78,17 @@ export function ShadowingStep({
     return buildPracticePlan(queue);
   }, [lesson, prioritySegments, shadowSegmentIds]);
 
+  const hasLessonMedia = Boolean(lesson && lesson.segments.length > 0 && effectiveAudioUrl !== null);
   const canStartRepeat = repeatItems.length > 0 && effectiveAudioUrl !== null;
-  const canStartShadowText =
-    Boolean(lesson && lesson.segments.length > 0 && effectiveAudioUrl !== null) &&
-    !availability.shadowText.locked;
+  const canStartShadowText = hasLessonMedia && !availability.shadowText.locked;
+  const shadowBlindAccess = canAccessShadowBlind({
+    speakerLocked: availability.shadowBlind.locked,
+    mode,
+    requirePass: shadowBlindRequirePass,
+    hasPassedShadowText,
+  });
+  const canStartShadowBlind = hasLessonMedia && shadowBlindAccess.allowed;
+  const canStartShadowFull = hasLessonMedia && !availability.shadowFull.locked;
   const micCheckedGood = phase === "done" && result?.label === "good";
 
   return (
@@ -101,12 +123,50 @@ export function ShadowingStep({
           lesson={lesson}
           version={version}
           mode={mode}
+          variant="text"
           audioUrl={effectiveAudioUrl}
           shadowPassages={shadowPassages}
           speakerLocked={availability.shadowText.locked}
           micCheckedGood={micCheckedGood}
           learnerLevel={learnerLevel}
           speechThresholds={speechThresholds}
+          onPassedShadowText={() => setHasPassedShadowText(true)}
+          onExit={() => setActiveMode("none")}
+          onRecheckMic={() => {
+            setActiveMode("none");
+            void start();
+          }}
+        />
+      ) : activeMode === "shadowBlind" && lesson ? (
+        <ShadowTextSession
+          lesson={lesson}
+          version={version}
+          mode={mode}
+          variant="blind"
+          audioUrl={effectiveAudioUrl}
+          shadowPassages={shadowPassages}
+          speakerLocked={availability.shadowBlind.locked}
+          micCheckedGood={micCheckedGood}
+          learnerLevel={learnerLevel}
+          speechThresholds={speechThresholds}
+          onExit={() => setActiveMode("none")}
+          onRecheckMic={() => {
+            setActiveMode("none");
+            void start();
+          }}
+        />
+      ) : activeMode === "shadowFull" && lesson ? (
+        <ShadowFullSession
+          lesson={lesson}
+          version={version}
+          mode={mode}
+          audioUrl={effectiveAudioUrl}
+          speakerLocked={availability.shadowFull.locked}
+          micCheckedGood={micCheckedGood}
+          learnerLevel={learnerLevel}
+          speechThresholds={speechThresholds}
+          initialHistory={shadowFullHistory}
+          onHistoryChange={setShadowFullHistory}
           onExit={() => setActiveMode("none")}
           onRecheckMic={() => {
             setActiveMode("none");
@@ -179,6 +239,17 @@ export function ShadowingStep({
               >
                 <p className="font-semibold text-ink">{copy.modes[shadowMode].title}</p>
                 <p className="text-sm text-ink-soft">{copy.modes[shadowMode].description}</p>
+
+                {shadowMode === "shadowFull" && shadowFullHistory ? (
+                  <p className="text-xs text-ink-soft tabular-nums">
+                    {copy.shadowFull.historyHint(
+                      shadowFullHistory.firstScore,
+                      shadowFullHistory.bestScore,
+                      shadowFullHistory.attemptCount,
+                    )}
+                  </p>
+                ) : null}
+
                 {shadowMode === "repeat" ? (
                   <div className="mt-auto pt-1">
                     <Button
@@ -205,16 +276,56 @@ export function ShadowingStep({
                       {copy.shadowText.start}
                     </Button>
                   </div>
-                ) : (
-                  <span
-                    className={`mt-auto inline-flex items-center gap-1 self-start rounded-full px-3 py-1 text-xs font-semibold ${
-                      availability[shadowMode].locked ? "bg-bad/10 text-ink" : "bg-mist text-ink"
-                    }`}
-                  >
-                    {availability[shadowMode].locked ? (
+                ) : shadowMode === "shadowBlind" ? (
+                  shadowBlindAccess.reason === "speaker" ? (
+                    <span className="mt-auto inline-flex items-center gap-1 self-start rounded-full bg-bad/10 px-3 py-1 text-xs font-semibold text-ink">
                       <Lock aria-hidden className="size-3.5 text-bad" />
-                    ) : null}
-                    {availability[shadowMode].locked ? copy.locked : copy.soon}
+                      {copy.locked}
+                    </span>
+                  ) : shadowBlindAccess.reason === "need_shadow_text" ? (
+                    <div className="mt-auto flex flex-col items-start gap-1 pt-1">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-warn/15 px-3 py-1 text-xs font-semibold text-ink">
+                        <Lock aria-hidden className="size-3.5 text-warn" />
+                        {copy.shadowBlind.lockedNeedPass}
+                      </span>
+                      <Link
+                        href="/settings"
+                        className="inline-flex min-h-11 items-center text-xs font-semibold text-azure underline-offset-2 hover:underline"
+                      >
+                        {copy.shadowBlind.unlockSettingsLink}
+                      </Link>
+                    </div>
+                  ) : (
+                    <div className="mt-auto pt-1">
+                      <Button
+                        tone="blue"
+                        disabled={!canStartShadowBlind}
+                        onClick={() => {
+                          clip.stop();
+                          setActiveMode("shadowBlind");
+                        }}
+                      >
+                        {copy.shadowText.start}
+                      </Button>
+                    </div>
+                  )
+                ) : shadowMode === "shadowFull" && !availability.shadowFull.locked ? (
+                  <div className="mt-auto pt-1">
+                    <Button
+                      tone="blue"
+                      disabled={!canStartShadowFull}
+                      onClick={() => {
+                        clip.stop();
+                        setActiveMode("shadowFull");
+                      }}
+                    >
+                      {copy.shadowText.start}
+                    </Button>
+                  </div>
+                ) : (
+                  <span className="mt-auto inline-flex items-center gap-1 self-start rounded-full bg-bad/10 px-3 py-1 text-xs font-semibold text-ink">
+                    <Lock aria-hidden className="size-3.5 text-bad" />
+                    {copy.locked}
                   </span>
                 )}
               </li>

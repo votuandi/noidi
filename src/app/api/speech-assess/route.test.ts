@@ -373,7 +373,7 @@ describe("POST /api/speech-assess", () => {
     const [, refTextArg, localeArg, optsArg] = assessMock.mock.calls[0];
     expect(refTextArg).toBe("Hello world");
     expect(localeArg).toBe("en-US");
-    expect(optsArg).toEqual({ timeoutMs: 8000 });
+    expect(optsArg).toEqual({ mode: "repeat", timeoutMs: 8000 });
 
     // Đảm bảo insert speech_attempt dùng đúng điểm từ server (88, 90, 86, 100, 85), không phải 100 giả từ client
     expect(insertCalls).toHaveLength(1);
@@ -900,7 +900,7 @@ describe("POST /api/speech-assess", () => {
     expect(putObjectMock).not.toHaveBeenCalled();
 
     const [, , , optsArg] = assessMock.mock.calls[0];
-    expect(optsArg).toEqual({ timeoutMs: 15_000 });
+    expect(optsArg).toEqual({ mode: "shadow_text", timeoutMs: 15_000 });
 
     expect(insertCalls).toHaveLength(1);
     expect(insertCalls[0].params.slice(0, 6)).toEqual([
@@ -1052,5 +1052,308 @@ describe("POST /api/speech-assess", () => {
     expect(res.status).toBe(200);
     expect(insertCalls).toHaveLength(0);
     expect(putObjectMock).not.toHaveBeenCalled();
+  });
+
+  it("mode=shadow_blind: trả 403 locked trước khi gọi máy chấm khi chưa đạt shadow_text >= 75 và shadow_blind_require_pass=true", async () => {
+    withUserMock.mockImplementation(async (_user, fn) => {
+      const db = {
+        one: vi.fn(async (sql: string) => {
+          if (sql.includes("from public.lesson where slug")) {
+            return { id: "lesson-1", published: 1 };
+          }
+          if (sql.includes("from public.lesson_progress")) {
+            return null;
+          }
+          if (sql.includes("from public.lesson_content")) {
+            return {
+              payload: {
+                segments: [
+                  {
+                    id: "s1",
+                    speaker: "A",
+                    text: "Hello",
+                    startMs: 0,
+                    endMs: 2000,
+                    words: [{ t: "Hello", s: 0, e: 2000 }],
+                  },
+                  {
+                    id: "s2",
+                    speaker: "B",
+                    text: "World",
+                    startMs: 2000,
+                    endMs: 4000,
+                    words: [{ t: "World", s: 2000, e: 4000 }],
+                  },
+                ],
+              },
+            };
+          }
+          if (sql.includes("from public.profile")) {
+            return {
+              timezone: "Asia/Ho_Chi_Minh",
+              recording_retention_days: 30,
+              shadow_blind_require_pass: true,
+            };
+          }
+          if (sql.includes("mode = 'shadow_text'")) {
+            return { passed: false };
+          }
+          return null;
+        }),
+      };
+      return fn(db);
+    });
+
+    const res = await POST(
+      makeRequest({
+        token: validToken,
+        audio: makeWavBlob(10),
+        referenceText: "Hello World",
+        extra: {
+          persist: "1",
+          mode: "shadow_blind",
+          lessonSlug: "daily-standup",
+          segmentId: "s1",
+          passageSegmentIds: JSON.stringify(["s1", "s2"]),
+          passageIndex: "0",
+          speed: "0.75",
+          peekCount: "2",
+        },
+      }),
+    );
+
+    expect(res.status).toBe(403);
+    const body = await res.json();
+    expect(body.code).toBe("locked");
+    expect(assessMock).not.toHaveBeenCalled();
+  });
+
+  it("mode=shadow_blind: validate peekCount trả 400 nếu âm, không nguyên hoặc > 100", async () => {
+    for (const bad of ["-1", "1.5", "101", "abc"]) {
+      const res = await POST(
+        makeRequest({
+          token: validToken,
+          audio: makeWavBlob(5),
+          referenceText: "Hello",
+          extra: {
+            persist: "0",
+            mode: "shadow_blind",
+            peekCount: bad,
+          },
+        }),
+      );
+      expect(res.status).toBe(400);
+    }
+    expect(assessMock).not.toHaveBeenCalled();
+  });
+
+  it("mode=shadow_blind: cho qua khi shadow_blind_require_pass=false và lưu raw.peekCount không lưu audio", async () => {
+    getActiveSpeechConfigMock.mockResolvedValue({ provider: "fake", dailyLimitSeconds: 600 });
+    getUserSpeechQuotaMock.mockResolvedValue({
+      usedSeconds: 10,
+      dailyLimitSeconds: 600,
+      remainingSeconds: 590,
+      exceeded: false,
+    });
+
+    let insertedParams: unknown[] | null = null;
+    withUserMock.mockImplementation(async (_user, fn) => {
+      const db = {
+        one: vi.fn(async (sql: string, params?: unknown[]) => {
+          if (sql.includes("from public.lesson where slug")) {
+            return { id: "lesson-1", published: 1 };
+          }
+          if (sql.includes("from public.lesson_progress")) {
+            return null;
+          }
+          if (sql.includes("from public.lesson_content")) {
+            return {
+              payload: {
+                segments: [
+                  {
+                    id: "s1",
+                    speaker: "A",
+                    text: "Hello",
+                    startMs: 0,
+                    endMs: 2000,
+                    words: [{ t: "Hello", s: 0, e: 2000 }],
+                  },
+                  {
+                    id: "s2",
+                    speaker: "B",
+                    text: "World",
+                    startMs: 2000,
+                    endMs: 4000,
+                    words: [{ t: "World", s: 2000, e: 4000 }],
+                  },
+                ],
+              },
+            };
+          }
+          if (sql.includes("from public.profile")) {
+            return {
+              timezone: "Asia/Ho_Chi_Minh",
+              recording_retention_days: 30,
+              shadow_blind_require_pass: false,
+            };
+          }
+          if (sql.includes("insert into public.speech_attempt")) {
+            insertedParams = params ?? null;
+            return { id: "attempt-blind-1" };
+          }
+          return null;
+        }),
+      };
+      return fn(db);
+    });
+
+    const res = await POST(
+      makeRequest({
+        token: validToken,
+        audio: makeWavBlob(12),
+        referenceText: "Hello World",
+        extra: {
+          persist: "1",
+          mode: "shadow_blind",
+          lessonSlug: "daily-standup",
+          segmentId: "s1",
+          passageSegmentIds: JSON.stringify(["s1", "s2"]),
+          passageIndex: "0",
+          speed: "0.9",
+          peekCount: "3",
+        },
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.attemptId).toBe("attempt-blind-1");
+    expect(putObjectMock).not.toHaveBeenCalled();
+    expect(insertedParams).not.toBeNull();
+    expect(insertedParams![3]).toBe("shadow_blind");
+    expect(insertedParams![4]).toBeNull();
+    const rawJson = JSON.parse(String(insertedParams![12]));
+    expect(rawJson.peekCount).toBe(3);
+  });
+
+  it("mode=shadow_passage: chấp nhận WAV 90s, từ chối > 180s, lưu 1 bản ghi và trả shadowFullComparison", async () => {
+    getActiveSpeechConfigMock.mockResolvedValue({ provider: "fake", dailyLimitSeconds: 600 });
+    getUserSpeechQuotaMock.mockResolvedValue({
+      usedSeconds: 10,
+      dailyLimitSeconds: 600,
+      remainingSeconds: 590,
+      exceeded: false,
+    });
+    assessMock.mockResolvedValueOnce({
+      provider: "fake",
+      referenceText: "Hello World",
+      locale: "en-US",
+      overall: 88,
+      accuracy: 89,
+      fluency: 87,
+      completeness: 90,
+      prosody: 85,
+      words: [],
+      latencyMs: 250,
+      audioSeconds: 90,
+    });
+
+    let insertCount = 0;
+    let insertedMode = "";
+    withUserMock.mockImplementation(async (_user, fn) => {
+      const db = {
+        one: vi.fn(async (sql: string, params?: unknown[]) => {
+          if (sql.includes("from public.lesson where slug")) {
+            return { id: "lesson-1", published: 1 };
+          }
+          if (sql.includes("from public.lesson_progress")) {
+            return null;
+          }
+          if (sql.includes("from public.lesson_content")) {
+            return {
+              payload: {
+                segments: [
+                  {
+                    id: "s1",
+                    speaker: "A",
+                    text: "Hello",
+                    startMs: 0,
+                    endMs: 45000,
+                    words: [{ t: "Hello", s: 0, e: 45000 }],
+                  },
+                  {
+                    id: "s2",
+                    speaker: "B",
+                    text: "World",
+                    startMs: 45000,
+                    endMs: 90000,
+                    words: [{ t: "World", s: 45000, e: 90000 }],
+                  },
+                ],
+              },
+            };
+          }
+          if (sql.includes("from public.profile")) {
+            return { timezone: "Asia/Ho_Chi_Minh", recording_retention_days: 30 };
+          }
+          if (sql.includes("insert into public.speech_attempt")) {
+            insertCount += 1;
+            insertedMode = String(params?.[3] ?? "");
+            return { id: "attempt-full-3" };
+          }
+          return null;
+        }),
+        query: vi.fn(async (sql: string) => {
+          if (sql.includes("mode = 'shadow_passage'")) {
+            return [{ overall: 72 }, { overall: 82 }];
+          }
+          return [];
+        }),
+      };
+      return fn(db);
+    });
+
+    const res = await POST(
+      makeRequest({
+        token: validToken,
+        audio: makeWavBlob(90),
+        referenceText: "Hello World",
+        extra: {
+          persist: "1",
+          mode: "shadow_passage",
+          lessonSlug: "daily-standup",
+          segmentId: "s1",
+          passageSegmentIds: JSON.stringify(["s1", "s2"]),
+          speed: "1",
+        },
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(insertCount).toBe(1);
+    expect(insertedMode).toBe("shadow_passage");
+    expect(putObjectMock).not.toHaveBeenCalled();
+    expect(body.shadowFullComparison).toEqual({
+      firstScore: 72,
+      bestScore: 88,
+      previousBestScore: 82,
+      attemptCount: 3,
+      deltaFromFirst: 16,
+      deltaFromBest: 6,
+      isNewBest: true,
+    });
+    expect(body.result.shadowFullComparison).toEqual(body.shadowFullComparison);
+
+    // WAV > 180s -> 400
+    const tooLongRes = await POST(
+      makeRequest({
+        token: validToken,
+        audio: makeWavBlob(181),
+        referenceText: "Hello World",
+        extra: { persist: "0", mode: "shadow_passage" },
+      }),
+    );
+    expect(tooLongRes.status).toBe(400);
   });
 });
