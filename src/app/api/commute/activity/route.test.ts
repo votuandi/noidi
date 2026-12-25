@@ -68,11 +68,9 @@ describe("POST /api/commute/activity", () => {
     expect(mock.withUser).not.toHaveBeenCalled();
   });
 
-  it("accumulates 40s then 30s into 1 whole commute minute", async () => {
-    // Lần 1: chưa có dòng nào, gửi 40s -> 0 phút, 40s
+  it("uses atomic upsert with 14400s daily cap and accumulates 40s then 30s into 1 minute", async () => {
     mock.one
       .mockResolvedValueOnce({ timezone: "Asia/Ho_Chi_Minh", daily_minutes: 20 })
-      .mockResolvedValueOnce(null)
       .mockResolvedValueOnce({ minutes: 0, commute_minutes: 0, commute_seconds: 40 });
 
     const res1 = await POST(makeRequest({ seconds: 40 }));
@@ -85,16 +83,14 @@ describe("POST /api/commute/activity", () => {
       dailyGoalMinutes: 20,
     });
     expect(mock.one).toHaveBeenNthCalledWith(
-      3,
-      expect.stringContaining("insert into public.daily_activity"),
-      ["user-1", expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), 0, 40],
+      2,
+      expect.stringContaining("on conflict (user_id, date) do update"),
+      ["user-1", expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), 40, 14400],
     );
 
-    // Lần 2: đã có 40s (và 5 phút học từ phần khác), gửi thêm 30s -> 70s -> deltaMinutes = 1
     mock.one.mockReset();
     mock.one
       .mockResolvedValueOnce({ timezone: "Asia/Ho_Chi_Minh", daily_minutes: 20 })
-      .mockResolvedValueOnce({ minutes: 5, commute_minutes: 0, commute_seconds: 40 })
       .mockResolvedValueOnce({ minutes: 6, commute_minutes: 1, commute_seconds: 70 });
 
     const res2 = await POST(makeRequest({ seconds: 30 }));
@@ -106,48 +102,30 @@ describe("POST /api/commute/activity", () => {
       dailyGoalMinutes: 20,
     });
     expect(mock.one).toHaveBeenNthCalledWith(
-      3,
-      expect.stringContaining("insert into public.daily_activity"),
-      ["user-1", expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), 1, 70],
+      2,
+      expect.stringContaining("least($4::integer, public.daily_activity.commute_seconds + $3::integer)"),
+      ["user-1", expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), 30, 14400],
     );
   });
 
-  it("caps daily commute seconds at 14400 seconds per day", async () => {
-    // Còn 20s nữa chạm trần 14400s, gửi 120s -> chỉ cộng 20s (lên 14400s, +1 phút)
+  it("defaults dailyGoalMinutes to 15 when profile is missing and passes 14400 cap", async () => {
     mock.one
-      .mockResolvedValueOnce({ timezone: "Asia/Ho_Chi_Minh", daily_minutes: 15 })
-      .mockResolvedValueOnce({ minutes: 245, commute_minutes: 239, commute_seconds: 14380 })
+      .mockResolvedValueOnce(null)
       .mockResolvedValueOnce({ minutes: 246, commute_minutes: 240, commute_seconds: 14400 });
 
-    const res1 = await POST(makeRequest({ seconds: 120 }));
-    expect(res1.status).toBe(200);
-    expect(await res1.json()).toEqual({
+    const res = await POST(makeRequest({ seconds: 120 }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
       minutes: 246,
       commuteMinutes: 240,
       commuteSeconds: 14400,
       dailyGoalMinutes: 15,
     });
     expect(mock.one).toHaveBeenNthCalledWith(
-      3,
+      2,
       expect.stringContaining("insert into public.daily_activity"),
-      ["user-1", expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), 1, 14400],
+      ["user-1", expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), 120, 14400],
     );
-
-    // Đã chạm trần 14400s -> không ghi thêm
-    mock.one.mockReset();
-    mock.one
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce({ minutes: 246, commute_minutes: 240, commute_seconds: 14400 });
-
-    const res2 = await POST(makeRequest({ seconds: 60 }));
-    expect(res2.status).toBe(200);
-    expect(await res2.json()).toEqual({
-      minutes: 246,
-      commuteMinutes: 240,
-      commuteSeconds: 14400,
-      dailyGoalMinutes: 15,
-    });
-    expect(mock.one).toHaveBeenCalledTimes(2);
   });
 
   it("hides internal database errors with 500", async () => {

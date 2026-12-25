@@ -97,18 +97,23 @@ export async function getCommutePlaylist(userId: string): Promise<CommutePlaylis
           [userId],
         ),
         db.query<LowShadowRow>(
-          `select distinct on (s.lesson_id, s.segment_id)
-                  l.id as lesson_id, l.slug, l.title, s.segment_id, s.overall,
-                  coalesce(c.media, l.media) as media, c.payload
-           from public.speech_attempt s
-           join public.lesson l on l.id = s.lesson_id
-           join public.lesson_content c
-             on c.lesson_id = l.id and c.version = coalesce(l.published_version, l.version)
-           where s.user_id = $1
-             and l.status = 'published'
-             and s.overall is not null
-             and s.overall < 75
-           order by s.lesson_id, s.segment_id, s.created_at desc
+          `select latest.lesson_id, latest.slug, latest.title, latest.segment_id,
+                  latest.overall, latest.media, latest.payload
+           from (
+             select distinct on (s.lesson_id, s.segment_id)
+                    l.id as lesson_id, l.slug, l.title, s.segment_id, s.overall,
+                    s.created_at, coalesce(c.media, l.media) as media, c.payload
+             from public.speech_attempt s
+             join public.lesson l on l.id = s.lesson_id
+             join public.lesson_content c
+               on c.lesson_id = l.id and c.version = coalesce(l.published_version, l.version)
+             where s.user_id = $1
+               and l.status = 'published'
+               and s.overall is not null
+             order by s.lesson_id, s.segment_id, s.created_at desc
+           ) latest
+           where latest.overall < 75
+           order by latest.created_at desc
            limit 16`,
           [userId],
         ),

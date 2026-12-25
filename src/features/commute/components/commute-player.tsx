@@ -16,12 +16,18 @@ import { commuteCopy } from "../../../content/commute";
 import {
   COMMUTE_GAPS,
   COMMUTE_SPEEDS,
+  createGapScheduler,
   decideSentenceStep,
   findSegmentIndexAt,
   type CommuteGapMs,
   type CommuteSpeed,
+  type GapScheduler,
 } from "../engine";
-import { clearMediaSession, syncMediaSession } from "../media-session";
+import {
+  clearMediaSession,
+  syncMediaSessionMetadataAndHandlers,
+  syncMediaSessionPosition,
+} from "../media-session";
 import type { CommuteDailyGoal, CommuteTrack } from "../playlist";
 
 export const COMMUTE_PREFS_KEY = "noidi:commute:v1";
@@ -112,6 +118,7 @@ export function CommutePlayer({ tracks, initialDailyGoal }: CommutePlayerProps) 
   const [isPlaying, setIsPlaying] = useState(false);
   const [inGap, setInGap] = useState(false);
   const [positionMs, setPositionMs] = useState(0);
+  const [positionSyncNonce, setPositionSyncNonce] = useState(0);
   const [audioError, setAudioError] = useState<string | null>(null);
   const [dailyGoal, setDailyGoal] = useState<CommuteDailyGoal>(initialDailyGoal);
   const rawPrefs = useSyncExternalStore(
@@ -130,10 +137,26 @@ export function CommutePlayer({ tracks, initialDailyGoal }: CommutePlayerProps) 
   const inGapRef = useRef(inGap);
   const activeSegIndexRef = useRef(0);
   const repeatCountRef = useRef(0);
-  const gapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const positionMsRef = useRef(0);
+  const gapSchedulerRef = useRef<GapScheduler | null>(null);
+  const pendingMetaCleanupRef = useRef<(() => void) | null>(null);
   const pendingSecondsRef = useRef(0);
   const lastAudioUrlRef = useRef<string | null>(null);
   const flushingRef = useRef(false);
+
+  const getGapScheduler = useCallback(() => {
+    if (!gapSchedulerRef.current) {
+      gapSchedulerRef.current = createGapScheduler();
+    }
+    return gapSchedulerRef.current;
+  }, []);
+
+  const clearPendingMeta = useCallback(() => {
+    if (pendingMetaCleanupRef.current) {
+      pendingMetaCleanupRef.current();
+      pendingMetaCleanupRef.current = null;
+    }
+  }, []);
 
   useEffect(() => {
     prefsRef.current = prefs;
@@ -158,10 +181,7 @@ export function CommutePlayer({ tracks, initialDailyGoal }: CommutePlayerProps) 
   }, []);
 
   const clearGapTimer = useCallback(() => {
-    if (gapTimerRef.current !== null) {
-      clearTimeout(gapTimerRef.current);
-      gapTimerRef.current = null;
-    }
+    gapSchedulerRef.current?.cancel();
     inGapRef.current = false;
     setInGap(false);
   }, []);
@@ -212,12 +232,15 @@ export function CommutePlayer({ tracks, initialDailyGoal }: CommutePlayerProps) 
       if (!target || !audio) return;
 
       clearGapTimer();
+      clearPendingMeta();
       setAudioError(null);
       setTrackIndex(nextIndex);
       trackIndexRef.current = nextIndex;
       activeSegIndexRef.current = 0;
       repeatCountRef.current = 0;
+      positionMsRef.current = 0;
       setPositionMs(0);
+      setPositionSyncNonce((n) => n + 1);
 
       const needChangeSrc = lastAudioUrlRef.current !== target.audioUrl;
       if (needChangeSrc) {
@@ -244,17 +267,21 @@ export function CommutePlayer({ tracks, initialDailyGoal }: CommutePlayerProps) 
         }
       };
 
-      if (needChangeSrc && audio.readyState < 1) {
+      if (audio.readyState < 1) {
         const onMeta = () => {
+          pendingMetaCleanupRef.current = null;
           audio.removeEventListener("loadedmetadata", onMeta);
           seekAndStart();
+        };
+        pendingMetaCleanupRef.current = () => {
+          audio.removeEventListener("loadedmetadata", onMeta);
         };
         audio.addEventListener("loadedmetadata", onMeta);
       } else {
         seekAndStart();
       }
     },
-    [clearGapTimer, tracks],
+    [clearGapTimer, clearPendingMeta, tracks],
   );
 
   // Nạp src ban đầu cho bài đầu tiên mà không tự phát
@@ -305,12 +332,13 @@ export function CommutePlayer({ tracks, initialDailyGoal }: CommutePlayerProps) 
   const handlePause = useCallback(() => {
     const audio = audioRef.current;
     clearGapTimer();
+    clearPendingMeta();
     if (audio && !audio.paused) {
       audio.pause();
     }
     setIsPlaying(false);
     flushListeningSeconds(false);
-  }, [clearGapTimer, flushListeningSeconds]);
+  }, [clearGapTimer, clearPendingMeta, flushListeningSeconds]);
 
   const handleTogglePlay = useCallback(() => {
     if (isPlayingRef.current || inGapRef.current) {
@@ -332,27 +360,38 @@ export function CommutePlayer({ tracks, initialDailyGoal }: CommutePlayerProps) 
     loadAndPlayTrack(nextIdx, isPlayingRef.current || inGapRef.current);
   }, [loadAndPlayTrack, tracks.length]);
 
+  // Tua trong khoảng lặng hủy timer phát tiếp, nên phải tự phát lại từ vị trí mới
+  const resumeAfterGapSeek = useCallback((audio: HTMLAudioElement) => {
+    audio.playbackRate = prefsRef.current.speed;
+    void audio.play().catch(() => setIsPlaying(false));
+  }, []);
+
   const seekRelative = useCallback(
     (deltaSeconds: number) => {
       const audio = audioRef.current;
       const track = tracks[trackIndexRef.current];
       if (!audio || !track) return;
 
+      const resumeAfterSeek = inGapRef.current && isPlayingRef.current;
       clearGapTimer();
       const targetMs = Math.min(
         Math.max(track.startMs, audio.currentTime * 1000 + deltaSeconds * 1000),
         Math.max(track.startMs, track.endMs - 100),
       );
       audio.currentTime = targetMs / 1000;
-      setPositionMs(Math.max(0, targetMs - track.startMs));
+      const relMs = Math.max(0, targetMs - track.startMs);
+      positionMsRef.current = relMs;
+      setPositionMs(relMs);
+      setPositionSyncNonce((n) => n + 1);
 
       const segIdx = findSegmentIndexAt(track.segments, targetMs);
       if (segIdx >= 0) {
         activeSegIndexRef.current = segIdx;
         repeatCountRef.current = 0;
       }
+      if (resumeAfterSeek) resumeAfterGapSeek(audio);
     },
-    [clearGapTimer, tracks],
+    [clearGapTimer, resumeAfterGapSeek, tracks],
   );
 
   const handleSliderChange = useCallback(
@@ -361,32 +400,38 @@ export function CommutePlayer({ tracks, initialDailyGoal }: CommutePlayerProps) 
       const track = tracks[trackIndexRef.current];
       if (!audio || !track) return;
 
+      const resumeAfterSeek = inGapRef.current && isPlayingRef.current;
       clearGapTimer();
       const clampedRel = Math.min(Math.max(0, relativeMs), track.durationMs);
       const absoluteMs = track.startMs + clampedRel;
       audio.currentTime = absoluteMs / 1000;
+      positionMsRef.current = clampedRel;
       setPositionMs(clampedRel);
+      setPositionSyncNonce((n) => n + 1);
 
       const segIdx = findSegmentIndexAt(track.segments, absoluteMs);
       if (segIdx >= 0) {
         activeSegIndexRef.current = segIdx;
         repeatCountRef.current = 0;
       }
+      if (resumeAfterSeek) resumeAfterGapSeek(audio);
     },
-    [clearGapTimer, tracks],
+    [clearGapTimer, resumeAfterGapSeek, tracks],
   );
 
   // Tiến bài tiếp khi kết thúc bài hiện tại
   const advanceAfterTrackEnd = useCallback(() => {
     clearGapTimer();
+    clearPendingMeta();
     const nextIdx = trackIndexRef.current + 1;
     if (nextIdx < tracks.length) {
       loadAndPlayTrack(nextIdx, true);
     } else {
+      audioRef.current?.pause();
       setIsPlaying(false);
       flushListeningSeconds(false);
     }
-  }, [clearGapTimer, flushListeningSeconds, loadAndPlayTrack, tracks.length]);
+  }, [clearGapTimer, clearPendingMeta, flushListeningSeconds, loadAndPlayTrack, tracks.length]);
 
   // Xử lý timeupdate: lặp mỗi câu 2 lần + khoảng lặng giữa câu
   const handleTimeUpdate = useCallback(() => {
@@ -395,7 +440,9 @@ export function CommutePlayer({ tracks, initialDailyGoal }: CommutePlayerProps) 
     if (!audio || !track || inGapRef.current) return;
 
     const currentMs = audio.currentTime * 1000;
-    setPositionMs(Math.min(Math.max(0, currentMs - track.startMs), track.durationMs));
+    const relMs = Math.min(Math.max(0, currentMs - track.startMs), track.durationMs);
+    positionMsRef.current = relMs;
+    setPositionMs(relMs);
 
     if (audio.paused) return;
 
@@ -426,15 +473,14 @@ export function CommutePlayer({ tracks, initialDailyGoal }: CommutePlayerProps) 
         audio.pause();
         inGapRef.current = true;
         setInGap(true);
-        gapTimerRef.current = setTimeout(() => {
-          gapTimerRef.current = null;
+        getGapScheduler().schedule(decision.gapMs, () => {
           inGapRef.current = false;
           setInGap(false);
           if (!isPlayingRef.current) return;
           audio.currentTime = decision.seekToMs / 1000;
           audio.playbackRate = prefsRef.current.speed;
           void audio.play().catch(() => setIsPlaying(false));
-        }, decision.gapMs);
+        });
       } else {
         audio.currentTime = decision.seekToMs / 1000;
       }
@@ -447,15 +493,14 @@ export function CommutePlayer({ tracks, initialDailyGoal }: CommutePlayerProps) 
       setInGap(true);
       activeSegIndexRef.current = decision.nextSegmentIndex;
       repeatCountRef.current = 0;
-      gapTimerRef.current = setTimeout(() => {
-        gapTimerRef.current = null;
+      getGapScheduler().schedule(decision.gapMs, () => {
         inGapRef.current = false;
         setInGap(false);
         if (!isPlayingRef.current) return;
         audio.currentTime = decision.seekToMs / 1000;
         audio.playbackRate = prefsRef.current.speed;
         void audio.play().catch(() => setIsPlaying(false));
-      }, decision.gapMs);
+      });
       return;
     }
 
@@ -464,18 +509,17 @@ export function CommutePlayer({ tracks, initialDailyGoal }: CommutePlayerProps) 
         audio.pause();
         inGapRef.current = true;
         setInGap(true);
-        gapTimerRef.current = setTimeout(() => {
-          gapTimerRef.current = null;
+        getGapScheduler().schedule(decision.gapMs, () => {
           inGapRef.current = false;
           setInGap(false);
           if (!isPlayingRef.current) return;
           advanceAfterTrackEnd();
-        }, decision.gapMs);
+        });
       } else {
         advanceAfterTrackEnd();
       }
     }
-  }, [advanceAfterTrackEnd, tracks]);
+  }, [advanceAfterTrackEnd, getGapScheduler, tracks]);
 
   // Đếm giây nghe thực tế và flush mỗi 30 giây
   useEffect(() => {
@@ -506,26 +550,23 @@ export function CommutePlayer({ tracks, initialDailyGoal }: CommutePlayerProps) 
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("pagehide", onPageHide);
       clearGapTimer();
+      clearPendingMeta();
       flushListeningSeconds(true);
       clearMediaSession();
     };
-  }, [clearGapTimer, flushListeningSeconds]);
+  }, [clearGapTimer, clearPendingMeta, flushListeningSeconds]);
 
-  // Đồng bộ Media Session API
+  // Đồng bộ metadata & handlers của Media Session khi đổi bài hoặc handlers
   useEffect(() => {
     if (!activeTrack) {
       clearMediaSession();
       return;
     }
 
-    syncMediaSession({
+    syncMediaSessionMetadataAndHandlers({
       title: activeTrack.title,
       artist: "NóiĐi",
       album: commuteCopy.categories[activeTrack.category],
-      playbackState: isPlaying ? "playing" : "paused",
-      durationSeconds: activeTrack.durationMs / 1000,
-      positionSeconds: positionMs / 1000,
-      playbackRate: prefs.speed,
       handlers: {
         onPlay: handlePlay,
         onPause: handlePause,
@@ -533,19 +574,30 @@ export function CommutePlayer({ tracks, initialDailyGoal }: CommutePlayerProps) 
         onNextTrack: handleNextTrack,
         onSeekBackward: (offset) => seekRelative(-offset),
         onSeekForward: (offset) => seekRelative(offset),
+        onSeekTo: (seekTimeSeconds) => handleSliderChange(seekTimeSeconds * 1000),
       },
     });
   }, [
     activeTrack,
-    isPlaying,
-    positionMs,
-    prefs.speed,
     handlePlay,
     handlePause,
     handlePrevTrack,
     handleNextTrack,
     seekRelative,
+    handleSliderChange,
   ]);
+
+  // Đồng bộ playbackState & positionState khi play/pause, tua, đổi tốc độ hoặc đổi bài
+  useEffect(() => {
+    if (!activeTrack) return;
+
+    syncMediaSessionPosition({
+      playbackState: isPlaying ? "playing" : "paused",
+      durationSeconds: activeTrack.durationMs / 1000,
+      positionSeconds: positionMsRef.current / 1000,
+      playbackRate: prefs.speed,
+    });
+  }, [activeTrack, isPlaying, prefs.speed, positionSyncNonce]);
 
   const currentSegment = useMemo(() => {
     if (!activeTrack || activeTrack.segments.length === 0) return null;

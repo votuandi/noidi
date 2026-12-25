@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   COMMUTE_GAPS,
   COMMUTE_SPEEDS,
   computeCommuteSharePercent,
+  createGapScheduler,
   decideSentenceStep,
   findSegmentIndexAt,
 } from "./engine";
@@ -122,5 +123,62 @@ describe("commute engine", () => {
     expect(computeCommuteSharePercent(0, 30)).toBe(0);
     expect(computeCommuteSharePercent(10, 0)).toBeNull();
     expect(computeCommuteSharePercent(40, 30)).toBe(100);
+  });
+
+  describe("createGapScheduler", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("fires callback after configured gap duration", () => {
+      vi.useFakeTimers();
+      const scheduler = createGapScheduler();
+      const resume = vi.fn();
+
+      scheduler.schedule(3000, resume);
+      expect(scheduler.isActive()).toBe(true);
+
+      vi.advanceTimersByTime(2999);
+      expect(resume).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(1);
+      expect(resume).toHaveBeenCalledTimes(1);
+      expect(scheduler.isActive()).toBe(false);
+    });
+
+    it("cancels pending gap timer on pause, track change, or unmount without resuming playback", () => {
+      vi.useFakeTimers();
+      const scheduler = createGapScheduler();
+      const resume = vi.fn();
+
+      scheduler.schedule(5000, resume);
+      expect(scheduler.isActive()).toBe(true);
+
+      vi.advanceTimersByTime(1500);
+      scheduler.cancel();
+      expect(scheduler.isActive()).toBe(false);
+
+      vi.advanceTimersByTime(10_000);
+      expect(resume).not.toHaveBeenCalled();
+    });
+
+    it("replaces previous timer when rescheduled", () => {
+      vi.useFakeTimers();
+      const scheduler = createGapScheduler();
+      const first = vi.fn();
+      const second = vi.fn();
+
+      scheduler.schedule(1500, first);
+      vi.advanceTimersByTime(1000);
+      scheduler.schedule(3000, second);
+
+      vi.advanceTimersByTime(1000);
+      expect(first).not.toHaveBeenCalled();
+      expect(second).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(2000);
+      expect(first).not.toHaveBeenCalled();
+      expect(second).toHaveBeenCalledTimes(1);
+    });
   });
 });

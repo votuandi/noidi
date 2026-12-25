@@ -5,18 +5,24 @@ export type MediaSessionHandlers = {
   onNextTrack: () => void;
   onSeekBackward: (offsetSeconds: number) => void;
   onSeekForward: (offsetSeconds: number) => void;
+  onSeekTo?: (seekTimeSeconds: number) => void;
 };
 
-export type MediaSessionSyncInput = {
+export type MediaSessionMetadataInput = {
   title: string;
   artist?: string;
   album?: string;
+  handlers?: MediaSessionHandlers;
+};
+
+export type MediaSessionPositionInput = {
   playbackState: "none" | "paused" | "playing";
   durationSeconds?: number;
   positionSeconds?: number;
   playbackRate?: number;
-  handlers?: MediaSessionHandlers;
 };
+
+export type MediaSessionSyncInput = MediaSessionMetadataInput & MediaSessionPositionInput;
 
 const DEFAULT_SEEK_OFFSET_SECONDS = 10;
 
@@ -27,6 +33,7 @@ const SUPPORTED_ACTIONS: readonly MediaSessionAction[] = [
   "nexttrack",
   "seekbackward",
   "seekforward",
+  "seekto",
 ];
 
 function getMediaSession(): MediaSession | null {
@@ -48,7 +55,9 @@ function safeSetHandler(
   }
 }
 
-export function syncMediaSession(input: MediaSessionSyncInput): void {
+export function syncMediaSessionMetadataAndHandlers(
+  input: MediaSessionMetadataInput,
+): void {
   const ms = getMediaSession();
   if (!ms) return;
 
@@ -63,6 +72,36 @@ export function syncMediaSession(input: MediaSessionSyncInput): void {
   } catch {
     // Bỏ qua nếu trình duyệt không hỗ trợ MediaMetadata.
   }
+
+  if (input.handlers) {
+    const h = input.handlers;
+    safeSetHandler(ms, "play", () => h.onPlay());
+    safeSetHandler(ms, "pause", () => h.onPause());
+    safeSetHandler(ms, "previoustrack", () => h.onPreviousTrack());
+    safeSetHandler(ms, "nexttrack", () => h.onNextTrack());
+    safeSetHandler(ms, "seekbackward", (details) =>
+      h.onSeekBackward(details?.seekOffset ?? DEFAULT_SEEK_OFFSET_SECONDS),
+    );
+    safeSetHandler(ms, "seekforward", (details) =>
+      h.onSeekForward(details?.seekOffset ?? DEFAULT_SEEK_OFFSET_SECONDS),
+    );
+    safeSetHandler(
+      ms,
+      "seekto",
+      h.onSeekTo
+        ? (details) => {
+            if (typeof details?.seekTime === "number" && Number.isFinite(details.seekTime)) {
+              h.onSeekTo?.(details.seekTime);
+            }
+          }
+        : null,
+    );
+  }
+}
+
+export function syncMediaSessionPosition(input: MediaSessionPositionInput): void {
+  const ms = getMediaSession();
+  if (!ms) return;
 
   try {
     ms.playbackState = input.playbackState;
@@ -98,20 +137,11 @@ export function syncMediaSession(input: MediaSessionSyncInput): void {
       // Bỏ qua lỗi setPositionState trên Safari/iOS cũ.
     }
   }
+}
 
-  if (input.handlers) {
-    const h = input.handlers;
-    safeSetHandler(ms, "play", () => h.onPlay());
-    safeSetHandler(ms, "pause", () => h.onPause());
-    safeSetHandler(ms, "previoustrack", () => h.onPreviousTrack());
-    safeSetHandler(ms, "nexttrack", () => h.onNextTrack());
-    safeSetHandler(ms, "seekbackward", (details) =>
-      h.onSeekBackward(details?.seekOffset ?? DEFAULT_SEEK_OFFSET_SECONDS),
-    );
-    safeSetHandler(ms, "seekforward", (details) =>
-      h.onSeekForward(details?.seekOffset ?? DEFAULT_SEEK_OFFSET_SECONDS),
-    );
-  }
+export function syncMediaSession(input: MediaSessionSyncInput): void {
+  syncMediaSessionMetadataAndHandlers(input);
+  syncMediaSessionPosition(input);
 }
 
 export function clearMediaSession(): void {

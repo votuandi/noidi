@@ -62,56 +62,39 @@ export async function POST(request: Request): Promise<Response> {
           : DEFAULT_DAILY_GOAL_MINUTES;
       const today = getLocalDateString(timezone);
 
-      const existing = await db.one<{
-        minutes: number;
-        commute_minutes: number;
-        commute_seconds: number;
-      }>(
-        "select minutes, commute_minutes, commute_seconds from public.daily_activity where user_id = $1 and date = $2 for update",
-        [user.id, today],
-      );
-
-      const existingMinutes = existing?.minutes ?? 0;
-      const existingCommuteMinutes = existing?.commute_minutes ?? 0;
-      const existingCommuteSeconds = existing?.commute_seconds ?? 0;
-
-      const cappedAdd = Math.max(
-        0,
-        Math.min(seconds, MAX_SECONDS_PER_DAY - existingCommuteSeconds),
-      );
-
-      if (cappedAdd === 0 && existing) {
-        return json({
-          minutes: existingMinutes,
-          commuteMinutes: existingCommuteMinutes,
-          commuteSeconds: existingCommuteSeconds,
-          dailyGoalMinutes,
-        });
-      }
-
-      const newCommuteSeconds = existingCommuteSeconds + cappedAdd;
-      const deltaMinutes =
-        Math.floor(newCommuteSeconds / 60) - Math.floor(existingCommuteSeconds / 60);
-
       const updated = await db.one<{
         minutes: number;
         commute_minutes: number;
         commute_seconds: number;
       }>(
         `insert into public.daily_activity (user_id, date, minutes, commute_minutes, commute_seconds)
-         values ($1, $2, $3, $3, $4)
+         values (
+           $1,
+           $2,
+           floor(least($4::integer, $3::integer) / 60.0)::integer,
+           floor(least($4::integer, $3::integer) / 60.0)::integer,
+           least($4::integer, $3::integer)
+         )
          on conflict (user_id, date) do update
-           set minutes = public.daily_activity.minutes + $3,
-               commute_minutes = public.daily_activity.commute_minutes + $3,
-               commute_seconds = $4
+           set minutes = public.daily_activity.minutes + (
+                 floor(least($4::integer, public.daily_activity.commute_seconds + $3::integer) / 60.0)::integer
+                 - floor(public.daily_activity.commute_seconds / 60.0)::integer
+               ),
+               commute_minutes = public.daily_activity.commute_minutes + (
+                 floor(least($4::integer, public.daily_activity.commute_seconds + $3::integer) / 60.0)::integer
+                 - floor(public.daily_activity.commute_seconds / 60.0)::integer
+               ),
+               commute_seconds = least($4::integer, public.daily_activity.commute_seconds + $3::integer)
          returning minutes, commute_minutes, commute_seconds`,
-        [user.id, today, deltaMinutes, newCommuteSeconds],
+        [user.id, today, seconds, MAX_SECONDS_PER_DAY],
       );
 
+      if (!updated) return empty(500);
+
       return json({
-        minutes: updated?.minutes ?? existingMinutes + deltaMinutes,
-        commuteMinutes: updated?.commute_minutes ?? existingCommuteMinutes + deltaMinutes,
-        commuteSeconds: updated?.commute_seconds ?? newCommuteSeconds,
+        minutes: updated.minutes,
+        commuteMinutes: updated.commute_minutes,
+        commuteSeconds: updated.commute_seconds,
         dailyGoalMinutes,
       });
     });

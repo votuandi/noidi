@@ -108,3 +108,34 @@ export function computeCommuteSharePercent(
   if (!Number.isFinite(commuteMinutes) || commuteMinutes <= 0) return 0;
   return Math.min(100, Math.max(0, Math.round((commuteMinutes / totalMinutes) * 100)));
 }
+
+export type GapScheduler = {
+  schedule: (delayMs: number, onComplete: () => void) => void;
+  cancel: () => void;
+  isActive: () => boolean;
+};
+
+export function createGapScheduler(): GapScheduler {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  return {
+    schedule(delayMs, onComplete) {
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      timer = setTimeout(() => {
+        timer = null;
+        onComplete();
+      }, Math.max(0, delayMs));
+    },
+    cancel() {
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    },
+    isActive() {
+      return timer !== null;
+    },
+  };
+}

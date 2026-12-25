@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clearMediaSession, syncMediaSession } from "./media-session";
+import {
+  clearMediaSession,
+  syncMediaSession,
+  syncMediaSessionMetadataAndHandlers,
+  syncMediaSessionPosition,
+} from "./media-session";
 
 class FakeMediaMetadata {
   title: string;
@@ -34,7 +39,7 @@ describe("media-session", () => {
     }
   });
 
-  it("sets metadata, playbackState, positionState and action handlers", () => {
+  it("sets metadata, playbackState, positionState and action handlers including seekto", () => {
     const handlersMap = new Map<string, MediaSessionActionHandler | null>();
     const setPositionState = vi.fn();
     const mediaSession = {
@@ -57,6 +62,7 @@ describe("media-session", () => {
     const onNextTrack = vi.fn();
     const onSeekBackward = vi.fn();
     const onSeekForward = vi.fn();
+    const onSeekTo = vi.fn();
 
     syncMediaSession({
       title: "Họp standup buổi sáng",
@@ -73,6 +79,7 @@ describe("media-session", () => {
         onNextTrack,
         onSeekBackward,
         onSeekForward,
+        onSeekTo,
       },
     });
 
@@ -91,6 +98,7 @@ describe("media-session", () => {
     handlersMap.get("nexttrack")?.({ action: "nexttrack" });
     handlersMap.get("seekbackward")?.({ action: "seekbackward", seekOffset: 15 });
     handlersMap.get("seekforward")?.({ action: "seekforward" });
+    handlersMap.get("seekto")?.({ action: "seekto", seekTime: 42 });
 
     expect(onPlay).toHaveBeenCalledTimes(1);
     expect(onPause).toHaveBeenCalledTimes(1);
@@ -98,12 +106,48 @@ describe("media-session", () => {
     expect(onNextTrack).toHaveBeenCalledTimes(1);
     expect(onSeekBackward).toHaveBeenCalledWith(15);
     expect(onSeekForward).toHaveBeenCalledWith(10);
+    expect(onSeekTo).toHaveBeenCalledWith(42);
 
     clearMediaSession();
     expect(mediaSession.playbackState).toBe("none");
     expect(mediaSession.metadata).toBeNull();
     expect(handlersMap.get("play")).toBeNull();
     expect(handlersMap.get("nexttrack")).toBeNull();
+    expect(handlersMap.get("seekto")).toBeNull();
+  });
+
+  it("allows updating position state without resetting metadata or handlers", () => {
+    const setPositionState = vi.fn();
+    const setActionHandler = vi.fn();
+    const mediaSession = {
+      metadata: null as unknown,
+      playbackState: "none",
+      setPositionState,
+      setActionHandler,
+    };
+
+    Object.defineProperty(globalThis, "navigator", {
+      value: { mediaSession },
+      configurable: true,
+    });
+
+    syncMediaSessionMetadataAndHandlers({ title: "Bài 1" });
+    expect((mediaSession.metadata as FakeMediaMetadata).title).toBe("Bài 1");
+    expect(setPositionState).not.toHaveBeenCalled();
+
+    syncMediaSessionPosition({
+      playbackState: "playing",
+      durationSeconds: 60,
+      positionSeconds: 15,
+      playbackRate: 1.15,
+    });
+    expect(mediaSession.playbackState).toBe("playing");
+    expect(setPositionState).toHaveBeenCalledWith({
+      duration: 60,
+      position: 15,
+      playbackRate: 1.15,
+    });
+    expect(setActionHandler).not.toHaveBeenCalled();
   });
 
   it("does not throw when navigator.mediaSession is absent or throws errors", () => {
@@ -149,6 +193,7 @@ describe("media-session", () => {
           onNextTrack: vi.fn(),
           onSeekBackward: vi.fn(),
           onSeekForward: vi.fn(),
+          onSeekTo: vi.fn(),
         },
       }),
     ).not.toThrow();
