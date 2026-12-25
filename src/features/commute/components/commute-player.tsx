@@ -307,7 +307,8 @@ export function CommutePlayer({ tracks, initialDailyGoal }: CommutePlayerProps) 
     if (!audio || !track) return;
 
     setAudioError(null);
-    if (lastAudioUrlRef.current !== track.audioUrl) {
+    // Bài đang chờ metadata: nạp lại với autoPlay để listener cũ không pause mất lệnh Phát
+    if (lastAudioUrlRef.current !== track.audioUrl || pendingMetaCleanupRef.current) {
       loadAndPlayTrack(trackIndexRef.current, true);
       return;
     }
@@ -316,11 +317,18 @@ export function CommutePlayer({ tracks, initialDailyGoal }: CommutePlayerProps) 
       clearGapTimer();
     }
 
+    if (audio.ended) {
+      activeSegIndexRef.current = 0;
+      repeatCountRef.current = 0;
+    }
+
     if (
       track.kind === "clip" &&
       (audio.currentTime * 1000 < track.startMs || audio.currentTime * 1000 >= track.endMs - 80)
     ) {
       audio.currentTime = track.startMs / 1000;
+      activeSegIndexRef.current = 0;
+      repeatCountRef.current = 0;
     }
 
     audio.playbackRate = prefsRef.current.speed;
@@ -521,6 +529,18 @@ export function CommutePlayer({ tracks, initialDailyGoal }: CommutePlayerProps) 
     }
   }, [advanceAfterTrackEnd, getGapScheduler, tracks]);
 
+  // Lặp câu và hết khoảng lặng đều tua audio: báo lại vị trí cho màn hình khóa
+  const handleSeeked = useCallback(() => {
+    const audio = audioRef.current;
+    const track = tracks[trackIndexRef.current];
+    if (!audio || !track) return;
+    positionMsRef.current = Math.min(
+      Math.max(0, audio.currentTime * 1000 - track.startMs),
+      track.durationMs,
+    );
+    setPositionSyncNonce((n) => n + 1);
+  }, [tracks]);
+
   // Đếm giây nghe thực tế và flush mỗi 30 giây
   useEffect(() => {
     if (!isPlaying) return;
@@ -628,6 +648,7 @@ export function CommutePlayer({ tracks, initialDailyGoal }: CommutePlayerProps) 
           }
         }}
         onTimeUpdate={handleTimeUpdate}
+        onSeeked={handleSeeked}
         onEnded={advanceAfterTrackEnd}
         onError={() => {
           setIsPlaying(false);
