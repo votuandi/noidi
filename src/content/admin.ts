@@ -212,6 +212,12 @@ export const adminCopy = {
   breadcrumb: "Đường dẫn",
   learners: "Người học",
   listenPasses7d: "Lượt nghe hoàn thành (7 ngày)",
+  commuteStats: {
+    label: "Phút nghe khi di chuyển / tổng phút (7 ngày)",
+    minutesUnit: "phút",
+    shareLabel: (percent: number | null) =>
+      percent === null ? "Tỷ lệ: —" : `Tỷ lệ: ${percent}%`,
+  },
   speechStats: {
     heading: "Chấm phát âm",
     secondsToday: "Giây đã chấm hôm nay",

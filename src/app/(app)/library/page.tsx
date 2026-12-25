@@ -1,5 +1,6 @@
 import { Suspense } from "react";
-import { LibraryBig, ShieldAlert } from "lucide-react";
+import { Headphones, LibraryBig, ShieldAlert } from "lucide-react";
+import { commuteCopy } from "@/content/commute";
 import { libraryCopy } from "@/content/library";
 import { listLibrary } from "@/features/library/data";
 import { LibraryBrowser } from "@/features/library/components/library-browser";
@@ -39,8 +40,18 @@ export default function LibraryPage({ searchParams }: { searchParams: SearchPara
   return (
     <>
       <Suspense fallback={null}><LibraryNotice searchParams={searchParams} /></Suspense>
-      <h1 className="font-display text-4xl leading-[1.12] font-extrabold tracking-tight text-ink sm:text-5xl">{libraryCopy.title}</h1>
-      <p className="mt-3 max-w-2xl text-lg leading-relaxed text-ink-soft">{libraryCopy.intro}</p>
+      <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="font-display text-4xl leading-[1.12] font-extrabold tracking-tight text-ink sm:text-5xl">{libraryCopy.title}</h1>
+          <p className="mt-3 max-w-2xl text-lg leading-relaxed text-ink-soft">{libraryCopy.intro}</p>
+        </div>
+        <div className="shrink-0">
+          <ButtonLink tone="blue" href="/commute">
+            <Headphones className="size-4" aria-hidden />
+            {commuteCopy.entryButton}
+          </ButtonLink>
+        </div>
+      </div>
       <Suspense fallback={<LibrarySkeleton />}><LibraryList /></Suspense>
     </>
   );
