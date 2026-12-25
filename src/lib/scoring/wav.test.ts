@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ScoringError } from "./types";
 import {
   encodeWav16kMono,
+  getModeAudioLimits,
   MAX_ASSESS_AUDIO_SECONDS,
   MAX_ASSESS_WAV_BYTES,
   parseWavInfo,
@@ -104,5 +105,18 @@ describe("encodeWav16kMono & parseWavInfo", () => {
 
     const overBytes = new Uint8Array(MAX_ASSESS_WAV_BYTES + 1);
     expect(() => parseWavInfo(overBytes)).toThrowError(ScoringError);
+  });
+
+  it("chấp nhận WAV 90 giây cho shadow_passage và từ chối quá 180 giây", () => {
+    const limits = getModeAudioLimits("shadow_passage");
+    expect(limits.maxSeconds).toBe(180);
+    expect(limits.maxBytes).toBe(6 * 1024 * 1024);
+
+    const ninetySec = encodeWav16kMono(new Float32Array(16_000 * 90), 16_000);
+    const info = parseWavInfo(ninetySec, limits);
+    expect(info.audioSeconds).toBe(90);
+
+    const overFull = encodeWav16kMono(new Float32Array(16_000 * 181), 16_000);
+    expect(() => parseWavInfo(overFull, limits)).toThrowError(ScoringError);
   });
 });

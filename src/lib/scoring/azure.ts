@@ -8,7 +8,7 @@ import {
   type WordErrorType,
   type WordScore,
 } from "./types";
-import { parseWavInfo, rebuildCleanWav16kMono } from "./wav";
+import { getModeAudioLimits, parseWavInfo, rebuildCleanWav16kMono } from "./wav";
 
 export const DEFAULT_ASSESS_TIMEOUT_MS = 8_000;
 const STS_TOKEN_TTL_MS = 9 * 60_000; // 9 phút (Azure STS sống 10 phút)
@@ -289,7 +289,8 @@ export class AzurePronunciationAdapter implements PronunciationAdapter {
     options?: AssessOptions,
   ): Promise<AssessmentResult> {
     const bytes = await toUint8Array(audio);
-    const wavInfo = parseWavInfo(bytes);
+    const modeLimits = getModeAudioLimits(options?.mode);
+    const wavInfo = parseWavInfo(bytes, modeLimits);
     const timeoutMs = options?.timeoutMs ?? DEFAULT_ASSESS_TIMEOUT_MS;
     const { signal, didTimeout, cleanup } = createCombinedSignal(timeoutMs, options?.signal);
     const startedAt = this.nowFn();
@@ -357,9 +358,10 @@ export class AzurePronunciationAdapter implements PronunciationAdapter {
       }
 
       if (didTimeout() || (err instanceof Error && err.name === "TimeoutError")) {
+        const timeoutSec = Math.max(1, Math.round(timeoutMs / 1000));
         throw new ScoringError(
           "timeout",
-          "Quá thời gian chấm phát âm (8 giây). Bản ghi vẫn được giữ — hãy bấm Chấm lại.",
+          `Quá thời gian chấm phát âm (${timeoutSec} giây). Bản ghi vẫn được giữ — hãy bấm Chấm lại.`,
           { status: 504 },
         );
       }

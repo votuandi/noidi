@@ -7,9 +7,9 @@ import {
   type SpeechProviderName,
   type SpeechQuota,
 } from "./types";
+import { getModeAudioLimits } from "./wav";
 
 const DEFAULT_CLIENT_TIMEOUT_MS = 8_000;
-const SHADOW_TEXT_CLIENT_TIMEOUT_MS = 15_000;
 const TOKEN_REFRESH_MARGIN_MS = 30_000;
 
 interface TokenResponse {
@@ -240,6 +240,9 @@ export function createClientScoringAdapter(opts?: {
       if (typeof persist.speed === "number") {
         form.set("speed", String(persist.speed));
       }
+      if (typeof persist.peekCount === "number") {
+        form.set("peekCount", String(persist.peekCount));
+      }
     }
 
     return fetchFn("/api/speech-assess", {
@@ -284,9 +287,11 @@ export function createClientScoringAdapter(opts?: {
       locale = "en-US",
       options?: AssessOptions,
     ): Promise<AssessmentResult> {
-      const isShadowText = (options?.persist?.mode ?? options?.mode) === "shadow_text";
+      const effectiveMode = options?.persist?.mode ?? options?.mode;
+      const modeLimits = getModeAudioLimits(effectiveMode);
       const timeoutMs =
-        options?.timeoutMs ?? (isShadowText ? SHADOW_TEXT_CLIENT_TIMEOUT_MS : defaultTimeoutMs);
+        options?.timeoutMs ??
+        (effectiveMode && effectiveMode !== "repeat" ? modeLimits.timeoutMs : defaultTimeoutMs);
       const timeoutSeconds = Math.max(1, Math.round(timeoutMs / 1000));
       const { signal, didTimeout, cleanup } = createAbortSignal(timeoutMs, options?.signal);
 
@@ -335,13 +340,20 @@ export function createClientScoringAdapter(opts?: {
             result: AssessmentResult;
             quota?: SpeechQuota;
             savedRecordings?: AssessmentResult["savedRecordings"];
+            shadowFullComparison?: AssessmentResult["shadowFullComparison"];
           };
           if (data.quota) lastQuota = data.quota;
           currentProvider = data.result.provider;
-          if (data.savedRecordings && !data.result.savedRecordings) {
-            return { ...data.result, savedRecordings: data.savedRecordings };
-          }
-          return data.result;
+          const merged: AssessmentResult = {
+            ...data.result,
+            ...(data.savedRecordings && !data.result.savedRecordings
+              ? { savedRecordings: data.savedRecordings }
+              : {}),
+            ...(data.shadowFullComparison && !data.result.shadowFullComparison
+              ? { shadowFullComparison: data.shadowFullComparison }
+              : {}),
+          };
+          return merged;
         }
 
         const body = (await res.json().catch(() => null)) as ErrorResponseBody | null;
@@ -377,6 +389,14 @@ export function createClientScoringAdapter(opts?: {
             "invalid_audio",
             body?.message || "Bản ghi âm thanh không hợp lệ.",
             { status: res.status },
+          );
+        }
+        if (res.status === 403 && body?.code === "locked") {
+          throw new ScoringError(
+            "locked",
+            body?.message ||
+              "Chế độ Shadow không chữ đang bị khóa. Đạt ít nhất 75 điểm ở Shadow có chữ hoặc tắt khóa trong Cài đặt.",
+            { status: 403 },
           );
         }
         if (res.status === 401 || res.status === 403) {

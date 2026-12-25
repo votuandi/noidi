@@ -1,11 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { segmentsFromPayload } from "../../../features/player/controls";
+import {
+  buildShadowFullHistory,
+  SHADOW_PASS_SCORE,
+  summarizeShadowFullComparison,
+} from "../../../features/shadowing/passages";
 import { createInFlightCoordinator } from "../../../features/vocab/lookup-provider";
 import { resolveAppOrigin } from "../../../lib/auth/origin";
 import { getCurrentUser } from "../../../lib/auth/session";
 import { withUser } from "../../../lib/db";
 import { createServerScoringAdapter, ScoringError } from "../../../lib/scoring";
-import { DEFAULT_ASSESS_TIMEOUT_MS } from "../../../lib/scoring/azure";
 import {
   matchApprovedErrorRulesForAssessment,
   recordErrorRuleMatches,
@@ -16,7 +20,11 @@ import {
   THRESHOLD_LEVEL_KEYS,
   type ThresholdLevelKey,
 } from "../../../lib/scoring/thresholds";
-import type { AssessPurpose, MatchedErrorRuleView } from "../../../lib/scoring/types";
+import type {
+  AssessMode,
+  AssessPurpose,
+  MatchedErrorRuleView,
+} from "../../../lib/scoring/types";
 import {
   buildSpeechQuota,
   DEFAULT_TIMEZONE,
@@ -36,7 +44,7 @@ import {
   type StoredAttemptRow,
 } from "../../../lib/scoring/recordings";
 import { verifySpeechToken } from "../../../lib/scoring/token";
-import { MAX_ASSESS_WAV_BYTES, parseWavInfo } from "../../../lib/scoring/wav";
+import { getModeAudioLimits, parseWavInfo } from "../../../lib/scoring/wav";
 import { deleteObject, putObject } from "../../../lib/storage/objects";
 import { recordingPath } from "../../../lib/storage/recordings";
 
@@ -44,17 +52,19 @@ const HEADERS = { "Cache-Control": "no-store" };
 const LOCALE_PATTERN = /^[a-z]{2,3}(-[A-Z]{2})?$/;
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const SEGMENT_ID_PATTERN = /^s[1-9][0-9]*$/;
-const MAX_REFERENCE_TEXT_LEN = 500;
-const MAX_SHADOW_TEXT_REFERENCE_LEN = 1200;
-const SHADOW_TEXT_MAX_SECONDS = 45;
-const SHADOW_TEXT_TIMEOUT_MS = 15_000;
 const SHADOW_TEXT_MAX_PASSAGE_SEGMENTS = 30;
+const SHADOW_PASSAGE_MAX_SEGMENTS = 120;
+const MAX_PEEK_COUNT = 100;
+const VALID_ASSESS_MODES = new Set<AssessMode>([
+  "repeat",
+  "shadow_text",
+  "shadow_blind",
+  "shadow_passage",
+]);
 const VALID_SHADOW_SPEEDS = new Set(["0.75", "0.9", "1"]);
 const MAX_SLUG_LEN = 80;
 
 const coordinator = createInFlightCoordinator(1);
-
-type AssessMode = "repeat" | "shadow_text";
 
 type PersistRequest =
   | {
@@ -67,13 +77,24 @@ type PersistRequest =
   | {
       lessonSlug: string;
       segmentId: string;
-      mode: "shadow_text";
+      mode: "shadow_text" | "shadow_blind";
       passageIndex: number | null;
       passageSegmentIds: string[];
       speed: number | null;
+      peekCount: number;
+    }
+  | {
+      lessonSlug: string;
+      segmentId: string;
+      mode: "shadow_passage";
+      passageSegmentIds: string[];
+      speed: 1;
     };
 
-function parsePassageSegmentIds(raw: FormDataEntryValue | null): string[] | null {
+function parsePassageSegmentIds(
+  raw: FormDataEntryValue | null,
+  maxSegments: number,
+): string[] | null {
   if (typeof raw !== "string") return null;
   let parsed: unknown;
   try {
@@ -81,11 +102,7 @@ function parsePassageSegmentIds(raw: FormDataEntryValue | null): string[] | null
   } catch {
     return null;
   }
-  if (
-    !Array.isArray(parsed) ||
-    parsed.length < 1 ||
-    parsed.length > SHADOW_TEXT_MAX_PASSAGE_SEGMENTS
-  ) {
+  if (!Array.isArray(parsed) || parsed.length < 1 || parsed.length > maxSegments) {
     return null;
   }
   const seen = new Set<string>();
@@ -109,7 +126,11 @@ function parseOptionalShadowSpeed(raw: FormDataEntryValue | null): number | null
   return Number(trimmed);
 }
 
-function parseOptionalInt(raw: FormDataEntryValue | null, min: number): number | null | "invalid" {
+function parseOptionalInt(
+  raw: FormDataEntryValue | null,
+  min: number,
+  max?: number,
+): number | null | "invalid" {
   if (raw === null) return null;
   if (typeof raw !== "string") return "invalid";
   const trimmed = raw.trim();
@@ -117,6 +138,7 @@ function parseOptionalInt(raw: FormDataEntryValue | null, min: number): number |
   if (!/^\d+$/.test(trimmed)) return "invalid";
   const value = Number(trimmed);
   if (!Number.isSafeInteger(value) || value < min) return "invalid";
+  if (max !== undefined && value > max) return "invalid";
   return value;
 }
 
@@ -183,23 +205,34 @@ export async function POST(request: Request): Promise<Response> {
       : typeof rawMode === "string"
         ? rawMode.trim()
         : null;
-  if (modeValue !== "repeat" && modeValue !== "shadow_text") {
+  if (modeValue === null || !VALID_ASSESS_MODES.has(modeValue as AssessMode)) {
     return jsonReply({ code: "invalid", message: "Chế độ luyện không hợp lệ." }, 400);
   }
-  const mode: AssessMode = modeValue;
+  const mode = modeValue as AssessMode;
+  const modeLimits = getModeAudioLimits(mode);
 
-  const maxReferenceTextLen =
-    mode === "shadow_text" ? MAX_SHADOW_TEXT_REFERENCE_LEN : MAX_REFERENCE_TEXT_LEN;
   const rawText = formData.get("referenceText");
   const referenceText = typeof rawText === "string" ? rawText.trim() : "";
-  if (referenceText.length < 1 || referenceText.length > maxReferenceTextLen) {
+  if (referenceText.length < 1 || referenceText.length > modeLimits.maxReferenceTextLen) {
     return jsonReply(
       {
         code: "invalid",
-        message: `Câu tham chiếu phải dài từ 1 đến ${maxReferenceTextLen} ký tự.`,
+        message: `Câu tham chiếu phải dài từ 1 đến ${modeLimits.maxReferenceTextLen} ký tự.`,
       },
       400,
     );
+  }
+
+  let parsedPeekCount = 0;
+  if (mode === "shadow_blind") {
+    const peek = parseOptionalInt(formData.get("peekCount"), 0, MAX_PEEK_COUNT);
+    if (peek === "invalid") {
+      return jsonReply(
+        { code: "invalid", message: `Số lần nhìn trộm phải là số nguyên từ 0 đến ${MAX_PEEK_COUNT}.` },
+        400,
+      );
+    }
+    parsedPeekCount = peek ?? 0;
   }
 
   const rawLocale = formData.get("locale");
@@ -279,8 +312,37 @@ export async function POST(request: Request): Promise<Response> {
         chunkIndex,
         chunkTotal,
       };
+    } else if (mode === "shadow_passage") {
+      const passageSegmentIds = parsePassageSegmentIds(
+        formData.get("passageSegmentIds"),
+        SHADOW_PASSAGE_MAX_SEGMENTS,
+      );
+      if (!passageSegmentIds || passageSegmentIds[0] !== segmentId) {
+        return jsonReply(
+          { code: "invalid", message: "Danh sách câu trong bài shadow không hợp lệ." },
+          400,
+        );
+      }
+      const speed = parseOptionalShadowSpeed(formData.get("speed"));
+      if (speed === "invalid" || (speed !== null && speed !== 1)) {
+        return jsonReply(
+          { code: "invalid", message: "Shadow cả đoạn chỉ hỗ trợ tốc độ 1×." },
+          400,
+        );
+      }
+
+      persistReq = {
+        lessonSlug,
+        segmentId,
+        mode: "shadow_passage",
+        passageSegmentIds,
+        speed: 1,
+      };
     } else {
-      const passageSegmentIds = parsePassageSegmentIds(formData.get("passageSegmentIds"));
+      const passageSegmentIds = parsePassageSegmentIds(
+        formData.get("passageSegmentIds"),
+        SHADOW_TEXT_MAX_PASSAGE_SEGMENTS,
+      );
       if (!passageSegmentIds || passageSegmentIds[0] !== segmentId) {
         return jsonReply(
           { code: "invalid", message: "Danh sách câu trong đoạn shadow không hợp lệ." },
@@ -299,10 +361,11 @@ export async function POST(request: Request): Promise<Response> {
       persistReq = {
         lessonSlug,
         segmentId,
-        mode: "shadow_text",
+        mode,
         passageIndex,
         passageSegmentIds,
         speed,
+        peekCount: mode === "shadow_blind" ? parsedPeekCount : 0,
       };
     }
   }
@@ -312,9 +375,12 @@ export async function POST(request: Request): Promise<Response> {
     return jsonReply({ code: "invalid_audio", message: "Thiếu tệp âm thanh WAV." }, 400);
   }
 
-  if (audioField.size > MAX_ASSESS_WAV_BYTES) {
+  if (audioField.size > modeLimits.maxBytes) {
     return jsonReply(
-      { code: "invalid_audio", message: "Tệp âm thanh vượt quá giới hạn 2 MB." },
+      {
+        code: "invalid_audio",
+        message: `Tệp âm thanh vượt quá giới hạn ${Math.round(modeLimits.maxBytes / (1024 * 1024))} MB.`,
+      },
       413,
     );
   }
@@ -322,10 +388,7 @@ export async function POST(request: Request): Promise<Response> {
   const audioBytes = new Uint8Array(await audioField.arrayBuffer());
   let wavInfo: ReturnType<typeof parseWavInfo>;
   try {
-    wavInfo = parseWavInfo(
-      audioBytes,
-      mode === "shadow_text" ? { maxSeconds: SHADOW_TEXT_MAX_SECONDS } : undefined,
-    );
+    wavInfo = parseWavInfo(audioBytes, modeLimits);
   } catch (err) {
     if (err instanceof ScoringError) {
       return jsonReply(
@@ -368,7 +431,7 @@ export async function POST(request: Request): Promise<Response> {
         const parsed = segmentsFromPayload(content?.payload);
         if (!parsed) return { kind: "invalid_segment" as const };
         const segmentIdSet = new Set(parsed.segments.map((s) => s.id));
-        if (persistReq.mode === "shadow_text") {
+        if (persistReq.mode !== "repeat") {
           const allValid = persistReq.passageSegmentIds.every((id) => segmentIdSet.has(id));
           if (!allValid) return { kind: "invalid_segment" as const };
         } else if (!segmentIdSet.has(persistReq.segmentId)) {
@@ -391,10 +454,15 @@ export async function POST(request: Request): Promise<Response> {
 
     let timezone = DEFAULT_TIMEZONE;
     let retentionDays = DEFAULT_RECORDING_RETENTION_DAYS;
+    let shadowBlindRequirePass = true;
     try {
       const profile = await withUser(user, (db) =>
-        db.one<{ timezone: string | null; recording_retention_days?: number | null }>(
-          "select timezone, recording_retention_days from public.profile where user_id = $1",
+        db.one<{
+          timezone: string | null;
+          recording_retention_days?: number | null;
+          shadow_blind_require_pass?: boolean | null;
+        }>(
+          "select timezone, recording_retention_days, shadow_blind_require_pass from public.profile where user_id = $1",
           [user.id],
         ),
       );
@@ -404,8 +472,33 @@ export async function POST(request: Request): Promise<Response> {
       if (profile && profile.recording_retention_days !== undefined && profile.recording_retention_days !== null) {
         retentionDays = normalizeRetentionDays(profile.recording_retention_days);
       }
+      if (typeof profile?.shadow_blind_require_pass === "boolean") {
+        shadowBlindRequirePass = profile.shadow_blind_require_pass;
+      }
     } catch {
-      // Fallback Asia/Ho_Chi_Minh và mặc định 30 ngày
+      // Fallback Asia/Ho_Chi_Minh, mặc định 30 ngày và shadow_blind_require_pass = true
+    }
+
+    if (persistReq?.mode === "shadow_blind" && persistedLessonId && shadowBlindRequirePass) {
+      const gateRow = await withUser(user, (db) =>
+        db.one<{ passed: boolean }>(
+          `select exists(
+             select 1 from public.speech_attempt
+             where user_id = $1 and lesson_id = $2 and mode = 'shadow_text' and overall >= $3
+           ) as passed`,
+          [user.id, persistedLessonId, SHADOW_PASS_SCORE],
+        ),
+      );
+      if (!gateRow?.passed) {
+        return jsonReply(
+          {
+            code: "locked",
+            message:
+              "Chế độ Shadow không chữ đang bị khóa. Đạt ít nhất 75 điểm ở Shadow có chữ hoặc tắt khóa trong Cài đặt.",
+          },
+          403,
+        );
+      }
     }
 
     const config = await getActiveSpeechConfig();
@@ -460,7 +553,8 @@ export async function POST(request: Request): Promise<Response> {
     let result: Awaited<ReturnType<typeof adapter.assess>>;
     try {
       result = await adapter.assess(audioBytes, referenceText, locale, {
-        timeoutMs: mode === "shadow_text" ? SHADOW_TEXT_TIMEOUT_MS : DEFAULT_ASSESS_TIMEOUT_MS,
+        mode,
+        timeoutMs: modeLimits.timeoutMs,
       });
     } catch (err) {
       const elapsed = Math.max(0, Date.now() - startedAt);
@@ -544,10 +638,13 @@ export async function POST(request: Request): Promise<Response> {
         audioSeconds: result.audioSeconds,
       };
 
-      if (persistReq.mode === "shadow_text") {
+      if (persistReq.mode === "shadow_text" || persistReq.mode === "shadow_blind") {
         rawMeta.passageSegmentIds = persistReq.passageSegmentIds;
         if (persistReq.passageIndex !== null) rawMeta.passageIndex = persistReq.passageIndex;
         if (persistReq.speed !== null) rawMeta.speed = persistReq.speed;
+        if (persistReq.mode === "shadow_blind") {
+          rawMeta.peekCount = persistReq.peekCount;
+        }
 
         try {
           const inserted = await withUser(user, (db) =>
@@ -562,7 +659,7 @@ export async function POST(request: Request): Promise<Response> {
                 user.id,
                 persistedLessonId,
                 persistReq.segmentId,
-                "shadow_text",
+                persistReq.mode,
                 null,
                 null,
                 result.overall,
@@ -600,8 +697,80 @@ export async function POST(request: Request): Promise<Response> {
         }
       }
 
-      if (persistReq.chunkIndex !== null) rawMeta.chunkIndex = persistReq.chunkIndex;
-      if (persistReq.chunkTotal !== null) rawMeta.chunkTotal = persistReq.chunkTotal;
+      if (persistReq.mode === "shadow_passage") {
+        rawMeta.passageSegmentIds = persistReq.passageSegmentIds;
+        rawMeta.speed = persistReq.speed;
+
+        try {
+          const persisted = await withUser(user, async (db) => {
+            const prevRows = await db.query<{ overall: number | string }>(
+              `select overall
+               from public.speech_attempt
+               where user_id = $1 and lesson_id = $2 and mode = 'shadow_passage' and overall is not null
+               order by created_at asc`,
+              [user.id, persistedLessonId],
+            );
+            const inserted = await db.one<{ id: string }>(
+              `insert into public.speech_attempt (
+                 user_id, lesson_id, segment_id, mode, audio_path, audio_expires_at,
+                 overall, accuracy, fluency, completeness, prosody,
+                 words, raw
+               ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb, $13::jsonb)
+               returning id`,
+              [
+                user.id,
+                persistedLessonId,
+                persistReq.segmentId,
+                "shadow_passage",
+                null,
+                null,
+                result.overall,
+                result.accuracy,
+                result.fluency,
+                result.completeness,
+                result.prosody,
+                JSON.stringify(result.words),
+                JSON.stringify(rawMeta),
+              ],
+            );
+            return { prevRows, inserted };
+          });
+
+          const history = buildShadowFullHistory(
+            persisted.prevRows.map((row) => Number(row.overall)),
+          );
+          const shadowFullComparison = summarizeShadowFullComparison(history, result.overall);
+          const attemptId = persisted.inserted?.id;
+
+          return jsonReply(
+            {
+              result: {
+                ...result,
+                matchedErrorRules,
+                ...(attemptId ? { attemptId } : {}),
+                shadowFullComparison,
+              },
+              quota: updatedQuota,
+              ...(attemptId ? { attemptId } : {}),
+              shadowFullComparison,
+            },
+            200,
+          );
+        } catch {
+          return jsonReply(
+            {
+              code: "provider_error",
+              message: "Không thể lưu kết quả chấm phát âm lúc này. Hãy bấm Chấm lại.",
+            },
+            500,
+          );
+        }
+      }
+
+      if (persistReq.mode === "repeat") {
+        if (persistReq.chunkIndex !== null) rawMeta.chunkIndex = persistReq.chunkIndex;
+        if (persistReq.chunkTotal !== null) rawMeta.chunkTotal = persistReq.chunkTotal;
+      }
 
       const itemKey = speechItemKey(persistReq.segmentId, rawMeta);
       const nowMs = Date.now();

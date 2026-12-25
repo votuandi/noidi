@@ -8,7 +8,7 @@ import {
   type WordErrorType,
   type WordScore,
 } from "./types";
-import { parseWavInfo } from "./wav";
+import { getModeAudioLimits, parseWavInfo } from "./wav";
 
 function hashWord(word: string): number {
   let h = 2166136261;
@@ -109,7 +109,7 @@ export class FakePronunciationAdapter implements PronunciationAdapter {
 
     const startedAt = Date.now();
     const bytes = await toUint8Array(audio);
-    const wavInfo = parseWavInfo(bytes);
+    const wavInfo = parseWavInfo(bytes, getModeAudioLimits(options?.mode));
 
     const forceError = referenceText.includes("[[error]]");
     const cleaned = referenceText.replace(/\[\[error\]\]/g, "").trim();

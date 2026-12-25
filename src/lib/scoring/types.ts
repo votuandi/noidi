@@ -4,6 +4,8 @@ export type SpeechProviderName = "azure" | "fake";
 
 export type AssessPurpose = "sentence" | "drill";
 
+export type AssessMode = "repeat" | "shadow_text" | "shadow_blind" | "shadow_passage";
+
 export interface MatchedMinimalPairView {
   wordA: string;
   ipaA?: string;
@@ -70,6 +72,23 @@ export interface SavedRecordingPair {
   best: SavedRecordingView | null;
 }
 
+export interface ShadowFullHistory {
+  firstScore: number;
+  bestScore: number;
+  latestScore: number;
+  attemptCount: number;
+}
+
+export interface ShadowFullComparison {
+  firstScore: number;
+  bestScore: number;
+  previousBestScore: number | null;
+  attemptCount: number;
+  deltaFromFirst: number;
+  deltaFromBest: number;
+  isNewBest: boolean;
+}
+
 export interface AssessmentResult {
   provider: SpeechProviderName;
   referenceText: string;
@@ -85,6 +104,7 @@ export interface AssessmentResult {
   attemptId?: string;
   savedRecordings?: SavedRecordingPair;
   matchedErrorRules?: MatchedErrorRuleView[];
+  shadowFullComparison?: ShadowFullComparison;
 }
 
 export interface SpeechQuota {
@@ -97,18 +117,19 @@ export interface SpeechQuota {
 export interface AssessPersistContext {
   lessonSlug: string;
   segmentId: string;
-  mode: "repeat" | "shadow_text";
+  mode: AssessMode;
   chunkIndex?: number;
   chunkTotal?: number;
   passageIndex?: number;
   passageSegmentIds?: string[];
   speed?: number;
+  peekCount?: number;
 }
 
 export interface AssessOptions {
   signal?: AbortSignal;
   timeoutMs?: number;
-  mode?: "repeat" | "shadow_text";
+  mode?: AssessMode;
   persist?: AssessPersistContext;
   purpose?: AssessPurpose;
   level?: ThresholdLevelKey;
@@ -129,6 +150,7 @@ export type ScoringErrorCode =
   | "network"
   | "quota_exceeded"
   | "unauthorized"
+  | "locked"
   | "invalid_audio"
   | "provider_error"
   | "unavailable";
