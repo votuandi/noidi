@@ -5,16 +5,27 @@ import { authCopy } from "@/content/auth";
 import { signOut } from "@/lib/auth/actions";
 import { requireUser } from "@/lib/auth/session";
 import { withUser } from "@/lib/db";
+import { parseRetentionDays } from "@/lib/privacy/retention";
+import { DataPrivacyCard } from "./data-privacy-card";
 import { ShadowSettingsCard } from "./shadow-settings-card";
 
 async function SettingsContent() {
   const user = await requireUser("/settings");
-  const profile = await withUser(user, (db) =>
-    db.one<{ shadow_blind_require_pass: boolean }>(
-      "select shadow_blind_require_pass from public.profile where user_id = $1",
-      [user.id],
+  const [profile, recordings] = await Promise.all([
+    withUser(user, (db) =>
+      db.one<{ shadow_blind_require_pass: boolean; recording_retention_days: number }>(
+        "select shadow_blind_require_pass, recording_retention_days from public.profile where user_id = $1",
+        [user.id],
+      ),
     ),
-  );
+    withUser(user, (db) =>
+      db.one<{ count: number }>(
+        `select count(*)::int as count from public.speech_attempt
+         where user_id = $1 and audio_path is not null and (audio_expires_at is null or audio_expires_at > now())`,
+        [user.id],
+      ),
+    ),
+  ]);
   const initialRequirePass = profile?.shadow_blind_require_pass ?? true;
 
   return (
@@ -33,6 +44,10 @@ async function SettingsContent() {
         </form>
       </section>
       <ShadowSettingsCard initialRequirePass={initialRequirePass} />
+      <DataPrivacyCard
+        initialRetentionDays={parseRetentionDays(profile?.recording_retention_days) ?? 30}
+        initialRecordingCount={recordings?.count ?? 0}
+      />
     </>
   );
 }

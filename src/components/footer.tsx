@@ -1,5 +1,6 @@
 import { Logo } from "@/components/logo";
 import { navLinks, site } from "@/content/landing";
+import { privacyCopy } from "@/content/privacy";
 
 export function Footer() {
   return (
@@ -10,11 +11,16 @@ export function Footer() {
           <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm font-semibold">
             {navLinks.map((link) => (
               <li key={link.href}>
-                <a href={link.href} className="hover:text-azure">
+                <a href={`/${link.href}`} className="hover:text-azure">
                   {link.label}
                 </a>
               </li>
             ))}
+            <li>
+              <a href="/privacy" className="hover:text-azure">
+                {privacyCopy.linkLabel}
+              </a>
+            </li>
           </ul>
         </nav>
         <p className="text-sm text-ink-soft">© 2026 {site.name}</p>

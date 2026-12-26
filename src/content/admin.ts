@@ -227,6 +227,13 @@ export const adminCopy = {
     secondsUnit: " s",
     msUnit: " ms",
   },
+  recordingCleanup: {
+    heading: "Quyền riêng tư & dọn bản ghi",
+    lastRun: "Lần chạy gần nhất",
+    deletedFiles: "Số file đã xóa",
+    status: "Trạng thái",
+    statuses: { ok: "Thành công", error: "Có lỗi", running: "Đang chạy", never: "Chưa chạy" },
+  },
   system: "Trên hệ thống",
   statuses: { draft: "Nháp", published: "Đã xuất bản", archived: "Đã gỡ" },
   emptySystem: "Chưa có bài nào trên hệ thống.",

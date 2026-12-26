@@ -2,14 +2,16 @@
 
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Lock, Play, Square } from "lucide-react";
+import { CircleCheck, Lock, Play, Square } from "lucide-react";
 import { Button } from "../../../components/ui/button";
+import { privacyCopy } from "../../../content/privacy";
 import { shadowingCopy as copy } from "../../../content/shadowing";
 import { testsCopy } from "../../../content/tests";
 import { StateNotice } from "../../admin/components/state-notice";
 import type { PlayerLesson } from "../../player/controls";
 import type { MissedSentenceView } from "../../tests/results";
 import { useClipPlayer } from "../../vocab/use-clip-player";
+import type { RetentionDays } from "../../../lib/privacy/retention";
 import type { CefrLevel, SpeechColorThresholds } from "../../../lib/scoring/thresholds";
 import type { SavedRecordingPair, ShadowFullHistory } from "../../../lib/scoring/types";
 import { buildPracticePlan } from "../chunks";
@@ -18,6 +20,7 @@ import { canAccessShadowBlind } from "../passages";
 import { buildRepeatQueue } from "../queue";
 import { useMicCheck } from "../use-mic-check";
 import { MicCheckPanel } from "./mic-check-panel";
+import { RecordingConsentCard } from "./recording-consent-card";
 import { RepeatSession } from "./repeat-session";
 import { ShadowFullSession } from "./shadow-full-session";
 import { ShadowTextSession } from "./shadow-text-session";
@@ -37,6 +40,9 @@ export function ShadowingStep({
   initialHasPassedShadowText = false,
   shadowBlindRequirePass = true,
   initialShadowFullHistory = null,
+  recordingRetentionDays = 30,
+  needsRecordingConsent = false,
+  onRecordingConsentSaved,
 }: {
   lesson?: PlayerLesson;
   version?: number | null;
@@ -52,6 +58,9 @@ export function ShadowingStep({
   initialHasPassedShadowText?: boolean;
   shadowBlindRequirePass?: boolean;
   initialShadowFullHistory?: ShadowFullHistory | null;
+  recordingRetentionDays?: RetentionDays;
+  needsRecordingConsent?: boolean;
+  onRecordingConsentSaved?: () => void;
 }) {
   const { phase, result, level, start } = useMicCheck();
   const availability = modeAvailability(phase === "done" ? result : null);
@@ -66,6 +75,22 @@ export function ShadowingStep({
   const [shadowFullHistory, setShadowFullHistory] = useState<ShadowFullHistory | null>(
     initialShadowFullHistory,
   );
+
+  const [consentSaved, setConsentSaved] = useState(false);
+  const [consentNudge, setConsentNudge] = useState(false);
+  const consentHeadingRef = useRef<HTMLHeadingElement>(null);
+  const needsConsent = mode === "learner" && needsRecordingConsent && !consentSaved;
+
+  /** Chưa chọn thời hạn lưu bản ghi thì đưa người học tới hộp chọn thay vì bắt đầu ghi. */
+  const startMode = (next: "repeat" | "shadowText" | "shadowBlind" | "shadowFull") => {
+    if (needsConsent) {
+      setConsentNudge(true);
+      consentHeadingRef.current?.focus();
+      return;
+    }
+    clip.stop();
+    setActiveMode(next);
+  };
 
   const effectiveAudioUrl = audioUrl ?? lesson?.audioUrl ?? null;
   const repeatItems = useMemo(() => {
@@ -228,6 +253,23 @@ export function ShadowingStep({
             </div>
           ) : null}
 
+          {needsConsent ? (
+            <RecordingConsentCard
+              initialRetentionDays={recordingRetentionDays}
+              nudge={consentNudge}
+              headingRef={consentHeadingRef}
+              onSaved={() => {
+                setConsentSaved(true);
+                onRecordingConsentSaved?.();
+              }}
+            />
+          ) : null}
+          {consentSaved ? (
+            <p role="status" className="flex items-center gap-2 text-sm font-medium text-good">
+              <CircleCheck aria-hidden className="size-4 shrink-0" />
+              {privacyCopy.consent.saved}
+            </p>
+          ) : null}
           <MicCheckPanel phase={phase} result={result} level={level} onStart={start} />
           <h3 className="text-lg font-semibold text-ink">{copy.modesTitle}</h3>
           {locked ? <p className="text-sm text-ink-soft">{copy.lockedNote}</p> : null}
@@ -255,10 +297,7 @@ export function ShadowingStep({
                     <Button
                       tone="blue"
                       disabled={!canStartRepeat}
-                      onClick={() => {
-                        clip.stop();
-                        setActiveMode("repeat");
-                      }}
+                      onClick={() => startMode("repeat")}
                     >
                       {copy.repeat.start}
                     </Button>
@@ -268,10 +307,7 @@ export function ShadowingStep({
                     <Button
                       tone="blue"
                       disabled={!canStartShadowText}
-                      onClick={() => {
-                        clip.stop();
-                        setActiveMode("shadowText");
-                      }}
+                      onClick={() => startMode("shadowText")}
                     >
                       {copy.shadowText.start}
                     </Button>
@@ -300,10 +336,7 @@ export function ShadowingStep({
                       <Button
                         tone="blue"
                         disabled={!canStartShadowBlind}
-                        onClick={() => {
-                          clip.stop();
-                          setActiveMode("shadowBlind");
-                        }}
+                        onClick={() => startMode("shadowBlind")}
                       >
                         {copy.shadowText.start}
                       </Button>
@@ -314,10 +347,7 @@ export function ShadowingStep({
                     <Button
                       tone="blue"
                       disabled={!canStartShadowFull}
-                      onClick={() => {
-                        clip.stop();
-                        setActiveMode("shadowFull");
-                      }}
+                      onClick={() => startMode("shadowFull")}
                     >
                       {copy.shadowText.start}
                     </Button>

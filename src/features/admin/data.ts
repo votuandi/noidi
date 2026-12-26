@@ -118,6 +118,33 @@ export async function getAdminSpeechStats(): Promise<
   }
 }
 
+export type AdminRecordingCleanupStatus = {
+  startedAt: string;
+  status: "running" | "ok" | "error";
+  deletedFiles: number;
+  errorMessage: string | null;
+};
+
+/** Lần chạy gần nhất của job xóa bản ghi quá hạn; data = null khi chưa chạy lần nào. */
+export async function getAdminRecordingCleanupStatus(): Promise<
+  { kind: "ok"; data: AdminRecordingCleanupStatus | null } | { kind: "error" }
+> {
+  const user = await requireAdmin("/admin/dashboard");
+  try {
+    const row = await withUser(user, (db) =>
+      db.one<{ started_at: string; status: AdminRecordingCleanupStatus["status"]; deleted_files: number; error_message: string | null }>(
+        "select started_at, status, deleted_files, error_message from public.recording_cleanup_run order by started_at desc limit 1",
+      ),
+    );
+    return {
+      kind: "ok",
+      data: row && { startedAt: row.started_at, status: row.status, deletedFiles: row.deleted_files, errorMessage: row.error_message },
+    };
+  } catch {
+    return { kind: "error" };
+  }
+}
+
 export type AdminLessonListeningStats = {
   learnerCount: number;
   avgScore: number | null;

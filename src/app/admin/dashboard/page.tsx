@@ -1,10 +1,10 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, CircleCheck, CircleDashed, LoaderCircle, TriangleAlert } from "lucide-react";
 import { ButtonLink } from "@/components/button-link";
 import { buttonBase, buttonTones } from "@/components/ui/button-tones";
 import { adminCopy } from "@/content/admin";
-import { getAdminCommuteStats, getAdminSpeechStats, getListenPassCount, getLessonStatusCounts, getMonitoringLinks, listProductionLessons } from "@/features/admin/data";
+import { getAdminCommuteStats, getAdminRecordingCleanupStatus, getAdminSpeechStats, getListenPassCount, getLessonStatusCounts, getMonitoringLinks, listProductionLessons } from "@/features/admin/data";
 import { computeCommuteSharePercent } from "@/features/commute/engine";
 import { AdminPage } from "@/features/admin/components/admin-page";
 import { StateNotice } from "@/features/admin/components/state-notice";
@@ -120,6 +120,54 @@ async function SpeechScoringStats() {
   );
 }
 
+const cleanupStatusView = {
+  ok: { Icon: CircleCheck, tone: "text-good" },
+  error: { Icon: TriangleAlert, tone: "text-bad" },
+  running: { Icon: LoaderCircle, tone: "text-warn" },
+  never: { Icon: CircleDashed, tone: "text-ink-soft" },
+};
+const cleanupTime = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" });
+
+async function RecordingCleanupStatus() {
+  const result = await getAdminRecordingCleanupStatus();
+  if (result.kind === "error") {
+    return (
+      <StateNotice
+        tone="error"
+        action={<ButtonLink tone="mist" href="/admin/dashboard">{adminCopy.reload}</ButtonLink>}
+      >
+        {adminCopy.databaseError}
+      </StateNotice>
+    );
+  }
+  const run = result.data;
+  const status = run?.status ?? "never";
+  const { Icon, tone } = cleanupStatusView[status];
+  const copy = adminCopy.recordingCleanup;
+  return (
+    <ul className="grid gap-4 sm:grid-cols-3">
+      <li className="rounded-2xl bg-mist p-5">
+        <p className="text-sm text-ink-soft">{copy.lastRun}</p>
+        <p className="mt-1 font-display text-2xl font-extrabold tabular-nums text-ink">
+          {run ? <time dateTime={run.startedAt}>{cleanupTime.format(new Date(run.startedAt))}</time> : copy.statuses.never}
+        </p>
+      </li>
+      <li className="rounded-2xl bg-mist p-5">
+        <p className="text-sm text-ink-soft">{copy.deletedFiles}</p>
+        <p className="mt-1 font-display text-4xl font-extrabold tabular-nums text-ink">{run?.deletedFiles ?? 0}</p>
+      </li>
+      <li className="rounded-2xl bg-mist p-5">
+        <p className="text-sm text-ink-soft">{copy.status}</p>
+        <p className={`mt-1 flex items-center gap-2 font-display text-2xl font-extrabold ${tone}`}>
+          <Icon className="size-6 shrink-0" aria-hidden />
+          {copy.statuses[status]}
+        </p>
+        {run?.errorMessage ? <p className="mt-1 line-clamp-2 text-sm break-words text-ink-soft">{run.errorMessage}</p> : null}
+      </li>
+    </ul>
+  );
+}
+
 async function ProductionLessons() {
   const result = await listProductionLessons();
   if (result.kind === "unavailable") return <StateNotice>{adminCopy.localOnly}</StateNotice>;
@@ -155,6 +203,7 @@ export default function DashboardPage() {
       <section><h2 className="font-display text-2xl font-bold text-ink">{adminCopy.system}</h2><div className="mt-4"><Suspense fallback={loading}><SystemCounts /></Suspense></div></section>
       <section><h2 className="font-display text-2xl font-bold text-ink">{adminCopy.learners}</h2><div className="mt-4"><Suspense fallback={loading}><ListenPassCount /></Suspense></div></section>
       <section><h2 className="font-display text-2xl font-bold text-ink">{adminCopy.speechStats.heading}</h2><div className="mt-4"><Suspense fallback={loading}><SpeechScoringStats /></Suspense></div></section>
+      <section><h2 className="font-display text-2xl font-bold text-ink">{adminCopy.recordingCleanup.heading}</h2><div className="mt-4"><Suspense fallback={loading}><RecordingCleanupStatus /></Suspense></div></section>
       <section><h2 className="font-display text-2xl font-bold text-ink">{adminCopy.production}</h2><div className="mt-4"><Suspense fallback={loading}><ProductionLessons /></Suspense></div></section>
       <section><h2 className="font-display text-2xl font-bold text-ink">{adminCopy.monitoring}</h2><div className="mt-4"><Suspense fallback={loading}><MonitoringLinks /></Suspense></div></section>
     </AdminPage>

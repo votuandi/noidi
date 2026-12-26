@@ -22,6 +22,7 @@ import { buildShadowFullHistory, SHADOW_PASS_SCORE } from "../shadowing/passages
 import { extractShadowSegmentIds } from "../shadowing/queue";
 import "server-only";
 import { withUser } from "@/lib/db";
+import { parseRetentionDays, type RetentionDays } from "@/lib/privacy/retention";
 import {
   groupSavedRecordingsByItemKey,
   speechItemKey,
@@ -125,6 +126,8 @@ type LearnResult =
       savedSpeechRecordings: Record<string, SavedRecordingPair>;
       hasPassedShadowText: boolean;
       shadowBlindRequirePass: boolean;
+      recordingRetentionDays: RetentionDays;
+      needsRecordingConsent: boolean;
       shadowFullHistory: ShadowFullHistory | null;
     }
   | { kind: "not-found" }
@@ -150,8 +153,10 @@ export async function getLearnLesson(userId: string, slug: string): Promise<Lear
             speak_level: string | null;
             listen_level: string | null;
             shadow_blind_require_pass: boolean | null;
+            recording_retention_days: number | null;
+            recording_consent_at: string | null;
           }>(
-            "select timezone, speak_level, listen_level, shadow_blind_require_pass from public.profile where user_id = $1",
+            "select timezone, speak_level, listen_level, shadow_blind_require_pass, recording_retention_days, recording_consent_at from public.profile where user_id = $1",
             [userId],
           ),
         ]);
@@ -348,6 +353,8 @@ export async function getLearnLesson(userId: string, slug: string): Promise<Lear
           savedSpeechRecordings,
           hasPassedShadowText: Boolean(shadowTextPassedRow?.passed),
           shadowBlindRequirePass: profile?.shadow_blind_require_pass ?? true,
+          recordingRetentionDays: parseRetentionDays(profile?.recording_retention_days) ?? 30,
+          needsRecordingConsent: profile?.recording_consent_at == null,
           shadowFullHistory: buildShadowFullHistory(
             shadowFullRows
               .map((r) => toNumber(r.overall))

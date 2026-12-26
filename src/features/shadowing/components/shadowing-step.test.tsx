@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { privacyCopy } from "../../../content/privacy";
 import { shadowingCopy } from "../../../content/shadowing";
 import type { PlayerLesson } from "../../player/controls";
 import type { MicCheckResult } from "../mic-check";
@@ -154,5 +155,26 @@ describe("ShadowingStep mode unlocking", () => {
     // Only repeat stays unlocked
     const startButtonMatches = html.match(new RegExp(shadowingCopy.shadowText.start, "g")) ?? [];
     expect(startButtonMatches).toHaveLength(1);
+  });
+});
+
+describe("ShadowingStep hộp chọn lưu bản ghi", () => {
+  beforeEach(() => setMicState("idle", null));
+
+  it("hiện lần đầu với thời hạn hiện tại và link chính sách", () => {
+    const html = renderToStaticMarkup(
+      <ShadowingStep lesson={LESSON} version={1} needsRecordingConsent recordingRetentionDays={30} />,
+    );
+    expect(html).toContain(privacyCopy.consent.heading);
+    expect(html).toContain("Không lưu — chỉ giữ điểm số");
+    expect(html).toContain('href="/privacy"');
+    expect(html.match(/<input[^>]*checked[^>]*>/g)).toEqual([expect.stringContaining('value="30"')]);
+  });
+
+  it("không hiện khi đã xác nhận hoặc khi admin xem trước", () => {
+    for (const props of [{ needsRecordingConsent: false }, { needsRecordingConsent: true, mode: "preview" as const }]) {
+      const html = renderToStaticMarkup(<ShadowingStep lesson={LESSON} version={1} {...props} />);
+      expect(html).not.toContain(privacyCopy.consent.heading);
+    }
   });
 });
