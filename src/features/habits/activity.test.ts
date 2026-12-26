@@ -16,3 +16,15 @@ it("gửi mỗi 15 giây", () => {
   );
   expect(t.flush()).toBe(1);
 });
+
+it("năm gói liên tiếp không cộng lặp dung sai", async () => {
+  const { creditPlayback } = await import("./activity");
+  let elapsed: number | null = null;
+  let total = 0;
+  for (let i = 0; i < 5; i++) {
+    const result = creditPlayback(120, elapsed, 3600);
+    total += result.todaySeconds;
+    elapsed = -result.advance;
+  }
+  expect(total).toBe(125);
+});

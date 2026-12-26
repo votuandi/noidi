@@ -19,3 +19,12 @@
   - `/admin/dashboard` (375, 768, 1280 px): Đạt — hiển thị khối **Nhắc học hôm nay** và bấm **Gửi nhắc thử** gửi thành công email nhắc học thật (`Đến giờ luyện tiếng Anh cùng NóiĐi`) tới Mailpit của admin đang đăng nhập.
   - PWA endpoints: `/manifest.webmanifest` (200), `/sw.js` (200), `/icons/icon-192.png` (200).
 - Xác minh ngoài sandbox: `npm run db:reset`, `npm run db:types`, `node scripts/agents/verify.mjs db`, `node scripts/agents/verify.mjs build` — toàn bộ ĐẠT.
+
+## Sửa sau review vòng 1
+
+- B1, B2 — Cron mỗi 5 phút, giữ ngày của giờ hẹn khi qua nửa đêm. Ghi và commit dòng `pending` trước khi gửi, không giữ giao dịch trong lúc gọi Push/SMTP. Chỉ chuyển sang email khi Push chắc chắn chưa gửi. Mất phản hồi thì giữ `pending` để chặn gửi lại.
+- B3, M3 — Mỗi endpoint có một chủ. Kiểm tra đúng thiết bị trước khi cho tắt, đăng ký mới khi đổi tài khoản. Giữ 10 thiết bị mới nhất, gửi tối đa 3 Push đồng thời, đọc từng lô 200 người.
+- B4, M1, M2 — API chỉ nhận audio, khóa theo người dùng, giới hạn giây bằng đồng hồ DB, tách thời gian qua nửa đêm và thống nhất lịch sử chuỗi 400 ngày. Ruling: Trừ dung sai đã dùng vào lần kế tiếp — tránh cộng thêm 5 giây mỗi lần gửi lặp — mốc last_activity_at có thể đi trước đồng hồ DB tối đa 5 giây.
+- m1 — RPC dùng lại múi giờ Việt Nam cho cả phép lọc khi múi giờ đầu vào sai.
+- Đạt cả 7 mục của `node scripts/agents/verify.mjs lint types test schema seed skills pipeline`. Trên bản sao schema Postgres tạm, 21/21 pgTAP và 19/19 test API/Push đã đạt, gồm 5 yêu cầu audio đồng thời và đổi tài khoản admin A → B. Đã dọn DB tạm. Chưa thử Push/SMTP thật trong vòng này.
+- Lưu ý triển khai — Migration được sửa tại chỗ theo yêu cầu. DB đã áp bản cũ cần cập nhật schema trước khi chạy mã mới. DB local hiện tại được giữ nguyên.

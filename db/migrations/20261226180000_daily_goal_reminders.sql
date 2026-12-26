@@ -4,7 +4,8 @@ alter table public.profile
   add column if not exists reminder_enabled boolean not null default false;
 
 alter table public.daily_activity
-  add column if not exists active_seconds integer not null default 0 check (active_seconds >= 0);
+  add column if not exists active_seconds integer not null default 0 check (active_seconds >= 0),
+  add column if not exists last_activity_at timestamptz;
 
 create table public.push_subscription (
   id uuid primary key default gen_random_uuid(),
@@ -15,7 +16,7 @@ create table public.push_subscription (
   user_agent text check (user_agent is null or char_length(user_agent) <= 500),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  unique (user_id, endpoint)
+  unique (endpoint)
 );
 
 create index push_subscription_user_idx on public.push_subscription (user_id);
@@ -37,7 +38,7 @@ create table public.reminder_log (
   user_id uuid not null references auth.users (id) on delete cascade,
   local_date date not null,
   channel text not null check (channel in ('push', 'email')),
-  status text not null check (status in ('sent', 'failed')),
+  status text not null check (status in ('pending', 'sent', 'failed')),
   is_test boolean not null default false,
   lesson_slug text,
   error_message text,
@@ -47,10 +48,10 @@ create table public.reminder_log (
 create index reminder_log_user_date_idx on public.reminder_log (user_id, local_date desc);
 create index reminder_log_created_idx on public.reminder_log (created_at desc);
 
--- Đảm bảo ở mức DB: mỗi người dùng tối đa 1 nhắc thật thành công mỗi ngày địa phương.
+-- Đảm bảo ở mức DB: mỗi người dùng tối đa 1 nhắc thật đang xử lý hoặc thành công mỗi ngày địa phương.
 create unique index reminder_log_once_per_day_idx
   on public.reminder_log (user_id, local_date)
-  where is_test = false and status = 'sent';
+  where is_test = false and status in ('pending', 'sent');
 
 alter table public.reminder_log enable row level security;
 
@@ -84,7 +85,8 @@ begin
   begin
     v_today := (now() at time zone v_tz)::date;
   exception when invalid_parameter_value then
-    v_today := (now() at time zone 'Asia/Ho_Chi_Minh')::date;
+    v_tz := 'Asia/Ho_Chi_Minh';
+    v_today := (now() at time zone v_tz)::date;
   end;
 
   return query

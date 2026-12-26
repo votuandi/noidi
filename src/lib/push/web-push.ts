@@ -164,7 +164,13 @@ export function buildVapidAuthHeader(
 }
 type Result =
   | { ok: true; fake?: boolean }
-  | { ok: false; gone: boolean; status?: number; error: string };
+  | {
+      ok: false;
+      gone: boolean;
+      ambiguous?: boolean;
+      status?: number;
+      error: string;
+    };
 export async function sendWebPush(
   subscription: Keys & { endpoint: string },
   payload: object,
@@ -176,6 +182,7 @@ export async function sendWebPush(
   if (isPushFakeEnabled()) return { ok: true, fake: true };
   const config = getVapidConfig();
   if (!config) return { ok: false, gone: false, error: "not_configured" };
+  let attempted = false;
   try {
     const data = encryptWebPushPayload(
       Buffer.from(JSON.stringify(payload)),
@@ -218,6 +225,7 @@ export async function sendWebPush(
         },
       );
       req.on("error", reject);
+      attempted = true;
       req.end(data);
     });
     return status >= 200 && status < 300
@@ -229,6 +237,11 @@ export async function sendWebPush(
           error: "push_failed",
         };
   } catch {
-    return { ok: false, gone: false, error: "push_failed" };
+    return {
+      ok: false,
+      gone: false,
+      ambiguous: attempted,
+      error: "push_failed",
+    };
   }
 }

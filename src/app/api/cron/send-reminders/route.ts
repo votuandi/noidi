@@ -15,7 +15,7 @@ function isAuthorized(header: string | null, secret: string): boolean {
   return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
-/** Vercel Cron (vercel.json) gọi mỗi 15 phút kèm "Authorization: Bearer <CRON_SECRET>". */
+/** Vercel Cron (vercel.json) gọi mỗi 5 phút kèm "Authorization: Bearer <CRON_SECRET>". */
 export async function GET(request: Request): Promise<Response> {
   // Đọc header trước mọi nhánh return để Next không dựng sẵn câu trả lời 503 lúc build.
   const authorization = request.headers.get("authorization");

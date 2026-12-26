@@ -22,3 +22,21 @@ export class ActivePlaybackTracker {
     return this.drain();
   }
 }
+
+// Phần dung sai đã dùng được trừ vào lần sau, kể cả khi hai tab gửi cùng lúc.
+export function creditPlayback(
+  seconds: number,
+  elapsed: number | null,
+  sinceMidnight: number,
+) {
+  const credited = Math.min(
+    seconds,
+    elapsed === null ? 120 : Math.max(0, Math.floor(elapsed) + 5),
+  );
+  const todaySeconds = Math.min(credited, Math.floor(sinceMidnight));
+  return {
+    todaySeconds,
+    prevDaySeconds: credited - todaySeconds,
+    advance: elapsed === null ? 0 : Math.max(0, credited - elapsed),
+  };
+}

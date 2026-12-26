@@ -1,12 +1,20 @@
 import { beforeEach, afterEach, it, expect, vi } from "vitest";
 import { runScheduledReminders, sendAdminTestReminder } from "./dispatch";
 const mock = vi.hoisted(() => ({
+  claims: new Set<string>(),
+  committed: new Set<string>(),
   query: vi.fn(),
   one: vi.fn(),
   push: vi.fn(),
   mail: vi.fn(),
 }));
-vi.mock("../../lib/db", () => ({ system: (fn: CallableFunction) => fn(mock) }));
+vi.mock("../../lib/db", () => ({
+  system: async (fn: CallableFunction) => {
+    const result = await fn(mock);
+    if (result?.claimId) mock.committed.add(result.claimId);
+    return result;
+  },
+}));
 vi.mock("../../lib/push/web-push", () => ({
   getVapidConfig: () => ({}),
   sendWebPush: mock.push,
@@ -27,21 +35,26 @@ const user = {
 const run = () => runScheduledReminders({ now: new Date("2026-12-26T10:00Z") });
 beforeEach(() => {
   vi.resetAllMocks();
+  mock.claims.clear();
+  mock.committed.clear();
   vi.stubEnv("APP_URL", "https://example.com");
   mock.query.mockImplementation((sql: string) =>
     sql.includes("join auth.users")
       ? [user]
       : sql.startsWith("select id,endpoint")
-        ? [{ id: "sub" }]
+        ? [{ id: "sub", endpoint: "abc" }]
         : [],
   );
-  mock.one.mockImplementation((sql: string) =>
-    sql.includes("locked")
-      ? { locked: true }
-      : sql.includes("from public.lesson l")
-        ? { slug: "a", title: "A" }
-        : { minutes: 2, sent: false },
-  );
+  mock.one.mockImplementation((sql: string, values: string[]) => {
+    if (sql.includes("on conflict do nothing returning id")) {
+      const key = values.join("/");
+      if (mock.claims.has(key)) return null;
+      mock.claims.add(key);
+      return { id: key };
+    }
+    if (sql.includes("from public.lesson l")) return { slug: "a", title: "A" };
+    return { minutes: 2 };
+  });
   mock.push.mockResolvedValue({ ok: true });
 });
 afterEach(() => {
@@ -52,7 +65,7 @@ it("410 xóa thiết bị, gửi email", async () => {
   expect((await run()).sentEmail).toBe(1);
   expect(mock.query).toHaveBeenCalledWith(
     expect.stringContaining("delete from public.push_subscription"),
-    ["sub", "u"],
+    ["sub", "abc"],
   );
   expect(mock.mail).toHaveBeenCalledWith(
     user.email,
@@ -63,23 +76,79 @@ it("push thành công không gửi email", async () => {
   expect((await run()).sentPush).toBe(1);
   expect(mock.mail).not.toHaveBeenCalled();
 });
-it("bỏ qua khi tắt, đủ phút, đã gửi hoặc đang bị khóa", async () => {
+it("bỏ qua khi tắt hoặc đã đạt mục tiêu trước nửa đêm", async () => {
   mock.query.mockResolvedValueOnce([{ ...user, reminder_enabled: false }]);
   expect((await run()).skipped).toBe(1);
-  for (const state of [{ sent: true }, { minutes: 15 }]) {
-    mock.one
-      .mockResolvedValueOnce({ locked: true })
-      .mockResolvedValueOnce(state);
-    expect((await run()).skipped).toBe(1);
-  }
-  mock.one.mockResolvedValueOnce({ locked: false });
-  expect((await run()).skipped).toBe(1);
+  mock.query.mockResolvedValueOnce([{ ...user, reminder_time: "23:59" }]);
+  mock.one.mockResolvedValueOnce({ minutes: 15 });
+  const report = await runScheduledReminders({
+    now: new Date("2026-12-27T00:00Z"),
+  });
+  expect(report.skipped).toBe(1);
+  expect(mock.one.mock.calls[0][1][1]).toBe("2026-12-26");
   expect(mock.push).not.toHaveBeenCalled();
   expect(mock.mail).not.toHaveBeenCalled();
 });
-it("23505 tính là đã gửi", async () => {
-  mock.one.mockRejectedValueOnce({ code: "23505" });
+it("hai cron đồng thời chỉ một lượt được gửi", async () => {
+  mock.push.mockImplementation(async () => {
+    expect(mock.committed.has("u/2026-12-26")).toBe(true);
+    return { ok: true };
+  });
+  const reports = await Promise.all([run(), run()]);
+  expect(reports.map((r) => r.sentPush).sort()).toEqual([0, 1]);
+  expect(mock.push).toHaveBeenCalledTimes(1);
+  expect(mock.one.mock.invocationCallOrder[2]).toBeLessThan(
+    mock.push.mock.invocationCallOrder[0],
+  );
+});
+it("mất phản hồi push giữ pending và không chuyển email", async () => {
+  mock.push.mockResolvedValue({ ok: false, gone: false, ambiguous: true });
+  await run();
+  expect(mock.query).toHaveBeenCalledWith(
+    expect.stringContaining("update public.reminder_log"),
+    ["u/2026-12-26", "push", "pending", "a", "delivery_unknown"],
+  );
   expect((await run()).skipped).toBe(1);
+  expect(mock.mail).not.toHaveBeenCalled();
+  expect(mock.push).toHaveBeenCalledTimes(1);
+});
+it("SMTP nhận rồi ghi log lỗi vẫn không gửi lại", async () => {
+  mock.push.mockResolvedValue({ ok: false, gone: false, status: 503 });
+  const original = mock.query.getMockImplementation()!;
+  mock.query.mockImplementation((sql: string) => {
+    if (sql.startsWith("update public.reminder_log")) throw Error();
+    return original(sql);
+  });
+  expect((await run()).failed).toBe(1);
+  expect((await run()).skipped).toBe(1);
+  expect(mock.mail).toHaveBeenCalledTimes(1);
+  expect(mock.push).toHaveBeenCalledTimes(1);
+});
+it.each([
+  [550, "failed"],
+  [undefined, "pending"],
+])("SMTP lỗi %s", async (responseCode, status) => {
+  mock.push.mockResolvedValue({ ok: false, gone: false, status: 403 });
+  mock.mail.mockRejectedValue({ responseCode });
+  await run();
+  expect(mock.query.mock.lastCall?.[1][2]).toBe(status);
+});
+it("tối đa ba push đồng thời và vẫn gửi người tiếp theo", async () => {
+  mock.query
+    .mockResolvedValueOnce([user, { ...user, id: "b" }])
+    .mockResolvedValueOnce(Array.from({ length: 10 }, (_, id) => ({ id })));
+  let active = 0,
+    peak = 0;
+  mock.push.mockImplementation(async () => {
+    peak = Math.max(peak, ++active);
+    await new Promise((resolve) => setTimeout(resolve, 2));
+    active--;
+    return { ok: true };
+  });
+  expect((await run()).sentPush).toBe(2);
+  expect(peak).toBe(3);
+  expect(mock.push).toHaveBeenCalledTimes(11);
+  expect(mock.query.mock.calls[0][0]).toContain("limit 200");
 });
 it("admin thử cả hai kênh", async () => {
   const report = await sendAdminTestReminder(user);

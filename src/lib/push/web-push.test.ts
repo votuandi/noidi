@@ -113,3 +113,51 @@ it("thiếu khóa chỉ giả lập với 1", async () => {
   vi.stubEnv("NOIDI_PUSH_FAKE", "1");
   expect(await sendWebPush(sub, {})).toEqual({ ok: true, fake: true });
 });
+
+const net = vi.hoisted(() => ({ request: vi.fn(), lookup: vi.fn() }));
+vi.mock("node:https", () => ({ request: net.request }));
+vi.mock("node:dns", () => ({ lookup: net.lookup }));
+
+it.each([302, 410, 503, "timeout", "mixed DNS"])(
+  "phản hồi %s không theo redirect, phân biệt mất phản hồi",
+  async (outcome) => {
+    vi.stubEnv("NOIDI_PUSH_FAKE", "0")
+      .stubEnv("VAPID_PUBLIC_KEY", sub.p256dh)
+      .stubEnv(
+        "VAPID_PRIVATE_KEY",
+        client.getPrivateKey().toString("base64url"),
+      )
+      .stubEnv("VAPID_SUBJECT", "mailto:test@example.com");
+    net.lookup.mockImplementation((_, opts, cb) =>
+      cb(null, [
+        { address: "8.8.8.8", family: 4 },
+        { address: "127.0.0.1", family: 4 },
+      ]),
+    );
+    net.request.mockReset().mockImplementation((_, options, respond) => {
+      let reject: (error: Error) => void;
+      return {
+        on: (_: string, handler: typeof reject) => {
+          reject = handler;
+        },
+        end() {
+          if (outcome === "timeout") reject(new Error("timeout"));
+          else if (outcome === "mixed DNS")
+            options.lookup("push.example.com", { all: true }, (error: Error) =>
+              error
+                ? reject(error)
+                : respond({ statusCode: 200, resume: vi.fn() }),
+            );
+          else respond({ statusCode: outcome, resume: vi.fn() });
+        },
+      };
+    });
+    const result = await sendWebPush(sub, { title: "A" });
+    expect(net.request).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ ok: false, gone: outcome === 410 });
+    if (outcome === "timeout")
+      expect(result).toMatchObject({ ambiguous: true });
+    if (typeof outcome === "number")
+      expect(result).toMatchObject({ status: outcome });
+  },
+);

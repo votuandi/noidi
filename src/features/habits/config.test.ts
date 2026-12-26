@@ -37,3 +37,26 @@ it("đổi ngày và giới hạn cửa sổ theo giờ địa phương", () => 
   expect(due("America/New_York", "11:30").due).toBe(false);
   expect(due("America/New_York", "12:30").due).toBe(true);
 });
+
+it.each([
+  ["20:02", "2026-12-31T13:00Z", "2026-12-31T13:05Z"],
+  ["23:46", "2026-12-31T16:45Z", "2026-12-31T16:50Z"],
+  ["23:59", "2026-12-31T16:55Z", "2026-12-31T17:00Z"],
+  ["00:00", "2026-12-30T16:55Z", "2026-12-30T17:00Z"],
+])("lượt cron đầu tiên sau %s giữ đúng ngày", (reminderTime, before, after) => {
+  const due = (iso: string) =>
+    isReminderDueNow({
+      timezone: "Asia/Ho_Chi_Minh",
+      reminderTime,
+      now: new Date(iso),
+    });
+  expect(due(before).due).toBe(false);
+  expect(due(after)).toMatchObject({ due: true, localDate: "2026-12-31" });
+  if (reminderTime === "23:46") {
+    expect(due("2026-12-31T17:45Z")).toMatchObject({
+      due: true,
+      localDate: "2026-12-31",
+    });
+    expect(due("2026-12-31T17:46Z").due).toBe(false);
+  }
+});

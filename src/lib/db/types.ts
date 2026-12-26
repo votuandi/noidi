@@ -53,6 +53,7 @@ export type Database = {
       commute_minutes: number;
       commute_seconds: number;
       active_seconds: number;
+      last_activity_at: string | null;
     };
     lesson: {
       id: string;

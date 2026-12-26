@@ -10,6 +10,34 @@ const field =
   "min-h-11 w-full rounded-xl border border-ink/15 bg-white px-3 text-ink";
 const api = "/api/push/subscribe";
 
+export async function deviceStatus(manager: PushManager) {
+  const existing = await manager.getSubscription();
+  const response = await fetch(
+    existing ? api + "?endpoint=" + encodeURIComponent(existing.endpoint) : api,
+    { cache: "no-store" },
+  );
+  if (!response.ok) throw new Error();
+  const { currentDeviceSubscribed, subscriptionCount, publicKey } =
+    await response.json();
+  return {
+    existing,
+    owned: currentDeviceSubscribed ? existing : null,
+    subscriptionCount,
+    publicKey,
+  };
+}
+
+export async function enableDevice(manager: PushManager) {
+  const { existing, owned, publicKey } = await deviceStatus(manager);
+  if (owned) return owned;
+  if (!publicKey) return null;
+  if (existing && !(await existing.unsubscribe())) throw new Error();
+  return manager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: publicKey,
+  });
+}
+
 function DevicePush({ count }: { count: number }) {
   const [total, setTotal] = useState(count);
   const [subscription, setSubscription] = useState<PushSubscription | null>(
@@ -31,8 +59,12 @@ function DevicePush({ count }: { count: number }) {
       }
       if (Notification.permission === "denied") setWarning(c.denied);
       const reg = await navigator.serviceWorker.getRegistration("/");
-      const sub = await reg?.pushManager.getSubscription();
-      if (live && sub && count) setSubscription(sub);
+      if (!reg) return;
+      const status = await deviceStatus(reg.pushManager);
+      if (live) {
+        setSubscription(status.owned);
+        setTotal(status.subscriptionCount);
+      }
     }
     load()
       .catch(() => {
@@ -57,19 +89,13 @@ function DevicePush({ count }: { count: number }) {
           else setError(c.denied);
           return;
         }
-        const config = await fetch(api);
-        if (!config.ok) throw new Error();
-        const { publicKey } = await config.json();
-        if (!publicKey) {
+        await navigator.serviceWorker.register("/sw.js");
+        const registration = await navigator.serviceWorker.ready;
+        sub = await enableDevice(registration.pushManager);
+        if (!sub) {
           setWarning(c.unconfigured);
           return;
         }
-        await navigator.serviceWorker.register("/sw.js");
-        const registration = await navigator.serviceWorker.ready;
-        sub = await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: publicKey,
-        });
       }
       const response = await fetch(api, {
         method: subscription ? "DELETE" : "POST",

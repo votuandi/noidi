@@ -58,11 +58,14 @@ export function isReminderDueNow({
     .split(" ");
   const minutes = (t: string) =>
     Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
-  const localMinutes = minutes(clock),
-    target = minutes(time);
-  return {
-    due: localMinutes >= target && localMinutes < target + windowMinutes,
-    localDate,
-    localMinutes,
-  };
+  const localMinutes = minutes(clock);
+  const targetMinutes = minutes(time);
+  const minutesSinceTarget = (localMinutes - targetMinutes + 1440) % 1440;
+  const due = minutesSinceTarget < windowMinutes;
+  if (due && localMinutes < targetMinutes) {
+    const day = new Date(localDate + "T00:00:00Z");
+    day.setUTCDate(day.getUTCDate() - 1);
+    return { due, localMinutes, localDate: day.toISOString().slice(0, 10) };
+  }
+  return { due, localMinutes, localDate };
 }
