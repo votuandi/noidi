@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { segmentsFromPayload } from "../../../features/player/controls";
+import { recordSpeechProgress } from "../../../features/progress/record";
 import {
   buildShadowFullHistory,
   SHADOW_PASS_SCORE,
@@ -647,8 +648,8 @@ export async function POST(request: Request): Promise<Response> {
         }
 
         try {
-          const inserted = await withUser(user, (db) =>
-            db.one<{ id: string }>(
+          const inserted = await withUser(user, async (db) => {
+            const row = await db.one<{ id: string }>(
               `insert into public.speech_attempt (
                  user_id, lesson_id, segment_id, mode, audio_path, audio_expires_at,
                  overall, accuracy, fluency, completeness, prosody,
@@ -670,8 +671,16 @@ export async function POST(request: Request): Promise<Response> {
                 JSON.stringify(result.words),
                 JSON.stringify(rawMeta),
               ],
-            ),
-          );
+            );
+            await recordSpeechProgress(db, {
+              userId: user.id,
+              timezone,
+              words: result.words,
+              sentencesCount: persistReq.passageSegmentIds.length,
+              audioSeconds: result.audioSeconds,
+            });
+            return row;
+          });
 
           const attemptId = inserted?.id;
           return jsonReply(
@@ -733,6 +742,13 @@ export async function POST(request: Request): Promise<Response> {
                 JSON.stringify(rawMeta),
               ],
             );
+            await recordSpeechProgress(db, {
+              userId: user.id,
+              timezone,
+              words: result.words,
+              sentencesCount: persistReq.passageSegmentIds.length,
+              audioSeconds: result.audioSeconds,
+            });
             return { prevRows, inserted };
           });
 
@@ -853,6 +869,14 @@ export async function POST(request: Request): Promise<Response> {
             prunedAttemptId = decision.pruneAttemptId;
             prunedAudioPath = decision.pruneAudioPath;
           }
+
+          await recordSpeechProgress(db, {
+            userId: user.id,
+            timezone,
+            words: result.words,
+            sentencesCount: 1,
+            audioSeconds: result.audioSeconds,
+          });
 
           return { inserted, prunedAttemptId, prunedAudioPath };
         });

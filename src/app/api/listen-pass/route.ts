@@ -3,6 +3,7 @@ import { resolveAppOrigin } from "../../../lib/auth/origin";
 import { getCurrentUser } from "@/lib/auth/session";
 import { withUser } from "@/lib/db";
 import { mainIdeaFrom, parseListenPassBody } from "../../../features/listening/passes";
+import { recordListenPassMinutes } from "../../../features/progress/record";
 
 const headers = { "Cache-Control": "no-store" };
 const reply = (status: number) => new Response(null, { status, headers });
@@ -23,7 +24,7 @@ export async function POST(request: Request): Promise<Response> {
   }
   try {
     return await withUser(user, async db => {
-      const lesson = await db.one<{ id: string; published: number }>("select id, coalesce(published_version, version) as published from public.lesson where slug = $1 and status = 'published'", [body.slug]);
+      const lesson = await db.one<{ id: string; published: number; duration_ms?: number }>("select id, coalesce(published_version, version) as published, duration_ms from public.lesson where slug = $1 and status = 'published'", [body.slug]);
       if (!lesson) return reply(404);
       const content = await db.one<{ payload: { tests?: unknown } }>("select payload from public.lesson_content where lesson_id = $1 and version = $2", [lesson.id, body.version]);
       if (!content || body.version > lesson.published) return reply(400);
@@ -51,6 +52,10 @@ export async function POST(request: Request): Promise<Response> {
       if (body.pass === 1 && (q ? body.answer === null : body.answer !== null)) return reply(400);
       await db.query("insert into public.listen_pass (user_id, lesson_id, content_version, pass, captions_used, main_idea_answer, main_idea_correct, self_rating) values ($1,$2,$3,$4,$5,$6,$7,$8)", [user.id, lesson.id, version, body.pass, body.pass === 2 ? false : body.captionsUsed, body.answer, body.pass === 1 && q ? body.answer === q.answer : null, body.rating]);
       await db.query("update public.lesson_progress set listen_passes = $3, position_ms = 0, step = case when $3 = 3 then 'test' else 'listen' end, content_version = coalesce(content_version, $4) where user_id = $1 and lesson_id = $2", [user.id, lesson.id, body.pass, version]);
+      await recordListenPassMinutes(db, {
+        userId: user.id,
+        durationMs: lesson.duration_ms,
+      });
       return reply(204);
     });
   } catch { return reply(500); }

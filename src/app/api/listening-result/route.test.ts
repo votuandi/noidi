@@ -165,6 +165,11 @@ describe("POST /api/listening-result", () => {
       };
     });
 
+    // recordListeningCompletion: lesson_progress, profile timezone, daily_activity
+    mock.query.mockResolvedValueOnce([]);
+    mock.one.mockResolvedValueOnce({ timezone: "Asia/Ho_Chi_Minh" });
+    mock.query.mockResolvedValueOnce([]);
+
     // Recent 5 lessons
     mock.query.mockResolvedValueOnce([
       { error_stats: { "final-sound": 3, "weak-form": 0, linking: 0, "number-name": 0, "word-miss": 0 } },
@@ -206,6 +211,9 @@ describe("POST /api/listening-result", () => {
       missed_details: JSON.parse(String(params[11])),
       created_at: "2026-12-19T01:05:00.000Z",
     }));
+    mock.query.mockResolvedValueOnce([]); // lesson_progress completed_at
+    mock.one.mockResolvedValueOnce({ timezone: "Asia/Ho_Chi_Minh" }); // profile timezone
+    mock.query.mockResolvedValueOnce([]); // daily_activity
     mock.query.mockResolvedValueOnce([]); // recent
 
     const res = await POST(makeRequest());
@@ -279,6 +287,9 @@ describe("POST /api/listening-result", () => {
       missed_details: [],
       created_at: "2026-12-19T02:01:00.000Z",
     });
+    mock.query.mockResolvedValueOnce([]); // lesson_progress completed_at
+    mock.one.mockResolvedValueOnce({ timezone: "Asia/Ho_Chi_Minh" }); // profile timezone
+    mock.query.mockResolvedValueOnce([]); // daily_activity
     mock.query.mockResolvedValueOnce([]); // recent
 
     const res = await POST(makeRequest());
@@ -338,5 +349,37 @@ describe("POST /api/listening-result", () => {
     mock.one.mockResolvedValueOnce({ id: "lesson-1", published: 1 });
     const res = await POST(makeRequest({ slug: "standup-delay-b1", version: 2 }));
     expect(res.status).toBe(400);
+  });
+
+  it("không cộng trùng lessons_done khi bài đã có completed_at từ trước", async () => {
+    mock.one
+      .mockResolvedValueOnce({ id: "lesson-1", published: 1 })
+      .mockResolvedValueOnce({ content_version: 1, completed_at: "2026-12-18T10:00:00.000Z" })
+      .mockResolvedValueOnce({ payload: SAMPLE_PAYLOAD });
+    mock.query.mockResolvedValueOnce([]); // existing listening_test_result
+    mock.query.mockResolvedValueOnce([
+      { type: "mcq", score: 85, created_at: "2026-12-19T01:00:00.000Z", answers: { version: 1, practiceMode: false, items: [] } },
+    ]);
+    mock.one.mockResolvedValueOnce(null); // no summary
+    mock.one.mockResolvedValueOnce({
+      id: "res-repeat",
+      attempt_no: 1,
+      mcq_score: "85.00",
+      gap_score: null,
+      dictation_score: null,
+      summary_score: null,
+      overall_score: "85.00",
+      error_stats: { "final-sound": 0, "weak-form": 0, linking: 0, "number-name": 0, "word-miss": 0 },
+      missed_segment_ids: [],
+      missed_details: [],
+      created_at: "2026-12-19T01:05:00.000Z",
+    });
+    mock.query.mockResolvedValueOnce([]); // recent lessons
+
+    const res = await POST(makeRequest());
+    expect(res.status).toBe(200);
+    expect(
+      mock.query.mock.calls.some(([sql]) => String(sql).includes("insert into public.daily_activity")),
+    ).toBe(false);
   });
 });
