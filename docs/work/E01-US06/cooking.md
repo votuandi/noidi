@@ -1,6 +1,6 @@
 ---
 id: E01-US06
-status: approved
+status: implemented
 implementer: antigravity
 updated: 2026-12-26
 ---
@@ -195,7 +195,7 @@ Wireframe (375 px / 1280 px):
 
 ### Bước 1 — Cấu hình môi trường, ffmpeg khử ồn, consent và ASR adapter (Python)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `.gitignore`, `.env.example`, `pipeline/pyproject.toml`, `pipeline/src/noidi_pipeline/lesson/ffmpeg.py`, `pipeline/src/noidi_pipeline/lesson/consent.py` (tạo), `pipeline/src/noidi_pipeline/lesson/asr.py` (tạo)
 - **Tạo ra:**
   - `ffmpeg.denoise_and_normalize(src: Path, dst: Path, sample_rate: int = 24000) -> None`: chạy `highpass=f=80,afftdn` ra file tạm WAV rồi gọi `normalize(..., dst, sample_rate)`.
@@ -208,7 +208,7 @@ Wireframe (375 px / 1280 px):
 
 ### Bước 2 — Workflow `lesson import`, `runs.py` và lệnh CLI `lesson import` (Python)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `pipeline/src/noidi_pipeline/lesson/import_workflow.py` (tạo), `pipeline/src/noidi_pipeline/lesson/runs.py`, `pipeline/src/noidi_pipeline/lesson/cli.py`
 - **Dùng:** `ffmpeg.denoise_and_normalize`, `ffmpeg.encode_m4a`, `ffmpeg.measure`, `ffmpeg.probe_duration_ms`, `consent.save_consent`, `asr.make_aligner`, `asr.resolve_asr_provider`
 - **Tạo ra:**
@@ -225,7 +225,7 @@ Wireframe (375 px / 1280 px):
 
 ### Bước 3 — Tương thích downstream (`audio`, `transcript_edit`, `annotate`, `tests`, `package`) + pytest (Python)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `pipeline/src/noidi_pipeline/lesson/audio.py`, `pipeline/src/noidi_pipeline/lesson/transcript_edit.py`, `pipeline/src/noidi_pipeline/lesson/annotations.py`, `pipeline/src/noidi_pipeline/lesson/annotate_workflow.py`, `pipeline/src/noidi_pipeline/lesson/tests_workflow.py`, `pipeline/src/noidi_pipeline/lesson/package.py`, `pipeline/src/noidi_pipeline/lesson/cli.py`, `pipeline/tests/test_import.py` (tạo)
 - **Làm gì:**
   - `audio.py`: thêm `is_recorded(transcript: dict) -> bool` (`transcript.get("source") == "original-recorded"`). Trong `audio_state(folder, script)`: nếu `is_recorded(transcript)` và `transcript.get("scriptSha256") is None`, không yêu cầu `script` và không báo `stale`; nếu có `scriptSha256` thì vẫn kiểm khớp với `script`. Trong `audio_gate_or_exit(folder)`: đọc `transcript` trước; nếu `is_recorded(transcript)` và `scriptSha256 is None` thì bỏ qua `gate_or_exit(folder)` của script và chỉ kiểm `audio_state(folder, None) == "approved"`.
@@ -238,7 +238,7 @@ Wireframe (375 px / 1280 px):
 
 ### Bước 4 — Lớp dữ liệu & tiện ích TypeScript cho Admin và Player
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/admin/pipeline/types.ts`, `src/features/admin/pipeline/runs.ts`, `src/features/admin/consent.ts` (tạo), `src/features/admin/audio-state.ts`, `src/features/admin/content-dir.ts`, `src/features/player/controls.ts`, `src/features/player/transcript-edit.ts`, `src/features/admin/preview.ts`, `src/features/admin/data.ts`
 - **Tạo ra:**
   - `types.ts`: `ImportLock`, `ImportRunEntry` (`kind: "import"`), nối vào `RunLock` / `RunEntry`.
@@ -253,7 +253,7 @@ Wireframe (375 px / 1280 px):
 
 ### Bước 5 — Route Handlers upload audio thu thật & file đồng ý + unit test bảo mật
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/api/admin/lessons/import/route.ts` (tạo), `src/app/api/admin/lessons/import/route.test.ts` (tạo), `src/app/api/admin/lessons/[slug]/consent/route.ts` (tạo), `src/app/api/admin/lessons/[slug]/consent/route.test.ts` (tạo)
 - **Làm gì:**
   - Cả 2 route kiểm theo thứ tự: (1) Origin khớp `resolveAppOrigin` (hoặc same-origin), (2) `getSessionUser()` + `isAdmin` → 401/403, (3) `pipelineEnabled()` → 403 khi tắt `NOIDI_ADMIN_PIPELINE=1`.
@@ -265,7 +265,7 @@ Wireframe (375 px / 1280 px):
 
 ### Bước 6 — Giao diện Admin (tạo bài thu thật, sửa Transcript tô vàng, kiểm consent ở Đưa lên)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/content/admin.ts`, `src/content/player.ts`, `src/app/admin/lessons/new/page.tsx`, `src/features/admin/components/new-lesson-tabs.tsx` (tạo), `src/features/admin/components/real-audio-import-form.tsx` (tạo), `src/app/admin/lessons/[slug]/audio/page.tsx`, `src/features/admin/components/recorded-transcript-editor.tsx` (tạo), `src/features/admin/components/consent-upload-card.tsx` (tạo), `src/app/admin/lessons/[slug]/publish/page.tsx`
 - **Skill:** `react-best-practices`: `server-parallel-fetching`, `rerender-functional-setstate`, `rendering-conditional-render`; `composition-patterns`: tránh boolean prop proliferation, tách riêng `RecordedTranscriptEditor` thay vì nhồi cờ vào `TranscriptEditor`.
 - **Làm gì:** Dựng đúng 3 màn hình Admin theo mục 6 UI spec:
@@ -279,7 +279,7 @@ Wireframe (375 px / 1280 px):
 
 ### Bước 7 — Nhãn "Giọng thật" trên Thư viện người học
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/content/library.ts`, `src/features/library/filters.ts`, `src/features/library/data.ts`, `src/features/library/components/lesson-card.tsx`, `src/features/library/components/lesson-card.test.tsx` (tạo)
 - **Làm gì:**
   - `src/content/library.ts`: thêm `realVoice: "Giọng thật"`.
@@ -292,7 +292,7 @@ Wireframe (375 px / 1280 px):
 
 ### Bước 8 — Xác minh toàn bộ
 
-- [ ] Xong
+- [x] Xong
 - **Làm gì:** Chạy toàn bộ bộ kiểm tra tự động (lint, typecheck, test, schema, pipeline, build) và ghi kết quả vào `docs/work/E01-US06/implement-report.md`.
 - **Kiểm tra xong bước:** `node scripts/agents/verify.mjs` → tất cả xanh; `package.json` không thêm dependency mới (ngân sách bundle client giữ nguyên).
 - **AC:** Tất cả AC + Trọng tâm review
