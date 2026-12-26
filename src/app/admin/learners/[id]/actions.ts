@@ -2,7 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { adminCopy } from "../../../../content/admin";
-import { maskEmailForAudit, normalizeEmailConfirm } from "../../../../features/admin/learners-metrics";
+import {
+  maskEmailForAudit,
+  normalizeEmailConfirm,
+  sanitizeAuditReason,
+} from "../../../../features/admin/learners-metrics";
 import { requireAdmin } from "../../../../lib/auth/session";
 import { system } from "../../../../lib/db";
 import { deleteUserAccount } from "../../../../lib/privacy/account";
@@ -24,9 +28,8 @@ export async function deleteLearnerAccountAction(input: {
   if (reason && reason.length > 200) return { ok: false, message: copy.tooLong };
 
   let deletedFiles: number;
-  let target: Target | null;
   try {
-    target = await system((db) =>
+    const target = await system((db) =>
       db.one<Target>(
         `
       select u.id, u.email, a.user_id is not null as "isAdmin"
@@ -43,27 +46,28 @@ export async function deleteLearnerAccountAction(input: {
       normalizeEmailConfirm(input.confirmEmail) !== normalizeEmailConfirm(target.email)
     )
       return { ok: false, message: copy.mismatch };
-    ({ deletedFiles } = await deleteUserAccount({ id: target.id }));
+
+    const maskedEmail = maskEmailForAudit(target.email);
+    const safeReason = sanitizeAuditReason(reason, target.email);
+    ({ deletedFiles } = await deleteUserAccount(
+      { id: target.id },
+      {
+        onDelete: async (db, initialDeletedFiles) => {
+          await db.query(
+            `
+          insert into public.admin_account_deletion_log
+            (target_user_id,target_email_masked,actor_id,actor_email,reason,deleted_files)
+          values ($1,$2,$3,$4,$5,$6)`,
+            [target.id, maskedEmail, admin.id, admin.email, safeReason, initialDeletedFiles],
+          );
+        },
+      },
+    ));
   } catch {
     return { ok: false, message: copy.failed };
   }
 
-  const { id, email } = target;
-  try {
-    await system((db) =>
-      db.query(
-        `
-      insert into public.admin_account_deletion_log
-        (target_user_id,target_email_masked,actor_id,actor_email,reason,deleted_files)
-      values ($1,$2,$3,$4,$5,$6)`,
-        [id, maskEmailForAudit(email), admin.id, admin.email, reason, deletedFiles],
-      ),
-    );
-  } catch {
-    return { ok: false, message: copy.auditFailed };
-  } finally {
-    revalidatePath("/admin/learners");
-    revalidatePath("/admin/dashboard");
-  }
+  revalidatePath("/admin/learners");
+  revalidatePath("/admin/dashboard");
   return { ok: true, deletedFiles };
 }

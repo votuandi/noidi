@@ -52,11 +52,37 @@ it("rejects invalid and missing accounts", async () => {
 it("returns only account and aggregate fields", async () => {
   const privateData = { text: "private", audio_path: "private", answers: "private" };
   mocks.query.mockResolvedValue([{ id, lastActiveDate: "2026-01-05", ...privateData }]);
-  mocks.fetchProgressSummaryWithDb.mockResolvedValue({ weeks: [], ...privateData });
+  mocks.fetchProgressSummaryWithDb.mockResolvedValue({
+    overview: {
+      minutesThisWeek: 20,
+      dailyGoalMinutes: 15,
+      weeklyGoalMinutes: 75,
+      lessonsDoneThisWeek: 1,
+      lessonsDoneTotal: 2,
+      sentencesShadowedThisWeek: 5,
+      streakDays: 2,
+      ...privateData,
+    },
+    weeks: [
+      {
+        weekStart: "2026-01-05",
+        label: "05/01",
+        minutes: 20,
+        listeningAvg: 80,
+        pronunciationAvg: 75,
+        errorGroupRates: {},
+        ...privateData,
+      },
+    ],
+    weakPhonemes: [],
+    topListeningErrors: [],
+    hasAnyActivity: true,
+    ...privateData,
+  });
   const result = await getAdminLearnerDetail(id, options);
   expect(result).toMatchObject({
     kind: "ok",
-    data: { isSelf: true, learner: { inactive3d: true }, summary: { weeks: [] } },
+    data: { isSelf: true, learner: { inactive3d: true }, summary: { weeks: [{ label: "05/01", minutes: 20 }] } },
   });
   expect(JSON.stringify(result)).not.toMatch(/text|audio_path|answers/);
 });

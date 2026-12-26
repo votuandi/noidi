@@ -122,7 +122,39 @@ export async function getAdminLearnerDetail(
         await fetchProgressSummaryWithDb(db, userId, options);
       return {
         learner: { ...learnerRow(row, today), dailyMinutes: row.dailyMinutes, timezone: row.timezone },
-        summary: { overview, weeks, weakPhonemes, topListeningErrors, hasAnyActivity },
+        summary: {
+          overview: {
+            minutesThisWeek: overview.minutesThisWeek,
+            dailyGoalMinutes: overview.dailyGoalMinutes,
+            weeklyGoalMinutes: overview.weeklyGoalMinutes,
+            lessonsDoneThisWeek: overview.lessonsDoneThisWeek,
+            lessonsDoneTotal: overview.lessonsDoneTotal,
+            sentencesShadowedThisWeek: overview.sentencesShadowedThisWeek,
+            streakDays: overview.streakDays,
+          },
+          weeks: weeks.map((w) => ({
+            weekStart: w.weekStart,
+            label: w.label,
+            minutes: w.minutes,
+            listeningAvg: w.listeningAvg,
+            pronunciationAvg: w.pronunciationAvg,
+            errorGroupRates: w.errorGroupRates,
+          })),
+          weakPhonemes: weakPhonemes.map((p) => ({
+            phoneme: p.phoneme,
+            attempts: p.attempts,
+            avgScore: p.avgScore,
+            weeklyTrend: p.weeklyTrend,
+            delta4w: p.delta4w,
+          })),
+          topListeningErrors: topListeningErrors.map((e) => ({
+            group: e.group,
+            totalErrors: e.totalErrors,
+            accuracyRate: e.accuracyRate,
+            delta4w: e.delta4w,
+          })),
+          hasAnyActivity,
+        },
         isSelf: admin.id === row.id,
       };
     });

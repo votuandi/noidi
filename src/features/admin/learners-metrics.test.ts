@@ -7,6 +7,7 @@ import {
   isInactiveForDays,
   maskEmailForAudit,
   normalizeEmailConfirm,
+  sanitizeAuditReason,
 } from "./learners-metrics";
 
 it("uses Vietnamese calendar dates and inclusive inactivity thresholds", () => {
@@ -17,10 +18,14 @@ it("uses Vietnamese calendar dates and inclusive inactivity thresholds", () => {
   expect(isInactiveForDays("2024-02-27", "2024-03-01")).toBe(true);
 });
 
-it("masks local parts and normalizes confirmations", () => {
+it("masks local parts, normalizes confirmations, and scrubs target email from audit reason", () => {
   expect(maskEmailForAudit("a@test.com")).toBe("*@test.com");
   expect(maskEmailForAudit("abc@test.com")).toBe("a***@test.com");
   expect(normalizeEmailConfirm(" Ana@TEST.com ")).toBe("ana@test.com");
+  expect(
+    sanitizeAuditReason("Yêu cầu từ Learner+1@Test.COM qua email", "learner+1@test.com"),
+  ).toBe("Yêu cầu từ l***@test.com qua email");
+  expect(sanitizeAuditReason(null, "learner@test.com")).toBeNull();
 });
 
 it("distinguishes an empty cohort from zero retention", () => {

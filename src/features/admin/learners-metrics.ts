@@ -51,6 +51,15 @@ export function maskEmailForAudit(email: string) {
   return (at === 1 ? "*" : email[0] + "***") + email.slice(at);
 }
 
+/** Che email người học nếu vô tình xuất hiện trong lý do xóa (không phân biệt hoa/thường). */
+export function sanitizeAuditReason(reason: string | null, targetEmail: string): string | null {
+  if (!reason) return null;
+  const trimmedEmail = targetEmail.trim();
+  if (!trimmedEmail) return reason;
+  const escaped = trimmedEmail.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return reason.replace(new RegExp(escaped, "gi"), maskEmailForAudit(trimmedEmail));
+}
+
 export type Signup = { id: string; signupDate: string };
 export type Activity = { userId: string; date: string; minutes: number; hasActivity: boolean };
 

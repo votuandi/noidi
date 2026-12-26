@@ -24,7 +24,10 @@ beforeEach(() => {
   mocks.requireAdmin.mockResolvedValue(admin);
   mocks.system.mockImplementation((fn) => fn({ one: mocks.one, query: mocks.query }));
   mocks.one.mockResolvedValue(target);
-  mocks.deleteUserAccount.mockResolvedValue({ deletedFiles: 3 });
+  mocks.deleteUserAccount.mockImplementation(async (_user, opts?: { onDelete?: (db: { query: typeof mocks.query }, files: number) => Promise<void> }) => {
+    if (opts?.onDelete) await opts.onDelete({ query: mocks.query }, 3);
+    return { deletedFiles: 3 };
+  });
 });
 
 it("gates the action before lookup or deletion", async () => {
@@ -64,19 +67,24 @@ it("skips logging when file deletion fails", async () => {
   expect(mocks.revalidatePath).not.toHaveBeenCalled();
 });
 
-it("logs the masked target after deletion and refreshes both paths", async () => {
-  expect(await remove(input)).toEqual({ ok: true, deletedFiles: 3 });
-  expect(mocks.deleteUserAccount).toHaveBeenCalledWith({ id: target.id });
-  expect(mocks.deleteUserAccount).toHaveBeenCalledBefore(mocks.query);
+it("logs the masked target atomically inside deletion and scrubs email in reason", async () => {
+  expect(
+    await remove({ ...input, reason: " User LEARNER@example.org asked to delete " }),
+  ).toEqual({ ok: true, deletedFiles: 3 });
+  expect(mocks.deleteUserAccount).toHaveBeenCalledWith(
+    { id: target.id },
+    expect.objectContaining({ onDelete: expect.any(Function) }),
+  );
   expect(mocks.query).toHaveBeenCalledWith(
     expect.stringContaining("insert into public.admin_account_deletion_log"),
-    [target.id, "l***@example.org", admin.id, admin.email, "request", 3],
+    [target.id, "l***@example.org", admin.id, admin.email, "User l***@example.org asked to delete", 3],
   );
   expect(mocks.revalidatePath).toHaveBeenCalledWith("/admin/learners");
   expect(mocks.revalidatePath).toHaveBeenCalledWith("/admin/dashboard");
 });
 
-it("reports a failed audit separately after deletion", async () => {
+it("aborts and does not revalidate when atomic audit insert fails", async () => {
   mocks.query.mockRejectedValue(new Error("log"));
-  expect(await remove(input)).toEqual({ ok: false, message: copy.auditFailed });
+  expect(await remove(input)).toEqual({ ok: false, message: copy.failed });
+  expect(mocks.revalidatePath).not.toHaveBeenCalled();
 });

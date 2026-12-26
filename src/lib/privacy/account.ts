@@ -1,4 +1,4 @@
-import { system, withUser } from "../db";
+import { system, withUser, type Db } from "../db";
 import { deleteObject, listObjects } from "../storage/objects";
 import { settleInBatches } from "./batch";
 import { errorCode } from "./errors";
@@ -61,9 +61,15 @@ async function sweepLeftoverRecordings(user: UserRef): Promise<number> {
 }
 
 /** Xóa vĩnh viễn tài khoản: file trước, rồi auth.users (mọi bảng của người học cascade theo), rồi quét file sót. */
-export async function deleteUserAccount(user: UserRef): Promise<{ deletedFiles: number }> {
+export async function deleteUserAccount(
+  user: UserRef,
+  options?: { onDelete?: (db: Db, deletedFiles: number) => Promise<void> },
+): Promise<{ deletedFiles: number }> {
   const paths = await collectRecordingPaths(user);
   await deleteRecordingFiles(paths);
-  await system((db) => db.query("delete from auth.users where id = $1", [user.id]));
+  await system(async (db) => {
+    await db.query("delete from auth.users where id = $1", [user.id]);
+    if (options?.onDelete) await options.onDelete(db, paths.length);
+  });
   return { deletedFiles: paths.length + (await sweepLeftoverRecordings(user)) };
 }
