@@ -76,4 +76,19 @@ describe("deleteUserAccount", () => {
       expect(mock.system).not.toHaveBeenCalled();
     },
   );
+
+  it("chỉ gọi onDelete trong cùng giao dịch khi DELETE RETURNING xóa được dòng", async () => {
+    const onDelete = vi.fn().mockResolvedValue(undefined);
+    mock.listObjects.mockResolvedValueOnce([]).mockResolvedValue([]);
+    mock.systemQuery.mockResolvedValueOnce([{ id: "u1" }]);
+    await deleteUserAccount(user, { onDelete });
+    expect(mock.systemQuery).toHaveBeenCalledWith("delete from auth.users where id = $1 returning id", ["u1"]);
+    expect(onDelete).toHaveBeenCalledWith({ query: mock.systemQuery }, 2);
+
+    onDelete.mockClear();
+    mock.listObjects.mockResolvedValueOnce([]).mockResolvedValue([]);
+    mock.systemQuery.mockResolvedValueOnce([]);
+    await deleteUserAccount(user, { onDelete });
+    expect(onDelete).not.toHaveBeenCalled();
+  });
 });

@@ -88,3 +88,22 @@ it("aborts and does not revalidate when atomic audit insert fails", async () => 
   expect(await remove(input)).toEqual({ ok: false, message: copy.failed });
   expect(mocks.revalidatePath).not.toHaveBeenCalled();
 });
+
+it("rejects reason that exceeds 200 chars after masking before touching files", async () => {
+  const shortTarget = { ...target, email: "ab@example.org" };
+  mocks.one.mockResolvedValue(shortTarget);
+  const longAfterMask = `${"x".repeat(185)} ab@example.org`;
+  expect(longAfterMask.length).toBe(200);
+  expect(
+    await remove({ userId: shortTarget.id, confirmEmail: shortTarget.email, reason: longAfterMask }),
+  ).toEqual({ ok: false, message: copy.tooLong });
+  expect(mocks.deleteUserAccount).not.toHaveBeenCalled();
+  expect(mocks.query).not.toHaveBeenCalled();
+});
+
+it("returns missing and does not log or revalidate when target was concurrently deleted", async () => {
+  mocks.deleteUserAccount.mockResolvedValue({ deletedFiles: 0 });
+  expect(await remove(input)).toEqual({ ok: false, message: copy.missing });
+  expect(mocks.query).not.toHaveBeenCalled();
+  expect(mocks.revalidatePath).not.toHaveBeenCalled();
+});

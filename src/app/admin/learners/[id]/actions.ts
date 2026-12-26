@@ -49,10 +49,14 @@ export async function deleteLearnerAccountAction(input: {
 
     const maskedEmail = maskEmailForAudit(target.email);
     const safeReason = sanitizeAuditReason(reason, target.email);
+    if (safeReason && safeReason.length > 200) return { ok: false, message: copy.tooLong };
+
+    let deletedRow = false;
     ({ deletedFiles } = await deleteUserAccount(
       { id: target.id },
       {
         onDelete: async (db, initialDeletedFiles) => {
+          deletedRow = true;
           await db.query(
             `
           insert into public.admin_account_deletion_log
@@ -63,6 +67,7 @@ export async function deleteLearnerAccountAction(input: {
         },
       },
     ));
+    if (!deletedRow) return { ok: false, message: copy.missing };
   } catch {
     return { ok: false, message: copy.failed };
   }

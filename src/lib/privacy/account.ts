@@ -68,8 +68,15 @@ export async function deleteUserAccount(
   const paths = await collectRecordingPaths(user);
   await deleteRecordingFiles(paths);
   await system(async (db) => {
-    await db.query("delete from auth.users where id = $1", [user.id]);
-    if (options?.onDelete) await options.onDelete(db, paths.length);
+    if (!options?.onDelete) {
+      await db.query("delete from auth.users where id = $1", [user.id]);
+      return;
+    }
+    const rows = await db.query<{ id: string }>(
+      "delete from auth.users where id = $1 returning id",
+      [user.id],
+    );
+    if (rows.length > 0) await options.onDelete(db, paths.length);
   });
   return { deletedFiles: paths.length + (await sweepLeftoverRecordings(user)) };
 }
