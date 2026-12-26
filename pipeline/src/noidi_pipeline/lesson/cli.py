@@ -382,7 +382,8 @@ def audio(slug: str, root: RootOption = None, provider: Annotated[str | None, ty
 
 @app.command(name="import")
 def import_audio(
-    audio: Path,
+    audio: Annotated[Path | None, typer.Argument(help="File audio WAV thu thật (tùy chọn nếu có --video).")] = None,
+    video: Annotated[Path | None, typer.Option("--video", help="File video người nói (MP4/MOV/WebM/MKV).")] = None,
     script: Annotated[Path | None, typer.Option("--script", help="File script.json đã duyệt (tùy chọn).")] = None,
     slug: Annotated[str | None, typer.Option("--slug", help="Slug thư mục bài học.")] = None,
     consent: Annotated[Path | None, typer.Option("--consent", help="File đồng ý của người nói (PDF/ảnh).")] = None,
@@ -393,16 +394,22 @@ def import_audio(
     run_id: Annotated[str | None, typer.Option()] = None,
     root: RootOption = None,
 ) -> None:
-    """Nhập bài từ audio thu thật (khử ồn, chuẩn hóa và căn thời gian từng từ)."""
+    """Nhập bài từ audio thu thật và/hoặc video người nói (khử ồn, chuẩn hóa và căn thời gian từng từ)."""
     from .asr import make_aligner, resolve_asr_provider
     from .consent import ConsentError, save_consent
     from .import_workflow import LOW_CONFIDENCE_THRESHOLD, import_recorded_audio
 
-    if not audio.is_file():
+    if audio is None and video is None:
+        _fail("Cần truyền ít nhất file audio WAV hoặc --video.")
+    if audio is not None and not audio.is_file():
         _fail(f"Không tìm thấy file audio: {audio}")
+    if video is not None and not video.is_file():
+        _fail(f"Không tìm thấy file video: {video}")
     resolved_slug = slug
     if not resolved_slug:
-        raw_slug = re.sub(r"[^a-z0-9]+", "-", audio.stem.lower()).strip("-")
+        source_for_slug = audio if audio is not None else video
+        assert source_for_slug is not None
+        raw_slug = re.sub(r"[^a-z0-9]+", "-", source_for_slug.stem.lower()).strip("-")
         resolved_slug = (raw_slug or "recorded-lesson")[:80].strip("-") or "recorded-lesson"
     folder = _lesson_dir(resolved_slug, root, must_exist=False)
 
@@ -453,7 +460,7 @@ def import_audio(
         with pipeline_run(
             folder,
             kind="import",
-            fields=dict(provider=name, hasScript=script_data is not None, force=force),
+            fields=dict(provider=name, hasScript=script_data is not None, hasVideo=video is not None, force=force),
             run_id=run_id,
             source="web" if run_id else "cli",
         ) as run:
@@ -472,6 +479,7 @@ def import_audio(
                     script=script_data,
                     run_id=run.lock["runId"],
                     now=lambda: datetime.now(timezone.utc),
+                    video_path=video,
                 )
             except AudioError as error:
                 run.fail(str(error), False)
@@ -484,6 +492,9 @@ def import_audio(
             typer.echo(f"Đã nhập bài: {resolved_slug}")
             typer.echo(f"Câu: {len(transcript['lines'])} · Từ: {transcript['wordCount']} · Thời lượng: {transcript['durationMs'] / 1000:.1f} giây")
             typer.echo(f"Tốc độ: {transcript['wpm']} từ/phút · LUFS: {transcript['lufs']:.1f}")
+            if isinstance(transcript.get("video"), dict):
+                v = transcript["video"]
+                typer.echo(f"Video: {v['codec'].upper()} · {v['width']}x{v['height']} · Độ lệch A/V: {v['avOffsetMs']} ms")
             low_words = [
                 f"{line['id']}:{w['t']} ({round(w['c'] * 100)}%)"
                 for line in transcript["lines"]
