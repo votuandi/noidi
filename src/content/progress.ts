@@ -3,6 +3,7 @@ import type { ListeningErrorGroup } from "../features/tests/results";
 export const appNavCopy = {
   ariaLabel: "Điều hướng chính",
   library: "Thư viện",
+  vocab: "Sổ từ",
   progress: "Tiến độ",
   commute: "Nghe di chuyển",
   commuteShort: "Nghe",
