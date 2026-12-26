@@ -3,7 +3,7 @@ export const playerCopy = {
   marks: "Nối âm · trọng âm", legend: "‿ nối âm · chữ đậm: trọng âm · chữ nhạt: đọc yếu", noMarks: "Bài chưa có chú thích",
   captionsOff: "Phụ đề đang tắt · bấm Phụ đề hoặc phím C để bật",
   edit: {
-    toggle: "Sửa timestamp", sentence: "Chữ của câu", word: "Chữ của từ", start: "Đầu", end: "Cuối",
+    toggle: "Sửa timestamp", sentence: "Chữ của câu", word: "Chữ của từ", start: "Đầu", end: "Cuối", speaker: "Người nói",
     startBack: "Đầu từ lùi 10 ms", startForward: "Đầu từ tiến 10 ms", endBack: "Cuối từ lùi 10 ms", endForward: "Cuối từ tiến 10 ms",
     listenWord: "Nghe từ", listenSentence: "Nghe câu", cancel: "Hủy thay đổi", save: "Lưu", saving: "Đang lưu…",
     choose: "Chọn một từ trong phụ đề để sửa.", changes: (n: number) => n ? `${n} thay đổi chưa lưu` : "Chưa có thay đổi",

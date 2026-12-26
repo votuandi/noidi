@@ -7,14 +7,15 @@ import { learnerStates, stateOf, type LearnerState } from "./status";
 export type LibraryLesson = LibraryLessonBase & { state: LearnerState };
 type LessonRow = {
   id: string; slug: string; title: string; situation: string | null; topic: string;
-  cefr: string; accent: string; duration_ms: number; wpm: number;
+  cefr: string; accent: string; duration_ms: number; wpm: number; source?: string | null;
 };
 // Metadata trên lesson luôn thuộc phiên bản đã xuất bản, kể cả khi có bản nháp mới.
-const columns = "id, slug, title, situation, topic, cefr, accent, duration_ms, wpm";
+const columns = "id, slug, title, situation, topic, cefr, accent, duration_ms, wpm, source";
 function lessonBase(row: LessonRow): LibraryLessonBase | null {
   if (!CEFRS.includes(row.cefr as Cefr)) return null;
   return { id: row.id, slug: row.slug, title: row.title, situation: row.situation,
-    topic: row.topic, cefr: row.cefr as Cefr, accent: row.accent, durationMs: row.duration_ms, wpm: row.wpm };
+    topic: row.topic, cefr: row.cefr as Cefr, accent: row.accent, durationMs: row.duration_ms, wpm: row.wpm,
+    source: row.source ?? null };
 }
 export async function listLibrary(userId: string): Promise<{ kind: "ok"; lessons: LibraryLesson[] } | { kind: "error" }> {
   try {

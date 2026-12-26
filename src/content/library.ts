@@ -17,6 +17,7 @@ export const libraryCopy = {
   states: { new: "Chưa học", inProgress: "Đang học", done: "Đã xong", score: (n: number) => `${n} điểm` },
   wpm: (n: number) => `${n} từ/phút`,
   accentChip: (label: string) => `Giọng ${label}`,
+  realVoice: "Giọng thật",
   back: "Thư viện",
   preview: "Nghe thử",
   previewPlay: "Nghe thử 10 giây",

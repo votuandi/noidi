@@ -31,6 +31,18 @@ async function PublishTab({ params }: { params: Promise<{ slug: string }> }) {
         <ul className="flex flex-col">
           <Check ok={captions} label={copy.captionsApproved} action={<ButtonLink tone="mist" href={`/admin/lessons/${slug}/captions`}>{copy.openCaptions}</ButtonLink>} />
           <Check ok={testsOk && !!pack} label={copy.testsPass} action={<ButtonLink tone="mist" href={`/admin/lessons/${slug}/tests`}>{copy.openTests}</ButtonLink>} />
+          {data.isRecorded ? (
+            <Check
+              ok={data.consentOk}
+              label={adminCopy.realAudio.publishConsentLabel}
+              action={
+                <ButtonLink tone="mist" href={`/admin/lessons/${slug}/audio#consent`}>
+                  {adminCopy.realAudio.publishAddConsent}
+                </ButtonLink>
+              }
+              details={data.consentError ? [data.consentError] : []}
+            />
+          ) : null}
           <Check ok={packOk} label={copy.packageValid} details={testsOk ? messages : []} />
         </ul>
         {data.dbError ? <StateNotice tone="error">{copy.dbError}</StateNotice> : <div className="flex flex-col gap-1 text-base text-ink">
@@ -38,7 +50,7 @@ async function PublishTab({ params }: { params: Promise<{ slug: string }> }) {
           {pending && row.published_version !== null ? <p className="text-sm text-ink-soft">{copy.learnersUse(row.published_version)}</p> : null}
           {row?.status === "published" ? <p className="text-sm text-ink-soft">{copy.publishedNote}</p> : null}
         </div>}
-        <PublishPanel slug={slug} enabled={data.enabled} disabled={!captions || !packOk} />
+        <PublishPanel slug={slug} enabled={data.enabled} disabled={!captions || !packOk || !data.consentOk} />
       </div>
     </LessonSection>
   </LessonHeader>;
