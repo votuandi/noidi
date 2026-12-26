@@ -6,6 +6,7 @@ import { buttonBase, buttonTones } from "@/components/ui/button-tones";
 import { adminCopy } from "@/content/admin";
 import { getAdminCommuteStats, getAdminRecordingCleanupStatus, getAdminSpeechStats, getListenPassCount, getLessonStatusCounts, getMonitoringLinks, listProductionLessons } from "@/features/admin/data";
 import { computeCommuteSharePercent } from "@/features/commute/engine";
+import { getAdminBetaMetrics } from "@/features/admin/learners";
 import { AdminPage } from "@/features/admin/components/admin-page";
 import { StateNotice } from "@/features/admin/components/state-notice";
 import { StepBadge } from "@/features/admin/components/script-badge";
@@ -37,11 +38,12 @@ async function SystemCounts() {
 }
 
 async function ListenPassCount() {
-  const [passes, commute] = await Promise.all([
+  const [beta, passes, commute] = await Promise.all([
+    getAdminBetaMetrics(),
     getListenPassCount(),
     getAdminCommuteStats(),
   ]);
-  if (passes.kind === "error" || commute.kind === "error") {
+  if (beta.kind === "error" || passes.kind === "error" || commute.kind === "error") {
     return (
       <StateNotice
         tone="error"
@@ -55,25 +57,58 @@ async function ListenPassCount() {
     commute.data.commuteMinutes,
     commute.data.totalMinutes,
   );
+  const { activeLearners7d, day7RetentionPercent, day7RetainedCount, day7EligibleCount, avgMinutes7d } = beta.data;
+  const copy = adminCopy.betaMetrics;
+  const met = day7RetentionPercent !== null && day7RetentionPercent >= 30;
+  const Icon = met ? CircleCheck : TriangleAlert;
+  const value = "mt-1 font-display text-4xl font-extrabold tabular-nums text-ink";
   return (
-    <ul className="grid gap-4 sm:grid-cols-2">
-      <li className="rounded-2xl bg-mist p-5">
-        <p className="text-sm text-ink-soft">{adminCopy.listenPasses7d}</p>
-        <p className="mt-1 font-display text-4xl font-extrabold tabular-nums text-ink">
-          {passes.count}
-        </p>
-      </li>
-      <li className="rounded-2xl bg-mist p-5">
-        <p className="text-sm text-ink-soft">{adminCopy.commuteStats.label}</p>
-        <p className="mt-1 font-display text-4xl font-extrabold tabular-nums text-ink">
-          {commute.data.commuteMinutes} / {commute.data.totalMinutes}{" "}
-          {adminCopy.commuteStats.minutesUnit}
-        </p>
-        <p className="mt-1 text-sm font-medium text-ink-soft">
-          {adminCopy.commuteStats.shareLabel(sharePercent)}
-        </p>
-      </li>
-    </ul>
+    <>
+      <ul className="grid gap-4 sm:grid-cols-3">
+        <li className="rounded-2xl bg-mist p-5">
+          <p className="text-sm text-ink-soft">{copy.active}</p>
+          <p className={value}>{activeLearners7d}</p>
+          <p className="mt-1 text-sm text-ink-soft">{copy.activeHint}</p>
+        </li>
+        <li className="rounded-2xl bg-mist p-5">
+          <p className="text-sm text-ink-soft">{copy.retention}</p>
+          {day7RetentionPercent === null ? (
+            <p className="mt-1 font-display text-2xl font-bold text-ink">{copy.insufficient}</p>
+          ) : (
+            <>
+              <p className={value}>{day7RetentionPercent}%</p>
+              <p className={`flex items-center gap-1 text-sm font-semibold ${met ? "text-good" : "text-warn"}`}>
+                <Icon aria-hidden className="size-4" />{met ? copy.met : copy.below}
+              </p>
+            </>
+          )}
+          <p className="mt-1 text-sm text-ink-soft tabular-nums">{copy.retentionHint(day7RetainedCount, day7EligibleCount)}</p>
+        </li>
+        <li className="rounded-2xl bg-mist p-5">
+          <p className="text-sm text-ink-soft">{copy.average}</p>
+          <p className={value}>{avgMinutes7d} {adminCopy.learnersPage.minutes}</p>
+          <p className="mt-1 text-sm text-ink-soft">{copy.averageHint}</p>
+        </li>
+      </ul>
+      <ul className="mt-4 grid gap-4 sm:grid-cols-2">
+        <li className="rounded-2xl bg-mist p-5">
+          <p className="text-sm text-ink-soft">{adminCopy.listenPasses7d}</p>
+          <p className="mt-1 font-display text-4xl font-extrabold tabular-nums text-ink">
+            {passes.count}
+          </p>
+        </li>
+        <li className="rounded-2xl bg-mist p-5">
+          <p className="text-sm text-ink-soft">{adminCopy.commuteStats.label}</p>
+          <p className="mt-1 font-display text-4xl font-extrabold tabular-nums text-ink">
+            {commute.data.commuteMinutes} / {commute.data.totalMinutes}{" "}
+            {adminCopy.commuteStats.minutesUnit}
+          </p>
+          <p className="mt-1 text-sm font-medium text-ink-soft">
+            {adminCopy.commuteStats.shareLabel(sharePercent)}
+          </p>
+        </li>
+      </ul>
+    </>
   );
 }
 
