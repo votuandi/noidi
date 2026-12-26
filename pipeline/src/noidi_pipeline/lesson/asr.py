@@ -201,11 +201,14 @@ class WhisperXAligner:
                 tok = str(rw.get("word", "")).strip()
                 if not WORD.search(tok):
                     continue
-                ws = round(float(rw.get("start", w_prev / 1000.0)) * 1000)
-                we = round(float(rw.get("end", (ws + 50) / 1000.0)) * 1000)
+                raw_s = rw.get("start")
+                ws = round(float(raw_s) * 1000) if raw_s is not None else w_prev
+                raw_e = rw.get("end")
+                we = round(float(raw_e) * 1000) if raw_e is not None else ws + 50
                 ws = max(w_prev, ws)
                 we = max(ws + 10, we)
-                score = float(rw.get("score", 0.5))
+                raw_score = rw.get("score")
+                score = float(raw_score) if raw_score is not None else 0.5
                 words.append(AlignedWord(t=tok, s=ws, e=we, c=round(max(0.0, min(1.0, score)), 2)))
                 w_prev = we
             if not words:

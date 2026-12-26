@@ -51,7 +51,7 @@ async function AudioTab({ params }: { params: Promise<{ slug: string }> }) {
     {audio && data.audioState !== "invalid" ? <>
       <LessonSection title={copy.player}><LessonPlayer captionScope="preview" lesson={{ annotated: false, audioUrl, durationMs: audio.durationMs, segments: localSegments(audio.lines, speakers) }} /><ButtonLink tone="mist" href={`/admin/lessons/${slug}/preview`}>{playerCopy.preview.button}</ButtonLink></LessonSection>
       <AudioReport audio={audio} />
-      {data.isRecorded ? <LessonSection title={copy.transcript}><RecordedTranscriptEditor slug={slug} audio={audio} audioUrl={audioUrl} speakers={speakers} canEdit={data.enabled && !data.active} /></LessonSection> : null}
+      {data.isRecorded ? <LessonSection title={copy.transcript}><RecordedTranscriptEditor key={audio.createdAt} slug={slug} audio={audio} audioUrl={audioUrl} speakers={speakers} canEdit={data.enabled && !data.active} /></LessonSection> : null}
       {data.isRecorded ? <ConsentUploadCard slug={slug} consent={data.consent} enabled={data.enabled && !data.active} /> : null}
       {!data.active ? data.enabled ? <AudioApprovePanel slug={slug} state={data.audioState} audio={{ approval: audio.approval, warnings: audio.warnings }} /> : <AudioApprovalReadOnly slug={slug} state={data.audioState} audio={{ approval: audio.approval, warnings: audio.warnings }} /> : null}
       {!data.isRecorded ? <LessonSection title={copy.transcript}><AudioTranscript audio={audio} speakers={speakers} /></LessonSection> : null}

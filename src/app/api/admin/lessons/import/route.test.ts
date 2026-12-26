@@ -27,6 +27,7 @@ vi.mock("../../../../../features/admin/pipeline/run", async (importOriginal) => 
   };
 });
 vi.mock("../../../../../features/admin/pipeline/runs", () => ({
+  readRunState: vi.fn().mockResolvedValue({ active: null, history: [] }),
   startImportRun: startImportRunMock,
 }));
 
@@ -153,6 +154,15 @@ describe("POST /api/admin/lessons/import", () => {
     const evilConsent = new File([makePdfBytes()], "../evil.pdf", { type: "application/pdf" });
     const res = await POST(makeRequest(validFreeForm({ consent: evilConsent })));
     expect(res.status).toBe(400);
+  });
+
+  it("returns 400 when consent file exceeds 10 MB limit", async () => {
+    const oversized = new Uint8Array(new ArrayBuffer(10 * 1024 * 1024 + 1));
+    oversized.set([0x25, 0x50, 0x44, 0x46, 0x2d], 0); // %PDF-
+    const bigPdf = new File([oversized], "big-consent.pdf", { type: "application/pdf" });
+    const res = await POST(makeRequest(validFreeForm({ consent: bigPdf })));
+    expect(res.status).toBe(400);
+    await expect(stat(path.join(tmpDir, "recorded-standup"))).rejects.toThrow();
   });
 
   it("returns 202 and writes source.wav + consent on happy path", async () => {

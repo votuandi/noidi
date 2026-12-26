@@ -6,7 +6,7 @@ import { validateConsentFile, validateWavFile, writeConsent } from "../../../../
 import { isValidSlug } from "../../../../../features/admin/content-dir";
 import { pipelineEnabled } from "../../../../../features/admin/pipeline/flag";
 import { contentRoot, isCreatableSlug, runPipeline } from "../../../../../features/admin/pipeline/run";
-import { startImportRun } from "../../../../../features/admin/pipeline/runs";
+import { readRunState, startImportRun } from "../../../../../features/admin/pipeline/runs";
 import { scriptState } from "../../../../../features/admin/script-state";
 
 const HEADERS = { "Cache-Control": "no-store" };
@@ -166,6 +166,12 @@ export async function POST(request: Request): Promise<Response> {
     }
   } catch {
     await mkdir(folder, { recursive: true });
+  }
+
+  // Kiểm tra lock trước khi ghi đè file trên đĩa (tránh ghi đè khi đang chạy lượt khác)
+  const existingRun = await readRunState(root, targetSlug, "import");
+  if (existingRun.active) {
+    return jsonReply({ ok: false, error: "Bài đang chạy một lượt khác; chờ xong rồi thử lại." }, 409);
   }
 
   const audioDir = path.join(folder, "audio");

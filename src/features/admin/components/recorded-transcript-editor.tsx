@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CircleCheck, Play, TriangleAlert } from "lucide-react";
 import { saveTranscript } from "@/app/admin/lessons/[slug]/preview/actions";
@@ -63,6 +63,16 @@ export function RecordedTranscriptEditor({
 
   const snippetRef = useRef<HTMLAudioElement | null>(null);
   const stopTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (stopTimerRef.current !== null) {
+        window.clearTimeout(stopTimerRef.current);
+        stopTimerRef.current = null;
+      }
+      snippetRef.current?.pause();
+    };
+  }, []);
 
   const lowConfidenceLocations = useMemo(() => {
     const list: { segIndex: number; wordIndex: number }[] = [];
@@ -144,7 +154,7 @@ export function RecordedTranscriptEditor({
         };
       }),
     );
-    setSelected((prev) => ({ segIndex, wordIndex: Math.min(prev.wordIndex, 0) }));
+    setSelected({ segIndex, wordIndex: 0 });
   }
 
   function updateSpeaker(segIndex: number, nextSpeaker: string) {
