@@ -148,6 +148,16 @@ export type Database = {
       updated_at: string;
       recording_retention_days: number;
       shadow_blind_require_pass: boolean;
+      recording_consent_at: string | null;
+    };
+    recording_cleanup_run: {
+      id: string;
+      started_at: string;
+      finished_at: string | null;
+      status: string;
+      deleted_files: number;
+      cleared_rows: number;
+      error_message: string | null;
     };
     score_report: {
       id: string;
