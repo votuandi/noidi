@@ -3,6 +3,7 @@ id: E01-US06
 status: implemented
 implementer: antigravity
 updated: 2026-12-26
+pr: https://github.com/votuandi/noidi/pull/47
 ---
 
 # Cooking · E01-US06 · Nhập bài từ audio thu thật
