@@ -46,6 +46,13 @@ describe("aggregateWordPhonemes", () => {
 });
 
 describe("recordSpeechProgress", () => {
+  it.each([[2, 2], [-1, 0], [700, 600]])("giới hạn số giây ghi âm %i", async (audioSeconds, expected) => {
+    const { db, query } = makeMockDb();
+    await recordSpeechProgress(db, { userId: "u", timezone: "UTC", words: [], audioSeconds });
+    expect(query.mock.calls[0][1][2]).toBe(expected);
+    expect(query.mock.calls[0][0]).toContain("$3::int / 60");
+  });
+
   it("upsert phoneme_stat và daily_activity với câu ngắn (< 30 giây)", async () => {
     const { db, query } = makeMockDb();
     await recordSpeechProgress(db, {
@@ -70,12 +77,14 @@ describe("recordSpeechProgress", () => {
     expect(query).toHaveBeenCalledTimes(2);
     expect(query.mock.calls[0][0]).toContain("insert into public.phoneme_stat");
     expect(query.mock.calls[0][1]).toEqual(["user-1", ["ʃ"], [1], [75]]);
-    expect(query.mock.calls[1][0]).toContain("insert into public.daily_activity");
-    expect(query.mock.calls[1][0]).toContain("greatest(1, public.daily_activity.minutes)");
-    expect(query.mock.calls[1][1]).toEqual(["user-1", "2026-12-26", 1]);
+    expect(query.mock.calls[1][0]).toContain(
+      "insert into public.daily_activity",
+    );
+    expect(query.mock.calls[1][0]).toContain("a.active_seconds / 60");
+    expect(query.mock.calls[1][1]).toEqual(["user-1", "2026-12-26", 4, 1]);
   });
 
-  it("cộng thêm phút thực tế khi audioSeconds >= 30 (shadow cả đoạn)", async () => {
+  it("cộng giây và chỉ tăng phút khi vượt mốc 60 giây", async () => {
     const { db, query } = makeMockDb();
     await recordSpeechProgress(db, {
       userId: "user-1",
@@ -87,8 +96,10 @@ describe("recordSpeechProgress", () => {
     });
 
     expect(query).toHaveBeenCalledTimes(1);
-    expect(query.mock.calls[0][0]).toContain("public.daily_activity.minutes + excluded.minutes");
-    expect(query.mock.calls[0][1]).toEqual(["user-1", "2026-12-26", 2, 5]);
+    expect(query.mock.calls[0][0]).toContain(
+      "least(14400,a.active_seconds + $3) / 60",
+    );
+    expect(query.mock.calls[0][1]).toEqual(["user-1", "2026-12-26", 125, 5]);
   });
 });
 
@@ -106,9 +117,13 @@ describe("recordListeningCompletion", () => {
     });
 
     expect(query).toHaveBeenCalledTimes(2);
-    expect(query.mock.calls[0][0]).toContain("insert into public.lesson_progress");
+    expect(query.mock.calls[0][0]).toContain(
+      "insert into public.lesson_progress",
+    );
     expect(query.mock.calls[0][1]).toEqual(["user-1", "lesson-1", 2]);
-    expect(query.mock.calls[1][0]).toContain("insert into public.daily_activity");
+    expect(query.mock.calls[1][0]).toContain(
+      "insert into public.daily_activity",
+    );
     expect(query.mock.calls[1][1]).toEqual(["user-1", "2026-12-26"]);
   });
 
@@ -128,23 +143,9 @@ describe("recordListeningCompletion", () => {
 });
 
 describe("recordListenPassMinutes", () => {
-  it("cộng ít nhất 1 phút cho lượt nghe ngắn và làm tròn cho lượt nghe dài", async () => {
-    const { db, query, one } = makeMockDb();
-    one.mockResolvedValueOnce({ timezone: "Asia/Ho_Chi_Minh" });
-
-    await recordListenPassMinutes(db, {
-      userId: "user-1",
-      durationMs: 25_000,
-      now: new Date("2026-12-26T05:00:00.000Z"),
-    });
-    expect(query.mock.calls[0][1]).toEqual(["user-1", "2026-12-26", 1]);
-
-    one.mockResolvedValueOnce({ timezone: "Asia/Ho_Chi_Minh" });
-    await recordListenPassMinutes(db, {
-      userId: "user-1",
-      durationMs: 185_000,
-      now: new Date("2026-12-26T05:00:00.000Z"),
-    });
-    expect(query.mock.calls[1][1]).toEqual(["user-1", "2026-12-26", 3]);
+  it("không tính trùng thời lượng danh nghĩa", async () => {
+    const { db, query } = makeMockDb();
+    await recordListenPassMinutes(db, { userId: "u", durationMs: 185000 });
+    expect(query.mock.calls[0][0]).toContain("least($3::int, a.active_seconds / 60)");
   });
 });

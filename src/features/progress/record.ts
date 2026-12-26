@@ -88,31 +88,35 @@ export async function recordSpeechProgress(
   const timezone = await resolveUserTimezone(db, params.userId, params.timezone);
   const localDate = getLocalDateString(timezone, params.now ?? new Date());
   const sentencesToAdd = Math.max(1, Math.round(params.sentencesCount ?? 1));
-  const safeSeconds =
-    typeof params.audioSeconds === "number" && Number.isFinite(params.audioSeconds)
-      ? Math.max(0, params.audioSeconds)
-      : 0;
+  const safeSeconds = Math.min(
+    600,
+    Math.max(0, Math.round(params.audioSeconds ?? 0)),
+  );
+  await addActiveSeconds(
+    db,
+    params.userId,
+    localDate,
+    safeSeconds,
+    sentencesToAdd,
+  );
+}
 
-  if (safeSeconds >= 30) {
-    const minutesToAdd = Math.max(1, Math.round(safeSeconds / 60));
-    await db.query(
-      `insert into public.daily_activity (user_id, date, minutes, sentences_shadowed, lessons_done)
-       values ($1, $2, $3, $4, 0)
-       on conflict (user_id, date) do update set
-         minutes = public.daily_activity.minutes + excluded.minutes,
-         sentences_shadowed = public.daily_activity.sentences_shadowed + excluded.sentences_shadowed`,
-      [params.userId, localDate, minutesToAdd, sentencesToAdd],
-    );
-  } else {
-    await db.query(
-      `insert into public.daily_activity (user_id, date, minutes, sentences_shadowed, lessons_done)
-       values ($1, $2, 1, $3, 0)
-       on conflict (user_id, date) do update set
-         minutes = greatest(1, public.daily_activity.minutes),
-         sentences_shadowed = public.daily_activity.sentences_shadowed + excluded.sentences_shadowed`,
-      [params.userId, localDate, sentencesToAdd],
-    );
-  }
+export async function addActiveSeconds(
+  db: Db,
+  userId: string,
+  date: string,
+  seconds: number,
+  sentences = 0,
+) {
+  await db.query(
+    `insert into public.daily_activity as a (user_id,date,active_seconds,minutes,sentences_shadowed,lessons_done)
+     values ($1,$2,$3::int,$3::int / 60,$4,0)
+     on conflict (user_id,date) do update set
+       minutes=a.minutes + (least(14400,a.active_seconds + $3) / 60 - a.active_seconds / 60),
+       active_seconds=least(14400,a.active_seconds + $3),
+       sentences_shadowed=a.sentences_shadowed + excluded.sentences_shadowed`,
+    [userId, date, seconds, sentences],
+  );
 }
 
 export async function recordListeningCompletion(
@@ -138,14 +142,17 @@ export async function recordListeningCompletion(
     [params.userId, params.lessonId, params.contentVersion],
   );
 
-  const timezone = await resolveUserTimezone(db, params.userId, params.timezone);
+  const timezone = await resolveUserTimezone(
+    db,
+    params.userId,
+    params.timezone,
+  );
   const localDate = getLocalDateString(timezone, params.now ?? new Date());
 
   await db.query(
     `insert into public.daily_activity (user_id, date, minutes, sentences_shadowed, lessons_done)
-     values ($1, $2, 2, 0, 1)
+     values ($1, $2, 0, 0, 1)
      on conflict (user_id, date) do update set
-       minutes = public.daily_activity.minutes + excluded.minutes,
        lessons_done = public.daily_activity.lessons_done + excluded.lessons_done`,
     [params.userId, localDate],
   );
@@ -162,17 +169,14 @@ export async function recordListenPassMinutes(
 ): Promise<void> {
   const timezone = await resolveUserTimezone(db, params.userId, params.timezone);
   const localDate = getLocalDateString(timezone, params.now ?? new Date());
-  const safeDuration =
-    typeof params.durationMs === "number" && Number.isFinite(params.durationMs)
-      ? Math.max(0, params.durationMs)
-      : 0;
-  const minutesToAdd = Math.max(1, Math.round(safeDuration / 60_000));
-
+  const durationMinutes = Math.max(1, Math.round((params.durationMs || 0) / 60000));
+  // Đối soát lượt nghe, không cộng trùng hoặc vượt thời gian đã đo.
   await db.query(
-    `insert into public.daily_activity (user_id, date, minutes, sentences_shadowed, lessons_done)
-     values ($1, $2, $3, 0, 0)
+    `insert into public.daily_activity as a (user_id, date, minutes, sentences_shadowed, lessons_done)
+     values ($1, $2, 0, 0, 0)
      on conflict (user_id, date) do update set
-       minutes = public.daily_activity.minutes + excluded.minutes`,
-    [params.userId, localDate, minutesToAdd],
+       minutes = greatest(a.minutes, least($3::int, a.active_seconds / 60))
+     where a.minutes < least($3::int, a.active_seconds / 60)`,
+    [params.userId, localDate, durationMinutes],
   );
 }

@@ -43,6 +43,9 @@ export const PHONEME_TREND_WEEKS = 4;
 export const DEFAULT_DAILY_GOAL_MINUTES = 15;
 
 export type ProgressOverview = {
+  todayMinutes?: number;
+  todayGoalMet?: boolean;
+  restDayUsedThisWeek?: boolean;
   minutesThisWeek: number;
   dailyGoalMinutes: number;
   weeklyGoalMinutes: number;
@@ -197,7 +200,10 @@ function formatWeekLabel(weekStart: string): string {
   return `${match[3]}/${match[2]}`;
 }
 
-function toLocalDateFromTimestamp(timestamp: string, timezone: string): string | null {
+function toLocalDateFromTimestamp(
+  timestamp: string,
+  timezone: string,
+): string | null {
   const parsed = new Date(timestamp);
   if (Number.isNaN(parsed.getTime())) return null;
   return getLocalDateString(timezone, parsed);
@@ -231,33 +237,36 @@ export function computeStreakDays(
   activeDates: Iterable<string>,
   todayLocalDate: string,
 ): number {
-  const dateSet = new Set<string>();
-  for (const raw of activeDates) {
-    const trimmed = raw.trim();
-    if (parseUtcDate(trimmed)) {
-      dateSet.add(trimmed);
-    }
-  }
+  return computeStreakStatus(activeDates, todayLocalDate).streakDays;
+}
 
-  if (!parseUtcDate(todayLocalDate) || dateSet.size === 0) {
-    return 0;
-  }
-
-  const yesterday = addDays(todayLocalDate, -1);
-  let cursor = dateSet.has(todayLocalDate)
-    ? todayLocalDate
-    : dateSet.has(yesterday)
-      ? yesterday
-      : null;
-
-  if (!cursor) return 0;
-
-  let streak = 0;
-  while (cursor && dateSet.has(cursor)) {
-    streak += 1;
+export function computeStreakStatus(
+  activeDates: Iterable<string>,
+  todayLocalDate: string,
+) {
+  const dates = new Set(
+    Array.from(activeDates, (d) => d.trim()).filter(parseUtcDate),
+  );
+  if (!parseUtcDate(todayLocalDate) || !dates.size)
+    return { streakDays: 0, restDayUsedThisWeek: false };
+  const missedWeeks = new Set<string>();
+  let streakDays = Number(dates.has(todayLocalDate));
+  let cursor = todayLocalDate;
+  for (let i = 0; i < 400; i++) {
     cursor = addDays(cursor, -1);
+    if (dates.has(cursor)) {
+      streakDays++;
+      continue;
+    }
+    const week = getMondayDateString(cursor);
+    if (missedWeeks.has(week)) break;
+    missedWeeks.add(week);
   }
-  return streak;
+  return {
+    streakDays,
+    restDayUsedThisWeek:
+      streakDays > 0 && missedWeeks.has(getMondayDateString(todayLocalDate)),
+  };
 }
 
 function extractSpeechPhonemeScores(
@@ -298,6 +307,14 @@ export function computeProgressSummary(input: ProgressRawInput): ProgressSummary
 
   // 1. Daily activity aggregation + streak
   const minutesByWeek = new Array<number>(WEEKLY_CHART_WEEKS).fill(0);
+  const dailyGoalMinutes =
+    typeof input.dailyGoalMinutes === "number" &&
+    Number.isFinite(input.dailyGoalMinutes) &&
+    input.dailyGoalMinutes > 0
+      ? Math.round(input.dailyGoalMinutes)
+      : DEFAULT_DAILY_GOAL_MINUTES;
+
+  let todayMinutes = 0;
   const activeDates: string[] = [];
   let minutesThisWeek = 0;
   let lessonsDoneThisWeek = 0;
@@ -307,13 +324,16 @@ export function computeProgressSummary(input: ProgressRawInput): ProgressSummary
     const dateStr = row.date?.trim();
     if (!dateStr || !parseUtcDate(dateStr)) continue;
     const minutes = Math.max(0, Math.round(toFiniteNumber(row.minutes) ?? 0));
-    const shadowed = Math.max(0, Math.round(toFiniteNumber(row.sentences_shadowed) ?? 0));
-    const lessonsDone = Math.max(0, Math.round(toFiniteNumber(row.lessons_done) ?? 0));
-    const commuteMinutes = Math.max(0, Math.round(toFiniteNumber(row.commute_minutes) ?? 0));
-
-    if (minutes > 0 || shadowed > 0 || lessonsDone > 0 || commuteMinutes > 0) {
-      activeDates.push(dateStr);
-    }
+    const shadowed = Math.max(
+      0,
+      Math.round(toFiniteNumber(row.sentences_shadowed) ?? 0),
+    );
+    const lessonsDone = Math.max(
+      0,
+      Math.round(toFiniteNumber(row.lessons_done) ?? 0),
+    );
+    if (dateStr === todayLocalDate) todayMinutes = minutes;
+    if (minutes >= dailyGoalMinutes) activeDates.push(dateStr);
 
     const weekStart = getMondayDateString(dateStr);
     const weekIdx = weekIndexByStart.get(weekStart);
@@ -328,13 +348,6 @@ export function computeProgressSummary(input: ProgressRawInput): ProgressSummary
     }
   }
 
-  const dailyGoalMinutes =
-    typeof input.dailyGoalMinutes === "number" &&
-    Number.isFinite(input.dailyGoalMinutes) &&
-    input.dailyGoalMinutes > 0
-      ? Math.round(input.dailyGoalMinutes)
-      : DEFAULT_DAILY_GOAL_MINUTES;
-
   const overview: ProgressOverview = {
     minutesThisWeek,
     dailyGoalMinutes,
@@ -342,7 +355,9 @@ export function computeProgressSummary(input: ProgressRawInput): ProgressSummary
     lessonsDoneThisWeek,
     lessonsDoneTotal: Math.max(0, Math.floor(input.lessonsDoneTotal)),
     sentencesShadowedThisWeek,
-    streakDays: computeStreakDays(activeDates, todayLocalDate),
+    todayMinutes,
+    todayGoalMet: todayMinutes >= dailyGoalMinutes,
+    ...computeStreakStatus(activeDates, todayLocalDate),
   };
 
   // 2. Listening test results aggregation by week
