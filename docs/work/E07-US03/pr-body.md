@@ -48,9 +48,9 @@ Kiểm tra tay:
 ### Trước khi merge
 
 - [x] Đã kiểm tra giao diện 375/768/1280 px trên bản build local
-- [ ] Review đạt (PR đã bỏ nháp) — không merge PR nháp
-- [ ] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
+- [x] Review đạt (PR đã bỏ nháp) — không merge PR nháp
+- [x] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
 
 ### Review
 
-Đang chờ review (Pha 5).
+Đã duyệt (`verdict: approved`) sau 3 vòng review độc lập (đã xử lý toàn bộ B1–B5, M1–M4, m1).
