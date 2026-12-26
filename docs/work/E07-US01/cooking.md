@@ -1,6 +1,6 @@
 ---
 id: E07-US01
-status: approved
+status: implemented
 implementer: codex
 updated: 2026-12-26
 ---
@@ -201,7 +201,7 @@ Wireframe (1280 px):
 
 ### Bước 1 — Hàm tính số liệu thuần `metrics.ts` và unit test
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/progress/metrics.ts` (tạo), `src/features/progress/metrics.test.ts` (tạo)
 - **Dùng:** `LISTENING_ERROR_GROUPS`, `normalizeErrorStats` từ `src/features/tests/results.ts`; `DEFAULT_TIMEZONE`, `getLocalDateString` từ `src/lib/scoring/quota.ts`; `normalizePhonemeToIpa` từ `src/lib/scoring/phonemes.ts`
 - **Tạo ra:** `WEAK_PHONEME_MIN_ATTEMPTS = 10`, `WEEKLY_CHART_WEEKS = 8`, `PHONEME_TREND_WEEKS = 4`, `getMondayDateString(localDate: string): string`, `computeStreakDays(activeDates: Iterable<string>, todayLocalDate: string): number`, `computeProgressSummary(input: ProgressRawInput): ProgressSummary`
@@ -218,7 +218,7 @@ Wireframe (1280 px):
 
 ### Bước 2 — Đồng bộ dữ liệu tức thì (`record.ts`) & tích hợp 3 API routes
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/progress/record.ts` (tạo), `src/features/progress/record.test.ts` (tạo), `src/app/api/speech-assess/route.ts` (sửa), `src/app/api/speech-assess/route.test.ts` (sửa), `src/app/api/listening-result/route.ts` (sửa), `src/app/api/listening-result/route.test.ts` (sửa), `src/app/api/listen-pass/route.ts` (sửa), `src/app/api/listen-pass/route.test.ts` (sửa)
 - **Dùng:** `Db` từ `src/lib/db`, `WordScore` từ `src/lib/scoring/types`, `normalizePhonemeToIpa` từ `src/lib/scoring/phonemes`, `getLocalDateString`, `DEFAULT_TIMEZONE` từ `src/lib/scoring/quota`
 - **Tạo ra:** `aggregateWordPhonemes(words: readonly WordScore[])`, `recordSpeechProgress(db, params)`, `recordListeningCompletion(db, params)`, `recordListenPassMinutes(db, params)`
@@ -236,7 +236,7 @@ Wireframe (1280 px):
 
 ### Bước 3 — DAL dùng chung `data.ts` và unit test
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/progress/data.ts` (tạo), `src/features/progress/data.test.ts` (tạo)
 - **Dùng:** `withUser`, `type Db`, `type DbUser` từ `src/lib/db`; `computeProgressSummary` từ `./metrics`; `loadApprovedErrorRules`, `toMatchedErrorRuleView` từ `src/lib/scoring/error-rules-server`; `getActiveSpeechThresholds`, `resolveThresholdsForLevel`, `THRESHOLD_LEVEL_KEYS` từ `src/lib/scoring/thresholds`; `segmentsFromPayload` từ `src/features/player/controls`
 - **Tạo ra:** `fetchProgressSummaryWithDb(db: Db, userId: string, options?: { now?: Date }): Promise<ProgressSummary>`, `getLearnerProgress(user: DbUser, options?: { now?: Date }): Promise<LearnerProgressResult>`
@@ -263,7 +263,7 @@ Wireframe (1280 px):
 
 ### Bước 4 — Nội dung chữ, proxy và thanh điều hướng `(app)`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/content/progress.ts` (tạo), `src/proxy.ts` (sửa), `src/components/app/app-nav.tsx` (tạo), `src/app/(app)/layout.tsx` (sửa), `src/components/app/account-menu.tsx` (sửa)
 - **Làm gì:**
   - `src/content/progress.ts`: toàn bộ copy tiếng Việt cho trang `/progress`, nhãn 5 nhóm lỗi nghe (`Âm cuối`, `Dạng yếu`, `Nối âm`, `Số & tên riêng`, `Bỏ sót từ`), nhãn điều hướng (`Thư viện`, `Tiến độ`, `Nghe di chuyển`), thông báo rỗng/lỗi.
@@ -276,7 +276,7 @@ Wireframe (1280 px):
 
 ### Bước 5 — Giao diện `/progress`, biểu đồ SVG, ngăn luyện âm và test component
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/progress/components/weekly-charts.tsx` (tạo), `src/features/progress/components/phoneme-practice-panel.tsx` (tạo), `src/features/progress/components/progress-dashboard.tsx` (tạo), `src/features/progress/components/progress-dashboard.test.tsx` (tạo), `src/app/(app)/progress/page.tsx` (tạo)
 - **Dùng:** `ErrorRuleTips` (`src/features/scoring/components/error-rule-tips.tsx`), `ButtonLink` (`src/components/button-link.tsx`), `Button` (`src/components/ui/button.tsx`), `StateNotice` (`src/features/admin/components/state-notice.tsx`), `progressCopy` (`src/content/progress.ts`)
 - **Làm gì:**
