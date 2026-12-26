@@ -3,6 +3,7 @@ id: E02-US01
 status: implemented
 implementer: codex
 updated: 2026-12-26
+pr: https://github.com/votuandi/noidi/pull/54
 ---
 
 # Cooking · E02-US01 · Onboarding và bài xếp trình độ
