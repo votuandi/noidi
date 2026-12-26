@@ -1,6 +1,6 @@
 ---
 id: E07-US04
-status: approved
+status: implemented
 implementer: worker
 updated: 2026-12-26
 ---
@@ -192,7 +192,7 @@ Wireframe (375 px):
 
 ### Bước 1 — Migration DB và pgTAP test
 
-- [ ] Xong
+- [x] Xong
 - **File:** `db/migrations/20261226130000_recording_privacy_cleanup.sql` (tạo), `db/tests/22_recording_privacy_cleanup.test.sql` (tạo)
 - **Làm gì:** Tạo migration đúng mục 4. Viết pgTAP test kiểm tra:
   1. `profile.recording_consent_at` tồn tại, mặc định `null`, người học cập nhật được dòng của mình, không cập nhật được của người khác.
@@ -203,7 +203,7 @@ Wireframe (375 px):
 
 ### Bước 2 — Mở rộng Storage (`readObjectBytes`, `listObjects`)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/lib/storage/s3.mjs` (sửa), `src/lib/storage/s3.d.ts` (sửa), `src/lib/storage/s3.test.ts` (sửa), `src/lib/storage/objects.ts` (sửa), `src/lib/storage/objects.test.ts` (sửa)
 - **Tạo ra:**
   - `s3GetObjectBytes(config, key, opts?): Promise<Uint8Array | null>` (trả `null` khi 404).
@@ -215,7 +215,7 @@ Wireframe (375 px):
 
 ### Bước 3 — Core Privacy (ZIP builder, retention, cleanup, export, account delete)
 
-- [ ] Xong
+- [x] Xong
 - **File:**
   - `src/lib/privacy/zip.ts` & `src/lib/privacy/zip.test.ts` (tạo)
   - `src/lib/privacy/retention.ts` (tạo)
@@ -234,7 +234,7 @@ Wireframe (375 px):
 
 ### Bước 4 — API Routes cho người học
 
-- [ ] Xong
+- [x] Xong
 - **File:**
   - `src/app/api/settings/recording-retention/route.ts` & `route.test.ts` (tạo)
   - `src/app/api/account/recordings/delete/route.ts` & `route.test.ts` (tạo)
@@ -251,7 +251,7 @@ Wireframe (375 px):
 
 ### Bước 5 — Cron Route, `vercel.json`, `.env.example`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/api/cron/cleanup-recordings/route.ts` & `route.test.ts` (tạo), `vercel.json` (tạo), `.env.example` (sửa)
 - **Làm gì:**
   - `GET /api/cron/cleanup-recordings`: đọc `process.env.CRON_SECRET?.trim()`; nếu thiếu hoặc `< 16` ký tự → trả `503 { ok: false, error: "cron_not_configured" }` (fail-closed). Kiểm `Authorization` header bắt đầu bằng `"Bearer "`, so sánh phần token với `CRON_SECRET` bằng `timingSafeEqual` (so sánh độ dài trước để không throw); sai → `401 { ok: false, error: "unauthorized" }`. Hợp lệ → gọi `cleanupExpiredRecordings()` và trả `200` (hoặc `500` nếu throw).
@@ -262,7 +262,7 @@ Wireframe (375 px):
 
 ### Bước 6 — Nội dung tiếng Việt & Trang `/privacy` + Link Footer
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/content/privacy.ts` (tạo), `src/app/privacy/page.tsx` (tạo), `src/components/footer.tsx` (sửa)
 - **Làm gì:**
   - Tạo `src/content/privacy.ts` chứa toàn bộ copy tiếng Việt cho trang `/privacy`, thẻ Dữ liệu trên `/settings`, và hộp chọn lần đầu ghi âm.
@@ -274,7 +274,7 @@ Wireframe (375 px):
 
 ### Bước 7 — UI `/settings` (Dữ liệu) & Hộp chọn lần đầu ghi âm trong `ShadowingStep`
 
-- [ ] Xong
+- [x] Xong
 - **File:**
   - `src/app/(app)/settings/data-privacy-card.tsx` (tạo) & `data-privacy-card.test.tsx` (tạo)
   - `src/app/(app)/settings/page.tsx` (sửa)
@@ -292,7 +292,7 @@ Wireframe (375 px):
 
 ### Bước 8 — Ô Job xóa bản ghi trên `/admin/dashboard`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/admin/data.ts` (sửa), `src/content/admin.ts` (sửa), `src/app/admin/dashboard/page.tsx` (sửa)
 - **Làm gì:**
   - Thêm `getAdminRecordingCleanupStatus()` vào `src/features/admin/data.ts`: gọi `requireAdmin("/admin/dashboard")`, đọc dòng mới nhất từ `public.recording_cleanup_run` qua `withUser(user)` (`order by started_at desc limit 1`), trả `{ kind: "ok", data: AdminRecordingCleanupStatus | null } | { kind: "error" }`.
