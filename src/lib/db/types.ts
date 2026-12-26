@@ -52,6 +52,7 @@ export type Database = {
       lessons_done: number;
       commute_minutes: number;
       commute_seconds: number;
+      active_seconds: number;
     };
     lesson: {
       id: string;
@@ -159,6 +160,17 @@ export type Database = {
       recording_retention_days: number;
       shadow_blind_require_pass: boolean;
       recording_consent_at: string | null;
+      reminder_enabled: boolean;
+    };
+    push_subscription: {
+      id: string;
+      user_id: string;
+      endpoint: string;
+      p256dh: string;
+      auth: string;
+      user_agent: string | null;
+      created_at: string;
+      updated_at: string;
     };
     recording_cleanup_run: {
       id: string;
@@ -168,6 +180,17 @@ export type Database = {
       deleted_files: number;
       cleared_rows: number;
       error_message: string | null;
+    };
+    reminder_log: {
+      id: string;
+      user_id: string;
+      local_date: string;
+      channel: string;
+      status: string;
+      is_test: boolean;
+      lesson_slug: string | null;
+      error_message: string | null;
+      created_at: string;
     };
     score_report: {
       id: string;
