@@ -39,9 +39,9 @@ npx playwright test tests/e2e/e07-us01-progress.spec.ts
 ### Trước khi merge
 
 - [x] Đã kiểm tra UI ở 375 / 768 / 1280 px
-- [ ] Review đạt (PR đã bỏ nháp) — không merge PR nháp
-- [ ] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
+- [x] Review đạt (PR đã bỏ nháp) — không merge PR nháp
+- [x] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
 
 ### Review
 
-Đang chờ vòng review chéo.
+`approved` sau vòng 1 (0 blocker, 0 major; 3 minor + 1 nit ghi nhận trong `docs/work/E07-US01/review.md`).
