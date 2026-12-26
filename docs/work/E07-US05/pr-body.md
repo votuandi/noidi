@@ -44,9 +44,9 @@ Kiểm tra tay trên trình duyệt:
 ### Trước khi merge
 
 - [x] Đã kiểm tra UI trên build thật (375 / 768 / 1280 px)
-- [ ] Review đạt (PR đã bỏ nháp) — không merge PR nháp
-- [ ] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
+- [x] Review đạt (PR đã bỏ nháp) — không merge PR nháp
+- [x] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
 
 ### Review
 
-Đang chờ review Pha 5.
+`approved` sau 2 vòng review độc lập trên Herdr (đã sửa toàn bộ blocker/major #1–#5; hoãn 1 minor #6). Xem `docs/work/E07-US05/review.md`.
