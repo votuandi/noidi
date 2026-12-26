@@ -3,6 +3,7 @@ id: E07-US03
 status: implemented
 implementer: codex
 updated: 2026-12-26
+pr: https://github.com/votuandi/noidi/pull/53
 ---
 
 # Cooking · E07-US03 · Mục tiêu ngày, streak và nhắc học
