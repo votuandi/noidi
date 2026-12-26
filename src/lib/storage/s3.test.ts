@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import {
   s3ConfigFromEnv,
   s3DeleteObject,
+  s3GetObjectBytes,
   s3GetObjectResponse,
+  s3ListObjects,
   s3PutObject,
   signS3Request,
   type S3Config,
@@ -235,5 +237,59 @@ describe("s3PutObject / s3GetObjectResponse / s3DeleteObject", () => {
     await expect(s3DeleteObject(SAMPLE_CONFIG, "recordings/u1/a.wav", { fetchImpl: fetchMock })).resolves.toBeUndefined();
     await expect(s3DeleteObject(SAMPLE_CONFIG, "recordings/u1/a.wav", { fetchImpl: fetchMock })).resolves.toBeUndefined();
     await expect(s3DeleteObject(SAMPLE_CONFIG, "recordings/u1/a.wav", { fetchImpl: fetchMock })).rejects.toThrow(/500/);
+  });
+});
+
+describe("signS3Request với query", () => {
+  it("sắp xếp tham số và mã hóa RFC 3986, không thêm / sau tên bucket", () => {
+    const signed = signS3Request({
+      config: SAMPLE_CONFIG,
+      method: "GET",
+      key: "",
+      query: { prefix: "recordings/u1/", "list-type": "2", "continuation-token": "a+b/c=(1)*" },
+      payloadHash: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      now: new Date("2026-12-18T12:00:00.000Z"),
+    });
+    expect(signed.url).toBe(
+      "https://acct123.r2.cloudflarestorage.com/noidi-staging?continuation-token=a%2Bb%2Fc%3D%281%29%2A&list-type=2&prefix=recordings%2Fu1%2F",
+    );
+  });
+});
+
+describe("s3GetObjectBytes / s3ListObjects", () => {
+  it("đọc bytes, trả null khi 404 và ném lỗi khi 500", async () => {
+    const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(new Uint8Array([1, 2, 3])))
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(new Response(null, { status: 500 }));
+    const opts = { fetchImpl: fetchMock };
+    expect(await s3GetObjectBytes(SAMPLE_CONFIG, "recordings/u1/a.wav", opts)).toEqual(new Uint8Array([1, 2, 3]));
+    expect(await s3GetObjectBytes(SAMPLE_CONFIG, "recordings/u1/a.wav", opts)).toBeNull();
+    await expect(s3GetObjectBytes(SAMPLE_CONFIG, "recordings/u1/a.wav", opts)).rejects.toThrow(/500/);
+  });
+
+  it("đi hết các trang bằng ContinuationToken và giải mã XML", async () => {
+    const page = (body: string) => new Response(`<?xml version="1.0"?><ListBucketResult>${body}</ListBucketResult>`);
+    const fetchMock = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(page(
+        "<IsTruncated>true</IsTruncated><Contents><Key>recordings/u1/a.wav</Key></Contents><Contents><Key>recordings/u1/b&amp;c.wav</Key></Contents><NextContinuationToken>t+1/=</NextContinuationToken>",
+      ))
+      .mockResolvedValueOnce(page("<IsTruncated>false</IsTruncated><Contents><Key>recordings/u1/d.wav</Key></Contents>"));
+    expect(await s3ListObjects(SAMPLE_CONFIG, "recordings/u1/", { fetchImpl: fetchMock })).toEqual([
+      "recordings/u1/a.wav", "recordings/u1/b&c.wav", "recordings/u1/d.wav",
+    ]);
+    const urls = fetchMock.mock.calls.map(([url]) => new URL(String(url)));
+    expect(urls[0].pathname).toBe("/noidi-staging");
+    expect(urls[0].searchParams.get("prefix")).toBe("recordings/u1/");
+    expect(urls[0].searchParams.has("continuation-token")).toBe(false);
+    expect(urls[1].searchParams.get("continuation-token")).toBe("t+1/=");
+  });
+
+  it("báo lỗi thay vì coi là rỗng khi LIST hỏng", async () => {
+    const list = (res: Response) =>
+      s3ListObjects(SAMPLE_CONFIG, "recordings/u1/", { fetchImpl: vi.fn<typeof fetch>().mockResolvedValue(res) });
+    await expect(list(new Response(null, { status: 403 }))).rejects.toThrow(/403/);
+    await expect(list(new Response("<html></html>"))).rejects.toThrow(/không hợp lệ/);
+    await expect(list(new Response("<ListBucketResult><IsTruncated>true</IsTruncated></ListBucketResult>"))).rejects.toThrow(/ContinuationToken/);
   });
 });
