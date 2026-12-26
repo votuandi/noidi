@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { alignWords, applyTranscriptEdits, editIssues, parseSaveTranscriptInput, type TranscriptEdit, type EditIssue } from "./transcript-edit";
+import { alignWords, applyTranscriptEdits, editIssues, parseSaveTranscriptInput, redistributeWords, type TranscriptEdit, type EditIssue } from "./transcript-edit";
 const words = ["Yesterday", "I", "finished."].map((t, i) => ({ t, s: i * 100, e: i * 100 + 90 }));
 const edit = { id: "s1", text: "Yesterday I finished.", words };
 it("aligns local and DB punctuation and apostrophes, rejects missing or added words", () => {
@@ -30,6 +30,16 @@ it("copies payload and preserves annotations while rejecting unknown ids and wor
 it("validates save shape and duplicate segment ids",()=>{
  const input={slug:"lesson-a",source:"db",base:"1",segments:[edit]};
  expect(parseSaveTranscriptInput(input)).toEqual(input);
+ expect(parseSaveTranscriptInput({slug:"lesson-a",source:"local",base:"2026-01-01T00:00:00Z",segments:[{...edit,speaker:"B"}]})).not.toBeNull();
+ expect(parseSaveTranscriptInput({slug:"lesson-a",source:"local",base:"2026-01-01T00:00:00Z",segments:[{...edit,speaker:"bad"}]})).toBeNull();
  expect(parseSaveTranscriptInput({...input,segments:[edit,edit]})).toBeNull();
  expect(parseSaveTranscriptInput({...input,segments:[{...edit,words:[{t:"x",s:1.5,e:2}]}]})).toBeNull();
+});
+
+it("redistributes word timestamps monotonically within segment bounds when adding or removing words", () => {
+  const next = redistributeWords("Yesterday I really finished early.", words, 0, 500);
+  expect(next.map((w) => w.t)).toEqual(["Yesterday", "I", "really", "finished", "early"]);
+  expect(editIssues({ id: "s1", text: "Yesterday I really finished early.", words: next }, { startMs: 0, endMs: 500 })).toEqual([]);
+  const shorter = redistributeWords("Finished!", words, 100, 400);
+  expect(shorter).toEqual([{ t: "Finished", s: 100, e: 400 }]);
 });

@@ -15,7 +15,7 @@ import typer
 from ..env import ensure_utf8_output, load_env_local
 from ..paths import REPO_ROOT, resolve_content_root
 from .approval import approval_state, approve as approve_script, gate_or_exit, require_approved_script, ScriptNotApproved
-from .audio import AudioError, approve_audio, read_transcript
+from .audio import AudioError, approve_audio, is_recorded, read_transcript
 from .audio_workflow import generate_audio
 from .ffmpeg import write_wav
 from .tts import TtsError, make_tts, pick_voices, resolve_tts_provider, voices_payload
@@ -380,6 +380,144 @@ def audio(slug: str, root: RootOption = None, provider: Annotated[str | None, ty
         _fail(str(error))
 
 
+@app.command(name="import")
+def import_audio(
+    audio: Path,
+    script: Annotated[Path | None, typer.Option("--script", help="File script.json đã duyệt (tùy chọn).")] = None,
+    slug: Annotated[str | None, typer.Option("--slug", help="Slug thư mục bài học.")] = None,
+    consent: Annotated[Path | None, typer.Option("--consent", help="File đồng ý của người nói (PDF/ảnh).")] = None,
+    speaker: Annotated[str | None, typer.Option("--speaker", help="Tên người nói.")] = None,
+    provider: Annotated[str | None, typer.Option("--provider", help="Bộ căn thời gian: whisperx hoặc fake.")] = None,
+    cefr: Annotated[str, typer.Option("--cefr", help="Mức CEFR: A2, B1 hoặc B2.")] = "B1",
+    force: Annotated[bool, typer.Option(help="Ghi đè audio hiện có.")] = False,
+    run_id: Annotated[str | None, typer.Option()] = None,
+    root: RootOption = None,
+) -> None:
+    """Nhập bài từ audio thu thật (khử ồn, chuẩn hóa và căn thời gian từng từ)."""
+    from .asr import make_aligner, resolve_asr_provider
+    from .consent import ConsentError, save_consent
+    from .import_workflow import LOW_CONFIDENCE_THRESHOLD, import_recorded_audio
+
+    if not audio.is_file():
+        _fail(f"Không tìm thấy file audio: {audio}")
+    resolved_slug = slug
+    if not resolved_slug:
+        raw_slug = re.sub(r"[^a-z0-9]+", "-", audio.stem.lower()).strip("-")
+        resolved_slug = (raw_slug or "recorded-lesson")[:80].strip("-") or "recorded-lesson"
+    folder = _lesson_dir(resolved_slug, root, must_exist=False)
+
+    script_data = None
+    if script is not None:
+        try:
+            script_data = json.loads(script.read_text(encoding="utf-8"))
+            if not isinstance(script_data, dict) or not isinstance(script_data.get("lines"), list):
+                raise ValueError()
+        except (OSError, UnicodeError, ValueError):
+            _fail(f"Không đọc được kịch bản hợp lệ từ {script}.")
+        folder.mkdir(parents=True, exist_ok=True)
+        target_script = folder / "script.json"
+        if script.resolve() != target_script.resolve():
+            write_json_atomic(target_script, script_data)
+        if isinstance(script_data.get("cefr"), str):
+            cefr = script_data["cefr"]
+
+    if not (folder / "brief.yaml").exists():
+        focus_catalog = list(load_yaml_data("focus.yaml").keys())
+        speaker_label = (speaker or "Người nói").strip()[:40] or "Người nói"
+        title = (script_data.get("title") if isinstance(script_data, dict) and isinstance(script_data.get("title"), str)
+                 else resolved_slug.replace("-", " ").title())[:120]
+        minimal_brief = {
+            "topic": "workplace",
+            "title": title,
+            "situation": "Bài luyện nghe nhập từ bản thu âm giọng thật.",
+            "cefr": cefr if cefr in ("A2", "B1", "B2") else "B1",
+            "speakers": [{"id": "A", "name": speaker_label, "accent": "en-US", "role": "Speaker"}],
+            "focus": [focus_catalog[0]],
+        }
+        write_brief(folder, minimal_brief)
+
+    if consent is not None:
+        try:
+            save_consent(folder, consent, speaker or "Người nói", datetime.now(timezone.utc))
+        except ConsentError as error:
+            _fail(str(error))
+
+    resolve_error = None
+    try:
+        name = resolve_asr_provider(provider)
+    except AudioError as error:
+        resolve_error = error
+        name = (provider or "whisperx").strip().lower()
+
+    try:
+        with pipeline_run(
+            folder,
+            kind="import",
+            fields=dict(provider=name, hasScript=script_data is not None, force=force),
+            run_id=run_id,
+            source="web" if run_id else "cli",
+        ) as run:
+            try:
+                if resolve_error is not None:
+                    raise resolve_error
+                if (folder / "audio/transcript.json").exists() and not force:
+                    raise AudioError("Đã có audio; dùng --force để nhập lại.")
+                aligner = make_aligner(name)
+                transcript = import_recorded_audio(
+                    folder,
+                    audio,
+                    aligner,
+                    provider=name,
+                    cefr=cefr,
+                    script=script_data,
+                    run_id=run.lock["runId"],
+                    now=lambda: datetime.now(timezone.utc),
+                )
+            except AudioError as error:
+                run.fail(str(error), False)
+                _fail(str(error))
+            except OSError:
+                message = "Không ghi được audio; kiểm tra quyền ghi và dung lượng ổ đĩa."
+                run.fail(message, False)
+                _fail(message)
+            run.succeed_import(transcript)
+            typer.echo(f"Đã nhập bài: {resolved_slug}")
+            typer.echo(f"Câu: {len(transcript['lines'])} · Từ: {transcript['wordCount']} · Thời lượng: {transcript['durationMs'] / 1000:.1f} giây")
+            typer.echo(f"Tốc độ: {transcript['wpm']} từ/phút · LUFS: {transcript['lufs']:.1f}")
+            low_words = [
+                f"{line['id']}:{w['t']} ({round(w['c'] * 100)}%)"
+                for line in transcript["lines"]
+                for w in line["words"]
+                if isinstance(w.get("c"), (int, float)) and w["c"] < LOW_CONFIDENCE_THRESHOLD
+            ]
+            typer.echo(f"Từ độ tin cậy thấp (< {int(LOW_CONFIDENCE_THRESHOLD * 100)}%): {len(low_words)}")
+            if low_words:
+                typer.echo("  " + ", ".join(low_words[:20]))
+            for warning in transcript["warnings"]:
+                typer.echo(f"Cảnh báo [{warning['code']}]: {warning['message']}")
+    except RunLocked as error:
+        _fail(str(error))
+
+
+@app.command(name="consent-check")
+def consent_check(
+    slug: str,
+    root: RootOption = None,
+    json_mode: Annotated[bool, typer.Option("--json")] = False,
+) -> None:
+    """Kiểm tra file đồng ý của người nói trong thư mục consent/."""
+    from .consent import check_consent
+
+    folder = _json_folder(slug, root) if json_mode else _lesson_dir(slug, root)
+    ok, record, error = check_consent(folder)
+    if json_mode:
+        _emit({"ok": ok, "consent": record, "error": error}, 0 if ok else 1)
+    if ok and record:
+        typer.echo(f"ĐẠT  {slug}: {record['fileName']} · Người nói: {record['speakerName']}")
+    else:
+        _fail(error or "Thiếu hoặc sai file đồng ý.", 1)
+
+
 @app.command(name="voice-preview")
 def voice_preview(slug: str, speaker: Annotated[str, typer.Option()], voice: Annotated[str, typer.Option()],
                   root: RootOption = None, rate: int = 0, provider: Annotated[str | None, typer.Option()] = None,
@@ -415,6 +553,23 @@ def voice_preview(slug: str, speaker: Annotated[str, typer.Option()], voice: Ann
     typer.echo(str(path))
 
 
+def _read_script_optional(folder: Path, transcript: dict | None) -> dict | None:
+    path = folder / "script.json"
+    if not path.exists() and is_recorded(transcript) and transcript.get("scriptSha256") is None:
+        return None
+    return _read_script(folder)
+
+
+def _lesson_context(folder: Path, transcript: dict | None):
+    brief = _brief(folder)
+    script = _read_script_optional(folder, transcript)
+    if isinstance(script, dict):
+        return brief, script, script["cefr"], script.get("speakers", [])
+    cefr = transcript.get("cefr", brief.cefr) if isinstance(transcript, dict) else brief.cefr
+    speakers = [{"id": s.id, "name": s.name, "accent": s.accent} for s in brief.speakers]
+    return brief, None, cefr, speakers
+
+
 @app.command(name="audio-approve")
 def audio_approve(slug: str, by: Annotated[str, typer.Option()], root: RootOption = None,
                   accept_warnings: Annotated[str | None, typer.Option()] = None,
@@ -423,9 +578,13 @@ def audio_approve(slug: str, by: Annotated[str, typer.Option()], root: RootOptio
     folder = _json_folder(slug, root) if json_mode else _lesson_dir(slug, root)
     _unlocked(folder, json_mode)
     try:
-        script = json.loads((folder / "script.json").read_text(encoding="utf-8"))
-        if not isinstance(script, dict):
-            raise AudioError("Không đọc được script.json.")
+        transcript = read_transcript(folder)
+        if is_recorded(transcript) and transcript.get("scriptSha256") is None:
+            script = None
+        else:
+            script = json.loads((folder / "script.json").read_text(encoding="utf-8"))
+            if not isinstance(script, dict):
+                raise AudioError("Không đọc được script.json.")
         approve_audio(folder, script, by, accept_warnings, datetime.now(timezone.utc))
     except (AudioError, OSError, ValueError) as error:
         message = str(error) if isinstance(error, AudioError) else "Không đọc hoặc ghi được file audio/kịch bản."
@@ -488,7 +647,7 @@ def annotate(slug: str, root: RootOption = None,
             if annotation_state(folder, transcript) not in {"missing", "invalid"}:
                 previous = json.loads((folder / "annotations.json").read_text(encoding="utf-8"))
             try:
-                ann, usage = generate_annotations(transcript, _read_script(folder),
+                ann, usage = generate_annotations(transcript, _read_script_optional(folder, transcript),
                     make_generator(provider, model, effort), previous=previous, overwrite_manual=overwrite_manual,
                     meta=dict(provider=name, model=selected_model, effort=selected_effort),
                     now=datetime.now(timezone.utc))
@@ -542,9 +701,14 @@ def annotate_approve(slug: str, by: Annotated[str, typer.Option()], root: RootOp
     folder = _json_folder(slug, root)
     _unlocked(folder, True)
     try:
-        script = require_approved_script(folder)
-        if audio_state(folder, script) != "approved":
-            raise AnnotationError("Audio chưa được duyệt — chạy lesson audio-approve")
+        transcript = read_transcript(folder)
+        if is_recorded(transcript) and transcript.get("scriptSha256") is None:
+            if audio_state(folder, None) != "approved":
+                raise AnnotationError("Audio chưa được duyệt — chạy lesson audio-approve")
+        else:
+            script = require_approved_script(folder)
+            if audio_state(folder, script) != "approved":
+                raise AnnotationError("Audio chưa được duyệt — chạy lesson audio-approve")
         transcript, ann = _annotation_data(folder)
         issues = annotation_issues(ann)
         if issues:
@@ -589,14 +753,15 @@ def tests(slug: str, root: RootOption = None,
                 message='Sinh toàn bộ bài test trước khi sinh lại một phần.'
                 run.fail(message,False);_fail(message)
             try:
-                script=_read_script(folder)
-                focus=list(_brief(folder).focus)
-                result,usage=generate_tests(transcript,ann,script,focus,make_generator(provider,model,effort),part=part,previous=previous,overwrite_manual=overwrite_manual,meta=dict(provider=name,model=selected_model,effort=selected_effort),now=datetime.now(timezone.utc))
-                write_json_atomic(folder/'tests.json',result)
-            except (GenerationError,OSError) as error:
-                message=str(error) if isinstance(error,GenerationError) else 'Không ghi được bài test; kiểm tra quyền ghi.'
-                run.fail(message,isinstance(error,GenerationError));_fail(message)
-            issues=check_tests(result,transcript,ann,script['cefr'],focus,speakers=[s['name'] for s in script.get('speakers',[])])
+                brief, script, cefr, speakers = _lesson_context(folder, transcript)
+                script_ctx = script if script is not None else dict(cefr=cefr, keyPoints=[], speakers=speakers)
+                focus = list(brief.focus)
+                result, usage = generate_tests(transcript, ann, script_ctx, focus, make_generator(provider, model, effort), part=part, previous=previous, overwrite_manual=overwrite_manual, meta=dict(provider=name, model=selected_model, effort=selected_effort), now=datetime.now(timezone.utc))
+                write_json_atomic(folder/'tests.json', result)
+            except (GenerationError, OSError) as error:
+                message = str(error) if isinstance(error, GenerationError) else 'Không ghi được bài test; kiểm tra quyền ghi.'
+                run.fail(message, isinstance(error, GenerationError)); _fail(message)
+            issues = check_tests(result, transcript, ann, cefr, focus, speakers=[s['name'] for s in speakers])
             errors=sum(i['severity']=='error' for i in issues)
             warnings=sum(i['severity']=='warning' for i in issues)
             run.succeed_tests(errors,warnings,result['firstPass'] if previous is None else None,usage)
@@ -617,8 +782,8 @@ def tests_check(slug: str,root: RootOption = None,json_mode: Annotated[bool,type
         issues=[]
         if data and transcript:
             ann=json.loads((folder/'annotations.json').read_text(encoding='utf-8'))
-            script=_read_script(folder)
-            issues=check_tests(data,transcript,ann,script['cefr'],list(_brief(folder).focus),speakers=[s['name'] for s in script.get('speakers',[])])
+            brief, _script, cefr, speakers = _lesson_context(folder, transcript)
+            issues=check_tests(data,transcript,ann,cefr,list(brief.focus),speakers=[s['name'] for s in speakers])
     except (AudioError,OSError,ValueError,KeyError,TypeError):
         state,data,issues='invalid',None,[]
     _emit(dict(ok=True,state=state,tests=data,issues=issues))
@@ -636,8 +801,8 @@ def tests_save(slug: str,root: RootOption = None,input_path: Annotated[str,typer
         edits=_json_input() if input_path=='-' else json.loads(Path(input_path).read_text(encoding='utf-8'))
         updated=apply_tests_edits(previous,transcript,edits)
         ann=json.loads((folder/'annotations.json').read_text(encoding='utf-8'))
-        script=_read_script(folder)
-        issues=check_tests(updated,transcript,ann,script['cefr'],list(_brief(folder).focus),speakers=[s['name'] for s in script.get('speakers',[])])
+        brief, _script, cefr, speakers = _lesson_context(folder, transcript)
+        issues=check_tests(updated,transcript,ann,cefr,list(brief.focus),speakers=[s['name'] for s in speakers])
         write_json_atomic(folder/'tests.json',updated)
     except (AudioError,OSError,ValueError,KeyError,TypeError) as error:
         _emit(dict(ok=False,error=str(error)),2)
@@ -668,8 +833,8 @@ def _package_lesson(folder):
     if transcript is None or tests_state(folder,transcript)!='ok':
         raise PackageError('Chưa có bài test hợp lệ cho audio hiện tại.')
     tests=json.loads((folder/'tests.json').read_text(encoding='utf-8'))
-    brief=_brief(folder);script=_read_script(folder)
-    issues=check_tests(tests,transcript,annotations,script['cefr'],list(brief.focus),speakers=[s['name'] for s in script.get('speakers',[])])
+    brief, script, cefr, speakers = _lesson_context(folder, transcript)
+    issues=check_tests(tests,transcript,annotations,cefr,list(brief.focus),speakers=[s['name'] for s in speakers])
     return build_lesson(folder,brief,script,transcript,annotations,tests,issues)
 
 

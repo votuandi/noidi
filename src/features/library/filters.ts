@@ -9,7 +9,7 @@ export type LibraryFilters = { topic: string | null; cefr: Cefr | null; accent: 
 export const EMPTY_FILTERS: LibraryFilters = { topic: null, cefr: null, accent: null, duration: null };
 export type LibraryLessonBase = {
   id: string; slug: string; title: string; situation: string | null; topic: string;
-  cefr: Cefr; accent: string; durationMs: number; wpm: number;
+  cefr: Cefr; accent: string; durationMs: number; wpm: number; source?: string | null;
 };
 export function parseFilters(params: URLSearchParams): LibraryFilters {
   const topic = params.get("topic"), cefr = params.get("cefr"), accent = params.get("accent"), duration = params.get("duration");

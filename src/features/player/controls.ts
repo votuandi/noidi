@@ -1,4 +1,4 @@
-export type PlayerWord = { t: string; s: number; e: number; stress: boolean; weak: boolean; linkNext: boolean; ipa?: string };
+export type PlayerWord = { t: string; s: number; e: number; stress: boolean; weak: boolean; linkNext: boolean; ipa?: string; c?: number };
 export type PlayerSegment = { id: string; speaker: string; speakerLabel: string; startMs: number; endMs: number; text: string; vi: string | null; words: PlayerWord[] };
 export type PlayerLesson = { slug: string; title: string; audioUrl: string; durationMs: number; annotated: boolean; segments: PlayerSegment[] };
 export const SPEEDS = [0.5, 0.75, 0.9, 1, 1.1, 1.25] as const;

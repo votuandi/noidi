@@ -5,6 +5,7 @@ import math
 import re
 import shutil
 import subprocess
+import tempfile
 import wave
 from pathlib import Path
 
@@ -61,3 +62,49 @@ def measure(path: Path) -> tuple[float, float]:
     if not loudness or not peaks:
         raise AudioError("ffmpeg lỗi: không đọc được độ lớn âm hoặc đỉnh âm.")
     return float(loudness[-1]), float(peaks[-1])
+
+
+def denoise_and_normalize(src: Path, dst: Path, sample_rate: int = 24000) -> None:
+    """Khử ồn nền bằng highpass + afftdn rồi chuẩn hóa âm lượng về -16 LUFS."""
+    with tempfile.TemporaryDirectory(prefix="noidi-denoise-") as tmp:
+        denoised = Path(tmp) / "denoised.wav"
+        _run([
+            "-i", str(src),
+            "-af", "highpass=f=80,afftdn",
+            "-ac", "1",
+            "-ar", str(sample_rate),
+            "-c:a", "pcm_s16le",
+            str(denoised),
+        ])
+        normalize(denoised, dst, sample_rate)
+
+
+def probe_duration_ms(path: Path) -> int:
+    """Đọc thời lượng file audio bằng ffprobe (trả về số nguyên mili giây)."""
+    try:
+        result = subprocess.run(
+            [
+                "ffprobe",
+                "-v", "error",
+                "-show_entries", "format=duration",
+                "-of", "default=noprint_wrappers=1:nokey=1",
+                str(path),
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+    except OSError:
+        raise AudioError("Không tìm thấy ffprobe trong PATH; cài ffmpeg rồi thử lại.") from None
+    if result.returncode:
+        raise AudioError("ffprobe lỗi: " + "\n".join(result.stderr.splitlines()[-4:]))
+    raw = result.stdout.strip()
+    try:
+        seconds = float(raw)
+        if not math.isfinite(seconds) or seconds <= 0:
+            raise ValueError()
+    except ValueError:
+        raise AudioError("ffprobe lỗi: không đọc được thời lượng audio hợp lệ.") from None
+    return round(seconds * 1000)
