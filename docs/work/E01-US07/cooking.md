@@ -3,6 +3,7 @@ id: E01-US07
 status: implemented
 implementer: herdr-worker
 updated: 2026-12-26
+pr: https://github.com/votuandi/noidi/pull/48
 ---
 
 # Cooking · E01-US07 · Video cho bài học
