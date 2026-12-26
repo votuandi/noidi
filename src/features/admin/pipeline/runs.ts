@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { appendFile, mkdir, open, readFile, stat, unlink } from "node:fs/promises";
 import path from "node:path";
 import { pipelineEnv, pipelinePrefix, UV_MISSING } from "./run";
-import type { AnnotateLock, AudioLock, RunEntry, RunLock, ScriptLock, TestsLock } from "./types";
+import type { AnnotateLock, AudioLock, ImportLock, RunEntry, RunLock, ScriptLock, TestsLock } from "./types";
 
 const LOCKED = "Bài đang chạy một lượt khác; chờ xong rồi thử lại.";
 const INTERRUPTED = "Lượt chạy bị gián đoạn (tiến trình dừng giữa chừng).";
@@ -28,6 +28,10 @@ function entry(lock: Partial<RunLock>, now: Date, result: RunEntry["result"], me
     provider: lock.provider ?? "", model: lock.model ?? "", effort: lock.effort ?? "medium", overwriteManual: lock.overwriteManual ?? false,
     startedAt: lock.startedAt ?? now.toISOString(), finishedAt: now.toISOString(), result,
     review: null, inputTokens: null, outputTokens: null, message, retryable: result === "interrupted" };
+  if (lock.kind === "import") return { runId: lock.runId ?? "unknown", kind: "import", source: lock.source ?? "web",
+    provider: lock.provider ?? "", hasScript: lock.hasScript ?? false, force: lock.force ?? false,
+    startedAt: lock.startedAt ?? now.toISOString(), finishedAt: now.toISOString(), result,
+    durationMs: null, wpm: null, warnings: null, lowConfidenceCount: null, message, retryable: result === "interrupted" };
   if (lock.kind === "audio") return { runId: lock.runId ?? "unknown", kind: "audio", source: lock.source ?? "web",
     provider: lock.provider ?? "", voices: lock.voices ?? {}, ratePct: lock.ratePct ?? 0, turnPauseMs: lock.turnPauseMs ?? 400,
     force: lock.force ?? false, startedAt: lock.startedAt ?? now.toISOString(), finishedAt: now.toISOString(), result,
@@ -43,7 +47,8 @@ function isEntry(value: unknown): value is RunEntry {
   const row = value as Record<string, unknown>;
   return typeof row.runId === "string" && typeof row.startedAt === "string" &&
     typeof row.result === "string" && ["ok", "failed", "interrupted"].includes(row.result) && typeof row.provider === "string" &&
-    (row.kind === "audio" ? !!row.voices && typeof row.voices === "object" && !Array.isArray(row.voices) && Object.values(row.voices).every((v) => typeof v === "string")
+    (row.kind === "import" ? typeof row.hasScript === "boolean"
+      : row.kind === "audio" ? !!row.voices && typeof row.voices === "object" && !Array.isArray(row.voices) && Object.values(row.voices).every((v) => typeof v === "string")
       : (row.kind === "script" || row.kind === "annotate" || row.kind === "tests" || row.kind === undefined) && typeof row.model === "string");
 }
 export async function readRunState(root: string, slug: string, kind: RunLock["kind"] = "script", now = new Date()): Promise<{ active: RunLock | null; history: RunEntry[] }> {
@@ -51,7 +56,7 @@ export async function readRunState(root: string, slug: string, kind: RunLock["ki
   const [lock, text] = await Promise.all([readLock(path.join(folder, "lock.json")), readFile(path.join(folder, "runs.jsonl"), "utf8").catch(() => "")]);
   const history: RunEntry[] = [];
   for (const line of text.split(/\r?\n/).reverse()) {
-    try { const value: unknown = JSON.parse(line); if (isEntry(value)) history.push(value.kind === "audio" || value.kind === "annotate" || value.kind === "tests" ? value : { ...value, kind: "script" }); } catch { /* bỏ dòng hỏng */ }
+    try { const value: unknown = JSON.parse(line); if (isEntry(value)) history.push(value.kind === "audio" || value.kind === "import" || value.kind === "annotate" || value.kind === "tests" ? value : { ...value, kind: "script" }); } catch { /* bỏ dòng hỏng */ }
   }
   if (lock && stale(lock, now)) history.unshift(entry(lock, now, "interrupted", INTERRUPTED));
   return { active: lock && !stale(lock, now) ? { ...lock, kind: lock.kind ?? "script" } as RunLock : null,
@@ -60,7 +65,8 @@ export async function readRunState(root: string, slug: string, kind: RunLock["ki
 
 type NewScriptLock = Omit<ScriptLock, "runId" | "source" | "startedAt" | "heartbeatAt">;
 type NewAudioLock = Omit<AudioLock, "runId" | "source" | "startedAt" | "heartbeatAt">;
-export async function startPipelineRun(root: string, slug: string, p: NewScriptLock | NewAudioLock | Omit<TestsLock, "runId" | "source" | "startedAt" | "heartbeatAt"> | Omit<AnnotateLock, "runId" | "source" | "startedAt" | "heartbeatAt">, args: string[]): Promise<{ ok: true } | { ok: false; error: string }> {
+type NewImportLock = Omit<ImportLock, "runId" | "source" | "startedAt" | "heartbeatAt">;
+export async function startPipelineRun(root: string, slug: string, p: NewScriptLock | NewAudioLock | NewImportLock | Omit<TestsLock, "runId" | "source" | "startedAt" | "heartbeatAt"> | Omit<AnnotateLock, "runId" | "source" | "startedAt" | "heartbeatAt">, args: string[]): Promise<{ ok: true } | { ok: false; error: string }> {
   const folder = path.join(root, slug, ".pipeline");
   await mkdir(folder, { recursive: true });
   const file = path.join(folder, "lock.json"), log = path.join(folder, "runs.jsonl");
@@ -99,6 +105,30 @@ export function startAudioRun(root: string, slug: string, p: { provider: string;
   return startPipelineRun(root, slug, { ...p, kind: "audio" }, ["audio", slug, "--root", root, "--provider", p.provider,
     ...Object.entries(p.voices).flatMap(([s, v]) => ["--voice", `${s}=${v}`]), "--pause-ms", String(p.turnPauseMs),
     "--rate", String(p.ratePct), ...(p.force ? ["--force"] : [])]);
+}
+
+export function startImportRun(
+  root: string,
+  slug: string,
+  p: { provider: string; hasScript: boolean; force: boolean },
+  extraArgs: string[],
+) {
+  return startPipelineRun(
+    root,
+    slug,
+    { ...p, kind: "import" },
+    [
+      "import",
+      ...extraArgs,
+      "--root",
+      root,
+      "--slug",
+      slug,
+      "--provider",
+      p.provider,
+      ...(p.force ? ["--force"] : []),
+    ],
+  );
 }
 
 export function startAnnotateRun(root: string, slug: string, p: { provider: string; model: string; effort: string; overwriteManual: boolean }) {

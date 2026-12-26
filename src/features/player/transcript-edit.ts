@@ -1,6 +1,6 @@
 import { playerCopy } from "../../content/player";
 export const STEP_MS = 10;
-export type TranscriptEdit = { id: string; text: string; words: { t: string; s: number; e: number }[] };
+export type TranscriptEdit = { id: string; speaker?: string; text: string; words: { t: string; s: number; e: number }[] };
 export type SaveTranscriptInput = { slug: string; source: "local" | "db"; base: string; segments: TranscriptEdit[] };
 export type EditIssue = { segmentId: string; wordIndex: number | null; code: "order" | "overlap" | "bounds" | "align" | "text" };
 const letters = /[\p{L}\p{N}]/u;
@@ -37,11 +37,49 @@ export function parseSaveTranscriptInput(value: unknown): SaveTranscriptInput | 
   if (!object(value) || typeof value.slug !== "string" || value.slug.length > 80 || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(value.slug) || (value.source !== "local" && value.source !== "db") || typeof value.base !== "string" || !value.base.length || value.base.length > 64 || !Array.isArray(value.segments) || !value.segments.length || value.segments.length > 200) return null;
   const ids = new Set<string>();
   for (const edit of value.segments) {
-    if (!object(edit) || typeof edit.id !== "string" || !/^s[1-9][0-9]*$/.test(edit.id) || ids.has(edit.id) || typeof edit.text !== "string" || !Array.isArray(edit.words) || !edit.words.length) return null;
+    if (!object(edit) || typeof edit.id !== "string" || !/^s[1-9][0-9]*$/.test(edit.id) || ids.has(edit.id) || typeof edit.text !== "string" || !Array.isArray(edit.words) || !edit.words.length || (edit.speaker !== undefined && (typeof edit.speaker !== "string" || !/^[A-Z]$/.test(edit.speaker)))) return null;
     ids.add(edit.id);
     for (const word of edit.words) if (!object(word) || typeof word.t !== "string" || !Number.isSafeInteger(word.s) || !Number.isSafeInteger(word.e)) return null;
   }
   return value as SaveTranscriptInput;
+}
+
+const WORD_TOKEN_RE = /[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*/gu;
+
+export function redistributeWords(
+  text: string,
+  oldWords: { t: string; s: number; e: number; c?: number }[],
+  startMs: number,
+  endMs: number,
+): { t: string; s: number; e: number; c?: number }[] {
+  const tokens = Array.from(text.matchAll(WORD_TOKEN_RE), (m) => m[0]);
+  if (tokens.length === 0) return [];
+  if (
+    tokens.length === oldWords.length &&
+    tokens.every((token, i) => token === oldWords[i].t)
+  ) {
+    return oldWords.map((w) => ({ ...w }));
+  }
+  const safeStart = Math.max(0, Math.floor(startMs));
+  const safeEnd = Math.max(safeStart + tokens.length, Math.floor(endMs));
+  const span = safeEnd - safeStart;
+  const result: { t: string; s: number; e: number; c?: number }[] = [];
+  for (let i = 0; i < tokens.length; i += 1) {
+    const rawS = safeStart + Math.floor((i * span) / tokens.length);
+    const rawE = i === tokens.length - 1 ? safeEnd : safeStart + Math.floor(((i + 1) * span) / tokens.length);
+    const prevEnd = i > 0 ? result[i - 1].e : safeStart;
+    const s = Math.max(prevEnd, rawS);
+    const remaining = tokens.length - 1 - i;
+    const maxE = safeEnd - remaining;
+    const e = Math.min(maxE, Math.max(s + 1, rawE));
+    const old = oldWords[i];
+    const kept =
+      old && old.t === tokens[i] && old.s === s && old.e === e && old.c !== undefined
+        ? { c: old.c }
+        : {};
+    result.push({ t: tokens[i], s, e, ...kept });
+  }
+  return result;
 }
 export function applyTranscriptEdits(payload: unknown, edits: TranscriptEdit[]): { ok: true; payload: Record<string, unknown> } | { ok: false; error: string } {
   const fail = (error = playerCopy.edit.errors.shape) => ({ ok: false as const, error });

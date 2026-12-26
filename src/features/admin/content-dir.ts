@@ -12,6 +12,7 @@ export type ProductionLessonSummary = {
   title: string | null;
   cefr: string | null;
   accents: string[];
+  source: "original-tts" | "original-recorded";
   script: ScriptState | "missing" | "invalid";
   audio: AudioState;
   captions: AnnotationState;
@@ -102,15 +103,17 @@ async function detail(dir: string, slug: string): Promise<ProductionLessonDetail
   const times = await Promise.all(entries.filter((entry) => entry.isFile() && !entry.isSymbolicLink()).map(async (entry) => {
     try { return (await lstat(path.join(dir, entry.name))).mtimeMs; } catch { return 0; }
   }));
+  const parsedAudio = audioFile.kind === "ok" ? parseAudioTranscript(audioFile.value) : null;
   return {
     slug, title: brief?.title ?? null, cefr: brief?.cefr ?? (raw && typeof raw.cefr === "string" ? raw.cefr : null),
     accents: [...new Set((brief?.speakers.length ? brief.speakers : scriptData?.speakers ?? []).map((speaker) => speaker.accent))],
+    source: parsedAudio?.source === "original-recorded" ? "original-recorded" : "original-tts",
     script: scriptFile.kind === "missing" ? "missing" : scriptData && raw ? scriptState(raw) : "invalid",
     audio: audioFile.kind === "missing" ? "missing" : audioState(audioFile.kind === "ok" && record(audioFile.value) ? audioFile.value : {},
-      audioFile.kind === "ok" ? parseAudioTranscript(audioFile.value) : null, raw, hasM4a),
+      parsedAudio, raw, hasM4a),
     captions: annotationState(annotationFile.kind === "missing" ? null : annotationFile.kind === "ok" && record(annotationFile.value) ? annotationFile.value : {},
       annotationFile.kind === "ok" ? parseAnnotations(annotationFile.value) : null,
-      audioFile.kind === "ok" ? parseAudioTranscript(audioFile.value)?.lines ?? null : null),
+      parsedAudio?.lines ?? null),
     briefValid: brief !== null, updatedAt: new Date(Math.max(0, ...times)), brief, scriptData, approval,
   };
 }

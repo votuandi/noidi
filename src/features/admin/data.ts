@@ -18,9 +18,10 @@ import { parse } from "yaml";
 import { scriptState } from "./script-state";
 import { annotationState, parseAnnotations, annotatedSegments, annotatedVocab, usableForPreview } from "./annotation-state";
 import { audioState, parseAudioTranscript } from "./audio-state";
+import { readConsentStatus, type ConsentStatus } from "./consent";
 import type { ScriptView } from "./content-dir";
 import { readRunState } from "./pipeline/runs";
-import type { AnnotateRunEntry, AudioRunEntry, Report, ScriptRunEntry, TestsRunEntry } from "./pipeline/types";
+import type { AnnotateRunEntry, AudioRunEntry, ImportRunEntry, Report, ScriptRunEntry, TestsRunEntry } from "./pipeline/types";
 import { parseTestsCheck } from "./tests-state";
 import type { BriefInput } from "./pipeline/types";
 import { pipelineEnabled } from "./pipeline/flag";
@@ -324,6 +325,31 @@ export async function getPipelineContext(path: string) {
   };
 }
 
+export async function getNewLessonContext() {
+  await requireAdmin("/admin/lessons/new");
+  const enabled = pipelineEnabled();
+  const [options, listed] = await Promise.all([
+    enabled ? withContentAiDefaults(await getPipelineOptions()) : Promise.resolve(null),
+    enabled ? listProductionLessons() : Promise.resolve({ kind: "unavailable" as const }),
+  ]);
+  const approvedScripts =
+    listed.kind === "ok"
+      ? listed.data
+          .filter((item) => item.script === "approved")
+          .map((item) => ({
+            slug: item.slug,
+            title: item.title ?? item.slug,
+            cefr: item.cefr ?? "B1",
+          }))
+      : [];
+  return {
+    enabled,
+    options,
+    approvedScripts,
+    asrFakeEnabled: process.env.NOIDI_ASR_FAKE === "1",
+  };
+}
+
 
 // Reader cũ yêu cầu role; schema kịch bản cho phép thiếu role.
 async function readScriptView(slug: string): Promise<{ view: ScriptView; state: ReturnType<typeof scriptState> } | null> {
@@ -370,18 +396,26 @@ async function audioJson(file: string): Promise<Record<string, unknown> | null> 
 export async function getAudioTab(slug: string) {
   await requireAdmin(isValidSlug(slug) ? `/admin/lessons/${slug}/audio` : "/admin/lessons");
   const enabled = pipelineEnabled();
-  if (!isValidSlug(slug)) return { lesson: { kind: "not-found" as const }, active: null, history: [], audio: null,
-    audioState: "missing" as const, scriptState: "missing" as const, voiceOptions: null, enabled };
+  if (!isValidSlug(slug)) return { lesson: { kind: "not-found" as const }, active: null, history: [] as AudioRunEntry[],
+    importHistory: [] as ImportRunEntry[], audio: null, audioState: "missing" as const, scriptState: "missing" as const,
+    voiceOptions: null, consent: null as ConsentStatus | null, isRecorded: false, enabled };
   const root = contentRoot(), folder = path.join(root, slug);
-  const [lesson, runs, raw, script, hasM4a, voiceOptions] = await Promise.all([
-    getProductionLesson(slug), readRunState(root, slug, "audio"), audioJson(path.join(folder, "audio/transcript.json")),
+  const [lesson, runs, importRuns, raw, script, hasM4a, voiceOptions, consent] = await Promise.all([
+    getProductionLesson(slug), readRunState(root, slug, "audio"), readRunState(root, slug, "import"),
+    audioJson(path.join(folder, "audio/transcript.json")),
     audioJson(path.join(folder, "script.json")), lstat(path.join(folder, "audio/audio.m4a")).then((s) => s.isFile()).catch(() => false),
-    enabled ? getVoiceOptions() : Promise.resolve(null),
+    enabled ? getVoiceOptions() : Promise.resolve(null), readConsentStatus(folder),
   ]);
   const audio = parseAudioTranscript(raw);
-  return { lesson, active: runs.active, history: runs.history.filter((r): r is AudioRunEntry => r.kind === "audio"),
+  const active = runs.active ?? importRuns.active;
+  const isRecorded =
+    audio?.source === "original-recorded" ||
+    active?.kind === "import" ||
+    importRuns.history.length > 0;
+  return { lesson, active, history: runs.history.filter((r): r is AudioRunEntry => r.kind === "audio"),
+    importHistory: importRuns.history.filter((r): r is ImportRunEntry => r.kind === "import"),
     audio, audioState: audioState(raw, audio, script, hasM4a), scriptState: lesson.kind === "ok" ? lesson.data.script : "missing" as const,
-    voiceOptions, enabled };
+    voiceOptions, consent, isRecorded, enabled };
 }
 
 export async function getCaptionsTab(slug: string) {
@@ -433,16 +467,23 @@ export async function getTestsTab(slug: string) {
 export async function getPublishTab(slug: string) {
   const admin = await requireAdmin(isValidSlug(slug) ? `/admin/lessons/${slug}/publish` : "/admin/lessons");
   const enabled = pipelineEnabled();
-  if (!isValidSlug(slug)) return { lesson: { kind: "not-found" as const }, enabled, pack: null, system: null, dbError: false };
+  if (!isValidSlug(slug)) return { lesson: { kind: "not-found" as const }, enabled, pack: null, system: null, dbError: false, isRecorded: false, consentOk: true, consentError: null as string | null };
   const root = contentRoot();
-  const [lesson, pack, system] = await Promise.all([
+  const folder = path.join(root, slug);
+  const [lesson, pack, system, rawAudio, consent] = await Promise.all([
     getProductionLesson(slug),
     enabled ? runPipeline<{ lesson: unknown }>(["package", slug, "--json", "--no-write", "--root", root]) : Promise.resolve(null),
     withUser(admin, (db) => db.one<{ version: number; published_version: number | null; status: string }>("select version, published_version, status from public.lesson where slug = $1", [slug]))
       .then((row) => ({ row, error: false }), () => ({ row: null, error: true })),
+    audioJson(path.join(folder, "audio/transcript.json")),
+    readConsentStatus(folder),
   ]);
+  const parsedAudio = parseAudioTranscript(rawAudio);
+  const isRecorded = parsedAudio?.source === "original-recorded";
+  const consentOk = isRecorded ? consent.ok : true;
+  const consentError = isRecorded && !consent.ok ? consent.error : null;
   return { lesson, enabled, pack: pack ? { ok: pack.ok, issues: pack.ok ? [] : pack.issues ?? [{ message: pack.error }] } : null,
-    system: system.row, dbError: system.error };
+    system: system.row, dbError: system.error, isRecorded, consentOk, consentError };
 }
 
 async function readLocalShadowPassages(slug: string): Promise<string[][] | null> {
