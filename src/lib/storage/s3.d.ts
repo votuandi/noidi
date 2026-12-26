@@ -12,6 +12,7 @@ export function signS3Request(opts: {
   config: S3Config;
   method: "GET" | "PUT" | "DELETE";
   key: string;
+  query?: Record<string, string>;
   headers?: Record<string, string>;
   payloadHash: string;
   now?: Date;
@@ -41,3 +42,15 @@ export function s3GetObjectResponse(
     fetchImpl?: typeof fetch;
   },
 ): Promise<Response>;
+
+export function s3GetObjectBytes(
+  config: S3Config,
+  key: string,
+  opts?: { fetchImpl?: typeof fetch },
+): Promise<Uint8Array | null>;
+
+export function s3ListObjects(
+  config: S3Config,
+  prefix: string,
+  opts?: { fetchImpl?: typeof fetch },
+): Promise<string[]>;

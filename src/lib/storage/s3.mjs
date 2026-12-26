@@ -62,14 +62,30 @@ export function s3ConfigFromEnv(env = process.env) {
   return { endpoint, region, bucket, accessKeyId, secretAccessKey };
 }
 
+/** Mã hóa theo RFC 3986 như SigV4 yêu cầu (encodeURIComponent bỏ sót !'()*). */
+function encodeQueryPart(value) {
+  return encodeURIComponent(value).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+}
+
+function canonicalQuery(query) {
+  return Object.entries(query)
+    .map(([name, value]) => [encodeQueryPart(name), encodeQueryPart(value)])
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([name, value]) => `${name}=${value}`)
+    .join("&");
+}
+
 /**
  * Ký request S3 theo AWS Signature Version 4 (path-style).
- * @param {{ config: S3Config; method: "GET" | "PUT" | "DELETE"; key: string; headers?: Record<string, string>; payloadHash: string; now?: Date }} opts
+ * `key` rỗng = thao tác trên bucket (ví dụ liệt kê object); `query` được sắp xếp và ký cùng request.
+ * @param {{ config: S3Config; method: "GET" | "PUT" | "DELETE"; key: string; query?: Record<string, string>; headers?: Record<string, string>; payloadHash: string; now?: Date }} opts
  * @returns {{ url: string; headers: Record<string, string> }}
  */
-export function signS3Request({ config, method, key, headers = {}, payloadHash, now = new Date() }) {
+export function signS3Request({ config, method, key, query = {}, headers = {}, payloadHash, now = new Date() }) {
   const encodedKey = key.split("/").map(encodeURIComponent).join("/");
-  const url = `${config.endpoint}/${encodeURIComponent(config.bucket)}/${encodedKey}`;
+  const queryString = canonicalQuery(query);
+  const base = `${config.endpoint}/${encodeURIComponent(config.bucket)}${encodedKey ? `/${encodedKey}` : ""}`;
+  const url = queryString ? `${base}?${queryString}` : base;
   const parsed = new URL(url);
 
   const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, "");
@@ -102,7 +118,7 @@ export function signS3Request({ config, method, key, headers = {}, payloadHash, 
   const canonicalRequest = [
     method,
     parsed.pathname,
-    "",
+    queryString,
     canonicalHeaders,
     signedHeaders,
     payloadHash,
@@ -246,4 +262,63 @@ export async function s3GetObjectResponse(config, key, { rangeHeader, cacheContr
 
   await res.body?.cancel().catch(() => {});
   throw new Error(`S3 GET thất bại (HTTP ${res.status})`);
+}
+
+/**
+ * Đọc trọn một object vào bộ nhớ; null khi object không tồn tại (404).
+ * @param {S3Config} config
+ * @param {string} key
+ * @param {{ fetchImpl?: typeof fetch }} [opts]
+ * @returns {Promise<Uint8Array | null>}
+ */
+export async function s3GetObjectBytes(config, key, opts = {}) {
+  const { fetchImpl = fetch } = opts;
+  const { url, headers } = signS3Request({ config, method: "GET", key, payloadHash: EMPTY_SHA256 });
+  const res = await fetchImpl(url, { method: "GET", headers });
+  if (res.ok) return new Uint8Array(await res.arrayBuffer());
+  await res.body?.cancel().catch(() => {});
+  if (res.status === 404) return null;
+  throw new Error(`S3 GET thất bại (HTTP ${res.status})`);
+}
+
+const XML_ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+
+function decodeXml(text) {
+  return text.replace(/&(?:#x([0-9a-f]+)|#(\d+)|(amp|lt|gt|quot|apos));/gi, (_, hex, dec, name) =>
+    name ? XML_ENTITIES[name.toLowerCase()] : String.fromCodePoint(hex ? parseInt(hex, 16) : Number(dec)));
+}
+
+/**
+ * Liệt kê mọi key có tiền tố `prefix` (ListObjectsV2, tự đi hết các trang).
+ * @param {S3Config} config
+ * @param {string} prefix
+ * @param {{ fetchImpl?: typeof fetch }} [opts]
+ * @returns {Promise<string[]>}
+ */
+export async function s3ListObjects(config, prefix, opts = {}) {
+  const { fetchImpl = fetch } = opts;
+  /** @type {string[]} */
+  const keys = [];
+  /** @type {string | null} */
+  let token = null;
+  for (;;) {
+    /** @type {Record<string, string>} */
+    const query = { "list-type": "2", prefix };
+    if (token) query["continuation-token"] = token;
+    const { url, headers } = signS3Request({ config, method: "GET", key: "", query, payloadHash: EMPTY_SHA256 });
+    const res = await fetchImpl(url, { method: "GET", headers });
+    if (!res.ok) {
+      await res.body?.cancel().catch(() => {});
+      throw new Error(`S3 LIST thất bại (HTTP ${res.status})`);
+    }
+    const xml = await res.text();
+    // Trả lời lạ (ví dụ trang HTML của proxy) không được hiểu nhầm là "không có file".
+    if (!xml.includes("<ListBucketResult")) throw new Error("S3 LIST trả về nội dung không hợp lệ");
+    for (const match of xml.matchAll(/<Key>([^<]*)<\/Key>/g)) keys.push(decodeXml(match[1]));
+    if (!/<IsTruncated>\s*true\s*<\/IsTruncated>/.test(xml)) return keys;
+    const next = /<NextContinuationToken>([^<]+)<\/NextContinuationToken>/.exec(xml);
+    const nextToken = next ? decodeXml(next[1]) : null;
+    if (!nextToken || nextToken === token) throw new Error("S3 LIST thiếu ContinuationToken cho trang kế tiếp");
+    token = nextToken;
+  }
 }

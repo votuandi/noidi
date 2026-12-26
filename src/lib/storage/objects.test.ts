@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
@@ -9,8 +9,10 @@ import {
   deleteObject,
   isValidObjectPath,
   lessonMediaUrl,
+  listObjects,
   objectResponse,
   putObject,
+  readObjectBytes,
   signObjectUrl,
   storageDriver,
   verifyObjectSignature,
@@ -62,6 +64,29 @@ describe("đọc ghi kho local", () => {
   });
 });
 
+describe("readObjectBytes / listObjects (local)", () => {
+  it("đọc bytes và trả null khi thiếu file hoặc đường dẫn sai", async () => {
+    await putObject("recordings", "u1/a.wav", new Uint8Array([1, 2]));
+    expect(await readObjectBytes("recordings", "u1/a.wav")).toEqual(new Uint8Array([1, 2]));
+    expect(await readObjectBytes("recordings", "u1/missing.wav")).toBeNull();
+    expect(await readObjectBytes("recordings", "../u1/a.wav")).toBeNull();
+  });
+  it("liệt kê đệ quy đúng thư mục, bỏ file lạ và không lẫn người khác", async () => {
+    await putObject("recordings", "u1/b.wav", new Uint8Array([1]));
+    await putObject("recordings", "u1/a.wav", new Uint8Array([1]));
+    await putObject("recordings", "u1/sub/c.wav", new Uint8Array([1]));
+    await putObject("recordings", "u12/x.wav", new Uint8Array([1]));
+    await writeFile(path.join(dir, "recordings/u1/note.txt"), "x");
+    const expected = ["u1/a.wav", "u1/b.wav", "u1/sub/c.wav"];
+    expect(await listObjects("recordings", "u1/")).toEqual(expected);
+    expect(await listObjects("recordings", "u1")).toEqual(expected);
+    expect(await listObjects("recordings", "nobody/")).toEqual([]);
+  });
+  it.each(["", "/", "../", "u1/../u2/", "/u1/"])("từ chối tiền tố %j", async (prefix) => {
+    await expect(listObjects("recordings", prefix)).rejects.toThrow(/Tiền tố/);
+  });
+});
+
 describe("storageDriver", () => {
   it("mặc định local, chấp nhận s3 và từ chối giá trị lạ", () => {
     expect(storageDriver(undefined)).toBe("local");
@@ -107,6 +132,19 @@ describe("đọc ghi kho S3", () => {
           });
           res.writeHead(200).end();
         });
+        return;
+      }
+      if (req.method === "GET" && urlPath.includes("list-type=2")) {
+        // Mỗi trang một key để kiểm phân trang.
+        const params = new URL(urlPath, "http://s3.local").searchParams;
+        const bucketRoot = "/noidi-staging/";
+        const keys = [...store.keys()].map((key) => key.slice(bucketRoot.length))
+          .filter((key) => key.startsWith(params.get("prefix") ?? "")).sort();
+        const index = Number(params.get("continuation-token") ?? 0);
+        const more = index + 1 < keys.length;
+        res.writeHead(200, { "Content-Type": "application/xml" }).end(
+          `<ListBucketResult><IsTruncated>${more}</IsTruncated>${keys[index] ? `<Contents><Key>${keys[index]}</Key></Contents>` : ""}${more ? `<NextContinuationToken>${index + 1}</NextContinuationToken>` : ""}</ListBucketResult>`,
+        );
         return;
       }
       if (req.method === "GET") {
@@ -184,6 +222,16 @@ describe("đọc ghi kho S3", () => {
 
     await deleteObject("lessons", "s/v1/audio.m4a");
     expect((await objectResponse("lessons", "s/v1/audio.m4a", null, "public")).status).toBe(404);
+  });
+
+  it("đọc bytes và liệt kê nhiều trang trong đúng thư mục", async () => {
+    await putObject("recordings", "u1/a.wav", new Uint8Array([1, 2]));
+    await putObject("recordings", "u1/b.wav", new Uint8Array([3]));
+    await putObject("recordings", "u12/c.wav", new Uint8Array([4]));
+    expect(await readObjectBytes("recordings", "u1/a.wav")).toEqual(new Uint8Array([1, 2]));
+    expect(await readObjectBytes("recordings", "u1/missing.wav")).toBeNull();
+    expect(await listObjects("recordings", "u1")).toEqual(["u1/a.wav", "u1/b.wav"]);
+    expect(await listObjects("recordings", "nobody/")).toEqual([]);
   });
 
   it("URL ký giữ nguyên hành vi khi dùng driver S3", () => {

@@ -56,6 +56,7 @@ import type {
 import { track } from "@/lib/analytics/track";
 import { createActiveTimer } from "@/lib/analytics/active-timer";
 import type { CefrLevel, SpeechColorThresholds } from "@/lib/scoring/thresholds";
+import type { RetentionDays } from "@/lib/privacy/retention";
 import type { SavedRecordingPair, ShadowFullHistory } from "@/lib/scoring/types";
 import {
   currentPass,
@@ -110,6 +111,8 @@ export function LessonFlow({
   initialSavedRecordings,
   hasPassedShadowText = false,
   shadowBlindRequirePass = true,
+  recordingRetentionDays = 30,
+  needsRecordingConsent = false,
   shadowFullHistory = null,
   shadowing,
   pass2Player,
@@ -142,6 +145,8 @@ export function LessonFlow({
   initialSavedRecordings?: Record<string, SavedRecordingPair>;
   hasPassedShadowText?: boolean;
   shadowBlindRequirePass?: boolean;
+  recordingRetentionDays?: RetentionDays;
+  needsRecordingConsent?: boolean;
   shadowFullHistory?: ShadowFullHistory | null;
   shadowing?: ReactNode;
   pass2Player?: ReactNode;
@@ -157,6 +162,8 @@ export function LessonFlow({
       : v;
   });
   const [firstRating, setFirstRating] = useState(initialRating);
+  // Giữ ở đây vì ShadowingStep unmount khi người học đổi bước.
+  const [consentSaved, setConsentSaved] = useState(false);
   const [resumable, setResumable] = useState(true);
   const [listeningResult, setListeningResult] = useState<ListeningResultPayload>(
     () => initialListeningResult ?? emptyListeningResultPayload(),
@@ -639,6 +646,9 @@ export function LessonFlow({
                 initialSavedRecordings={initialSavedRecordings}
                 initialHasPassedShadowText={hasPassedShadowText}
                 shadowBlindRequirePass={shadowBlindRequirePass}
+                recordingRetentionDays={recordingRetentionDays}
+                needsRecordingConsent={needsRecordingConsent && !consentSaved}
+                onRecordingConsentSaved={() => setConsentSaved(true)}
                 initialShadowFullHistory={shadowFullHistory}
               />
             )}

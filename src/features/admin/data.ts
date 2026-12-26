@@ -11,6 +11,7 @@ import { playerCopy } from "../../content/player";
 import "server-only";
 import { lessonMediaUrl } from "@/lib/storage/objects";
 import { extractShadowPassages, segmentsFromPayload, type PlayerLesson, type PlayerSegment } from "../player/controls";
+import { resolveCleanupStatus, type CleanupStatus } from "./recording-cleanup";
 import { choosePreviewSource, localSegments } from "./preview";
 import { readFile, lstat } from "node:fs/promises";
 import path from "node:path";
@@ -112,6 +113,35 @@ export async function getAdminSpeechStats(): Promise<
             : Math.round(toStatNumber(row.p95_latency_ms_7d) ?? 0),
         totalAssessments7d: Math.floor(toStatNumber(row.total_assessments_7d) ?? 0),
       },
+    };
+  } catch {
+    return { kind: "error" };
+  }
+}
+
+export type AdminRecordingCleanupStatus = {
+  startedAt: string;
+  status: CleanupStatus;
+  /** Dòng còn "running" quá lâu: function bị ngắt giữa chừng, được hiển thị là lỗi. */
+  interrupted: boolean;
+  deletedFiles: number;
+  errorMessage: string | null;
+};
+
+/** Lần chạy gần nhất của job xóa bản ghi quá hạn; data = null khi chưa chạy lần nào. */
+export async function getAdminRecordingCleanupStatus(): Promise<
+  { kind: "ok"; data: AdminRecordingCleanupStatus | null } | { kind: "error" }
+> {
+  const user = await requireAdmin("/admin/dashboard");
+  try {
+    const row = await withUser(user, (db) =>
+      db.one<{ started_at: string; status: CleanupStatus; deleted_files: number; error_message: string | null }>(
+        "select started_at, status, deleted_files, error_message from public.recording_cleanup_run order by started_at desc limit 1",
+      ),
+    );
+    return {
+      kind: "ok",
+      data: row && { startedAt: row.started_at, ...resolveCleanupStatus(row.status, row.started_at), deletedFiles: row.deleted_files, errorMessage: row.error_message },
     };
   } catch {
     return { kind: "error" };

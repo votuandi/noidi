@@ -1,10 +1,17 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { lstat, mkdir, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { parseRange } from "../../features/admin/audio-files";
-import { s3ConfigFromEnv, s3DeleteObject, s3GetObjectResponse, s3PutObject } from "./s3.mjs";
+import {
+  s3ConfigFromEnv,
+  s3DeleteObject,
+  s3GetObjectBytes,
+  s3GetObjectResponse,
+  s3ListObjects,
+  s3PutObject,
+} from "./s3.mjs";
 
 /**
  * Kho file thay Supabase Storage. Hai kho:
@@ -76,6 +83,42 @@ export async function deleteObject(bucket: Bucket, objectPath: string): Promise<
     return;
   }
   await rm(objectFile(bucket, objectPath), { force: true });
+}
+
+function ignoreMissing(error: NodeJS.ErrnoException): null {
+  if (error.code === "ENOENT" || error.code === "ENOTDIR") return null;
+  throw error;
+}
+
+/** Đọc trọn một object vào bộ nhớ; null khi không tồn tại. */
+export async function readObjectBytes(bucket: Bucket, objectPath: string): Promise<Uint8Array | null> {
+  if (!isValidObjectPath(bucket, objectPath)) return null;
+  if (storageDriver() === "s3") return s3GetObjectBytes(s3ConfigFromEnv(), `${bucket}/${objectPath}`);
+  const file = objectFile(bucket, objectPath);
+  const info = await lstat(file).catch(ignoreMissing);
+  return info?.isFile() ? new Uint8Array(await readFile(file)) : null;
+}
+
+/**
+ * Liệt kê mọi object trong "thư mục" `prefix` (ví dụ "<user_id>/"), trả về đường dẫn tương đối so với bucket.
+ * Prefix luôn được hiểu là thư mục trọn vẹn, nên "abc" không khớp "abcd/x.wav".
+ */
+export async function listObjects(bucket: Bucket, prefix: string): Promise<string[]> {
+  const dir = prefix.replace(/\/$/, "");
+  if (!dir.split("/").every((part) => /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/.test(part))) {
+    throw new Error("Tiền tố object không hợp lệ");
+  }
+  if (storageDriver() === "s3") {
+    const keys = await s3ListObjects(s3ConfigFromEnv(), `${bucket}/${dir}/`);
+    return keys.map((key) => key.slice(bucket.length + 1)).filter((key) => isValidObjectPath(bucket, key));
+  }
+  const root = path.join(storageRoot(), bucket);
+  const entries = await readdir(path.join(root, ...dir.split("/")), { recursive: true, withFileTypes: true }).catch(ignoreMissing);
+  return (entries ?? [])
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.relative(root, path.join(entry.parentPath, entry.name)).split(path.sep).join("/"))
+    .filter((objectPath) => isValidObjectPath(bucket, objectPath))
+    .sort();
 }
 
 /** Trả file như một Response (200/206/404/416), dùng cho route /media. */
