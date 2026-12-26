@@ -3,6 +3,7 @@ id: E07-US05
 status: implemented
 implementer: codex
 updated: 2026-12-26
+pr: https://github.com/votuandi/noidi/pull/51
 ---
 
 # Cooking · E07-US05 · Admin: người học và chỉ số beta
