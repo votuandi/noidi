@@ -1,10 +1,13 @@
 import path from "node:path";
 import { isValidSlug } from "./content-dir";
 
-export function resolveAudioFile(root: string, slug: string, name: string): { file: string; type: "audio/mp4" | "audio/wav" } | null {
+export function resolveAudioFile(root: string, slug: string, name: string): { file: string; type: "audio/mp4" | "audio/wav" | "video/mp4" } | null {
   if (!isValidSlug(slug)) return null;
   if (name === "audio.m4a" || name === "audio.wav") {
     return { file: path.join(root, slug, "audio", name), type: name === "audio.m4a" ? "audio/mp4" : "audio/wav" };
+  }
+  if (name === "video.mp4") {
+    return { file: path.join(root, slug, "audio", "video.mp4"), type: "video/mp4" };
   }
   const preview = /^preview-([0-9a-f]{16})\.wav$/.exec(name);
   return preview ? { file: path.join(root, slug, ".pipeline", "previews", `${preview[1]}.wav`), type: "audio/wav" } : null;

@@ -1,6 +1,14 @@
 import { scriptContentHash } from "./script-state";
 
 export type AudioState = "missing" | "invalid" | "stale" | "draft" | "approved" | "modified";
+export type AudioVideoMeta = {
+  file: "video.mp4";
+  codec: string;
+  width: number;
+  height: number;
+  durationMs: number;
+  avOffsetMs: number;
+};
 export type AudioView = {
   source?: "original-tts" | "original-recorded";
   provider: string; voices: Record<string, string>; ratePct: number; turnPauseMs: number;
@@ -9,6 +17,7 @@ export type AudioView = {
   warnings: { code: string; message: string }[];
   lowConfidenceThreshold?: number;
   lowConfidenceCount?: number;
+  video?: AudioVideoMeta | null;
   lines: { id: string; speaker: string; startMs: number; endMs: number; text: string; words: { t: string; s: number; e: number; c?: number }[] }[];
   createdAt: string; status: "draft" | "approved";
   approval: { by: string; at: string; acceptedWarnings?: string } | null;
@@ -30,6 +39,21 @@ export function parseAudioTranscript(value: unknown): AudioView | null {
     !Array.isArray(value.warnings) || !value.warnings.every((w: unknown) => record(w) && typeof w.code === "string" && typeof w.message === "string") ||
     !Array.isArray(value.lines) || !value.lines.every((l: unknown) => record(l) && [l.id, l.speaker, l.text].every((v) => typeof v === "string") &&
       integer(l.startMs) && integer(l.endMs) && l.endMs >= l.startMs && Array.isArray(l.words) && l.words.every((w: unknown) => record(w) && typeof w.t === "string" && integer(w.s) && integer(w.e) && w.e >= w.s && (w.c === undefined || (number(w.c) && w.c >= 0 && w.c <= 1))))) return null;
+  let video: AudioVideoMeta | null | undefined = undefined;
+  if (value.video !== undefined && value.video !== null) {
+    const v = value.video;
+    if (!record(v) || v.file !== "video.mp4" || typeof v.codec !== "string" || !v.codec.trim() ||
+      !integer(v.width) || v.width <= 0 || !integer(v.height) || v.height <= 0 ||
+      !integer(v.durationMs) || v.durationMs <= 0 || !integer(v.avOffsetMs)) return null;
+    video = {
+      file: "video.mp4",
+      codec: v.codec,
+      width: v.width,
+      height: v.height,
+      durationMs: v.durationMs,
+      avOffsetMs: v.avOffsetMs,
+    };
+  }
   let approval: AudioView["approval"] = null;
   if (value.approval !== undefined && value.approval !== null) {
     const a = value.approval;
@@ -37,7 +61,7 @@ export function parseAudioTranscript(value: unknown): AudioView | null {
       (a.acceptedWarnings !== undefined && typeof a.acceptedWarnings !== "string")) return null;
     approval = { by: a.by, at: a.at, ...(typeof a.acceptedWarnings === "string" ? { acceptedWarnings: a.acceptedWarnings } : {}) };
   }
-  return { ...value, approval } as AudioView;
+  return { ...value, ...(video !== undefined ? { video } : {}), approval } as AudioView;
 }
 
 export function audioState(raw: Record<string, unknown> | null, view: AudioView | null, script: Record<string, unknown> | null, hasM4a: boolean): AudioState {

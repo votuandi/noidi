@@ -17,6 +17,7 @@ export const playerCopy = {
   abActive: (a: number, b: number) => `A–B: câu ${a}–${b}`, abLabel: "Lặp đoạn A–B", speed: "Tốc độ", seek: "Vị trí phát",
   seekText: (c: string, t: string) => `${c} trên ${t}`, sentence: (i: number, n: number) => `Câu ${i}/${n}`,
   loading: "Đang tải audio…", error: "Không tải được audio. Kiểm tra mạng rồi thử lại.", retry: "Thử lại",
+  hideVideo: "Ẩn video", showVideo: "Hiện video", audioOnly: "Đang ẩn video · học chỉ bằng tai",
   shortcuts: "Phím tắt: Space phát/dừng · ←/→ đổi câu · R lặp câu · S đổi tốc độ · C phụ đề", backToIntro: "Giới thiệu bài", resumed: (i: number) => `Tiếp tục từ câu ${i}`,
   preview: { banner: "Xem như người học · không lưu tiến độ", local: "Bản đang sản xuất", db: (status: string, version: number | null) => `Bản trong DB · ${status} · phiên\u00a0bản\u00a0${version}`, toDb: "Xem bản trong DB", toLocal: "Xem bản đang sản xuất", noAudio: "Bài chưa có audio. Tạo audio ở tab Audio.", openAudio: "Mở tab Audio", button: "Xem như người học" },
   lookup: {

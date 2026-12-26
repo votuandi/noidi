@@ -2,7 +2,7 @@ import { lstat, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { getCurrentUser } from "../../../../../lib/auth/session";
 import { resolveAppOrigin } from "../../../../../lib/auth/origin";
-import { validateConsentFile, validateWavFile, writeConsent } from "../../../../../features/admin/consent";
+import { validateConsentFile, validateVideoFile, validateWavFile, writeConsent } from "../../../../../features/admin/consent";
 import { isValidSlug } from "../../../../../features/admin/content-dir";
 import { pipelineEnabled } from "../../../../../features/admin/pipeline/flag";
 import { contentRoot, isCreatableSlug, runPipeline } from "../../../../../features/admin/pipeline/run";
@@ -64,24 +64,37 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const audioFile = getFile(formData, "audio");
-  if (!audioFile) {
-    return jsonReply({ ok: false, error: "Cần chọn file audio WAV." }, 400);
+  const videoFile = getFile(formData, "video");
+  if (!audioFile && !videoFile) {
+    return jsonReply({ ok: false, error: "Cần chọn ít nhất file audio WAV hoặc file video." }, 400);
   }
   const consentFile = getFile(formData, "consent");
   if (!consentFile) {
     return jsonReply({ ok: false, error: "Cần đính kèm file đồng ý của người nói." }, 400);
   }
 
-  const [audioBuf, consentBuf] = await Promise.all([
-    audioFile.arrayBuffer(),
+  const [audioBuf, videoBuf, consentBuf] = await Promise.all([
+    audioFile ? audioFile.arrayBuffer() : Promise.resolve(null),
+    videoFile ? videoFile.arrayBuffer() : Promise.resolve(null),
     consentFile.arrayBuffer(),
   ]);
-  const audioBytes = new Uint8Array(audioBuf);
+  const audioBytes = audioBuf ? new Uint8Array(audioBuf) : null;
+  const videoBytes = videoBuf ? new Uint8Array(videoBuf) : null;
   const consentBytes = new Uint8Array(consentBuf);
 
-  const wavCheck = validateWavFile(audioBytes);
-  if (!wavCheck.ok) {
-    return jsonReply({ ok: false, error: wavCheck.error }, 400);
+  if (audioBytes) {
+    const wavCheck = validateWavFile(audioBytes);
+    if (!wavCheck.ok) {
+      return jsonReply({ ok: false, error: wavCheck.error }, 400);
+    }
+  }
+  let videoExt: string | null = null;
+  if (videoFile && videoBytes) {
+    const videoCheck = validateVideoFile(videoFile.name, videoBytes);
+    if (!videoCheck.ok) {
+      return jsonReply({ ok: false, error: videoCheck.error }, 400);
+    }
+    videoExt = videoCheck.ext;
   }
   const consentCheck = validateConsentFile(consentFile.name, consentBytes);
   if (!consentCheck.ok) {
@@ -176,8 +189,16 @@ export async function POST(request: Request): Promise<Response> {
 
   const audioDir = path.join(folder, "audio");
   await mkdir(audioDir, { recursive: true });
-  const sourceWav = path.join(audioDir, "source.wav");
-  await writeFile(sourceWav, audioBytes);
+  let sourceWav: string | null = null;
+  if (audioBytes) {
+    sourceWav = path.join(audioDir, "source.wav");
+    await writeFile(sourceWav, audioBytes);
+  }
+  let sourceVideoPath: string | null = null;
+  if (videoBytes && videoExt) {
+    sourceVideoPath = path.join(audioDir, `source-video${videoExt}`);
+    await writeFile(sourceVideoPath, videoBytes);
+  }
 
   await writeConsent(folder, {
     ext: consentCheck.ext,
@@ -187,7 +208,8 @@ export async function POST(request: Request): Promise<Response> {
   });
 
   const extraArgs = [
-    sourceWav,
+    ...(sourceWav ? [sourceWav] : []),
+    ...(sourceVideoPath ? ["--video", sourceVideoPath] : []),
     ...(mode === "script"
       ? ["--script", path.join(folder, "script.json")]
       : ["--cefr", cefr]),

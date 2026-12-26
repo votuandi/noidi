@@ -37,3 +37,22 @@ it("stale_version trả thông điệp tiếng Việt", async () => {
   mock.query.mockResolvedValueOnce([]).mockRejectedValueOnce(Object.assign(new Error("stale_version"), { code: "P0001" }));
   expect(await uploadLessonDraft("standup-delay-b1", lesson, audio, actor)).toEqual({ ok: false, error: "Bài vừa được đưa lên ở nơi khác. Tải lại trang rồi thử lại." });
 });
+it("upload video.mp4 khi media.video được khai báo và từ chối khi thiếu bytes", async () => {
+  const videoLesson = { id: "standup-delay-b1", media: { audio: "audio.m4a", video: "video.mp4" } };
+  const videoBytes = new Uint8Array([4, 5, 6]);
+  expect(await uploadLessonDraft("standup-delay-b1", videoLesson, audio, actor)).toEqual({ ok: false, error: "File video không hợp lệ." });
+  expect(await uploadLessonDraft("standup-delay-b1", videoLesson, audio, actor, new Uint8Array())).toEqual({ ok: false, error: "File video không hợp lệ." });
+  expect(mock.putObject).not.toHaveBeenCalled();
+
+  expect(await uploadLessonDraft("standup-delay-b1", videoLesson, audio, actor, videoBytes)).toEqual({ ok: true, version: 3 });
+  expect(mock.putObject).toHaveBeenCalledWith("lessons", "standup-delay-b1/v3/audio.m4a", audio, { overwrite: true });
+  expect(mock.putObject).toHaveBeenCalledWith("lessons", "standup-delay-b1/v3/video.mp4", videoBytes, { overwrite: true });
+  const call = mock.query.mock.calls.at(-1)!;
+  expect(call[1]).toEqual([
+    JSON.stringify(videoLesson),
+    JSON.stringify({ audio: "standup-delay-b1/v3/audio.m4a", video: "standup-delay-b1/v3/video.mp4" }),
+    3,
+    actor.id,
+    actor.email,
+  ]);
+});

@@ -38,6 +38,7 @@ async function AudioTab({ params }: { params: Promise<{ slug: string }> }) {
     (a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt),
   );
   const audioUrl = audio ? `/admin/lessons/${slug}/audio/file/audio.m4a?v=${encodeURIComponent(audio.createdAt)}` : "";
+  const videoUrl = audio?.video ? `/admin/lessons/${slug}/audio/file/video.mp4?v=${encodeURIComponent(audio.createdAt)}` : null;
 
   return <LessonHeader slug={slug} current="audio">
     {data.active?.kind === "import" ? <><StateNotice>{adminCopy.realAudio.runningDetail(data.active.provider)}</StateNotice><RunPoller /></>
@@ -49,7 +50,7 @@ async function AudioTab({ params }: { params: Promise<{ slug: string }> }) {
                 : data.scriptState === "approved" && options ? <>{data.audioState === "missing" ? <StateNotice>{copy.missing}</StateNotice> : null}<AudioRunPanel slug={slug} options={options} speakers={speakers} current={current} hasAudio={data.audioState !== "missing"} latest={data.history[0] ?? null} /></>
                   : <StateNotice action={<OpenScript slug={slug} />}>{copy.locked}</StateNotice>}
     {audio && data.audioState !== "invalid" ? <>
-      <LessonSection title={copy.player}><LessonPlayer captionScope="preview" lesson={{ annotated: false, audioUrl, durationMs: audio.durationMs, segments: localSegments(audio.lines, speakers) }} /><ButtonLink tone="mist" href={`/admin/lessons/${slug}/preview`}>{playerCopy.preview.button}</ButtonLink></LessonSection>
+      <LessonSection title={copy.player}><LessonPlayer captionScope="preview" lesson={{ annotated: false, audioUrl, videoUrl, durationMs: audio.durationMs, segments: localSegments(audio.lines, speakers) }} /><ButtonLink tone="mist" href={`/admin/lessons/${slug}/preview`}>{playerCopy.preview.button}</ButtonLink></LessonSection>
       <AudioReport audio={audio} />
       {data.isRecorded ? <LessonSection title={copy.transcript}><RecordedTranscriptEditor key={audio.createdAt} slug={slug} audio={audio} audioUrl={audioUrl} speakers={speakers} canEdit={data.enabled && !data.active} /></LessonSection> : null}
       {data.isRecorded ? <ConsentUploadCard slug={slug} consent={data.consent} enabled={data.enabled && !data.active} /> : null}

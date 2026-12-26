@@ -551,7 +551,10 @@ export async function getPreviewLesson(slug: string, requested: "db" | null): Pr
         const segments = annotated ? annotatedSegments(tab.audio.lines, speakers, tab.annotations!) : localSegments(tab.audio.lines, speakers);
         if (annotated && segments.length) vocab = sortCards(annotatedVocab(tab.annotations!), segments.map(s => s.id));
         if (segments.length) {
-          lesson = { slug, title: local.data.title ?? slug, audioUrl: `/admin/lessons/${slug}/audio/file/audio.m4a?v=${encodeURIComponent(tab.audio.createdAt)}`, durationMs: tab.audio.durationMs, annotated, segments };
+          const videoUrl = tab.audio.video
+            ? `/admin/lessons/${slug}/audio/file/video.mp4?v=${encodeURIComponent(tab.audio.createdAt)}`
+            : null;
+          lesson = { slug, title: local.data.title ?? slug, audioUrl: `/admin/lessons/${slug}/audio/file/audio.m4a?v=${encodeURIComponent(tab.audio.createdAt)}`, videoUrl, durationMs: tab.audio.durationMs, annotated, segments };
           if (localTests && typeof localTests === "object" && !Array.isArray(localTests) && "mcq" in localTests && Array.isArray(localTests.mcq)) {
             const byId = new Map(segments.map(s => [s.id, s]));
             const withTiming = localTests.mcq.map(item => {
@@ -583,7 +586,11 @@ export async function getPreviewLesson(slug: string, requested: "db" | null): Pr
       const segments = segmentsFromPayload(stored.content?.payload);
       const media = stored.content?.media;
       if (segments && media && typeof media === "object" && !Array.isArray(media) && "audio" in media && typeof media.audio === "string") {
-        try { lesson = { slug, title: stored.lesson.title, audioUrl: lessonMediaUrl(media.audio), durationMs: stored.lesson.duration_ms, ...segments }; } catch { /* Media không hợp lệ → không có audio. */ }
+        let videoUrl: string | null = null;
+        if ("video" in media && typeof media.video === "string" && media.video.trim()) {
+          try { videoUrl = lessonMediaUrl(media.video); } catch { videoUrl = null; }
+        }
+        try { lesson = { slug, title: stored.lesson.title, audioUrl: lessonMediaUrl(media.audio), videoUrl, durationMs: stored.lesson.duration_ms, ...segments }; } catch { /* Media không hợp lệ → không có audio. */ }
       }
     }
     if (source === "db" && lesson) vocab = sortCards(vocabFromPayload(stored.content?.payload), lesson.segments.map(s => s.id));

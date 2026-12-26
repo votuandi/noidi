@@ -92,7 +92,13 @@ def build_lesson(folder, brief, script, transcript, annotations, tests, issues):
     for p in packed_tests['summary']['keyPoints']:p.pop('segmentIds',None)
     source = 'original-recorded' if recorded else 'original-tts'
     license_val = 'consent' if recorded else 'owned'
-    lesson=dict(id=folder.name,title=brief.title,topic=brief.topic,focus=list(brief.focus),cefr=cefr,accent=accent,durationMs=transcript['durationMs'],wpm=transcript['wpm'],source=source,license=license_val,media=dict(audio='audio.m4a',video=None),speakers=[{k:s[k] for k in ('id','name')} for s in speakers_meta],segments=segments,vocab=[{k:v[k] for k in ('term','ipa','vi','segmentId','startMs','endMs')} for v in annotations['vocab']],tests=packed_tests)
+    if isinstance(transcript.get('video'), dict):
+        if not (folder / 'audio' / 'video.mp4').is_file():
+            raise PackageError('Thiếu file video audio/video.mp4.')
+        video_file = 'video.mp4'
+    else:
+        video_file = None
+    lesson=dict(id=folder.name,title=brief.title,topic=brief.topic,focus=list(brief.focus),cefr=cefr,accent=accent,durationMs=transcript['durationMs'],wpm=transcript['wpm'],source=source,license=license_val,media=dict(audio='audio.m4a',video=video_file),speakers=[{k:s[k] for k in ('id','name')} for s in speakers_meta],segments=segments,vocab=[{k:v[k] for k in ('term','ipa','vi','segmentId','startMs','endMs')} for v in annotations['vocab']],tests=packed_tests)
     shadow_passages=_load_shadow_passages(folder,[s['id'] for s in segments])
     if shadow_passages is not None:
         lesson['shadowPassages']=shadow_passages

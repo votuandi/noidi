@@ -22,9 +22,17 @@ it("đủ sáu trạng thái audio", () => {
 });
 it("kiểm từng nhóm trường và thời gian", () => {
   for (const invalid of [{ ...raw, sampleRate: "24000" }, { ...raw, voices: [] }, { ...raw, warnings: [{}] },
-    { ...raw, lines: [{ ...raw.lines[0], words: [{ t: "Hi", s: -1, e: 10 }] }] }, { ...raw, lufs: Infinity }]) {
+    { ...raw, lines: [{ ...raw.lines[0], words: [{ t: "Hi", s: -1, e: 10 }] }] }, { ...raw, lufs: Infinity },
+    { ...raw, video: { file: "other.mp4", codec: "h264", width: 1280, height: 720, durationMs: 500, avOffsetMs: 0 } },
+    { ...raw, video: { file: "video.mp4", codec: "h264", width: 0, height: 720, durationMs: 500, avOffsetMs: 0 } },
+    { ...raw, video: { file: "video.mp4", codec: "h264", width: 1280, height: 720, durationMs: 500, avOffsetMs: -5 } }]) {
     expect(parseAudioTranscript(invalid)).toBeNull();
   }
+  const withVideo = parseAudioTranscript({
+    ...raw,
+    video: { file: "video.mp4", codec: "h264", width: 1280, height: 720, durationMs: 500, avOffsetMs: 12 },
+  });
+  expect(withVideo?.video).toEqual({ file: "video.mp4", codec: "h264", width: 1280, height: 720, durationMs: 500, avOffsetMs: 12 });
   expect(formatClock(3240)).toBe("0:03,2");
   expect(formatClock(60000)).toBe("1:00,0");
 });

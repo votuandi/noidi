@@ -50,6 +50,12 @@ function makePdfBytes(): Uint8Array<ArrayBuffer> {
   return out;
 }
 
+function makeMp4Bytes(): Uint8Array<ArrayBuffer> {
+  const bytes = new Uint8Array(new ArrayBuffer(16));
+  bytes.set([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d], 0);
+  return bytes;
+}
+
 function makeRequest(form: FormData, origin = ORIGIN): Request {
   return new Request(`${ORIGIN}/api/admin/lessons/import`, {
     method: "POST",
@@ -177,5 +183,50 @@ describe("POST /api/admin/lessons/import", () => {
     const consentStat = await stat(path.join(tmpDir, "recorded-standup/consent/consent.pdf"));
     expect(consentStat.isFile()).toBe(true);
     expect(startImportRunMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns 400 when both audio and video are missing", async () => {
+    const res = await POST(makeRequest(validFreeForm({ audio: null, video: null })));
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 403 for non-admin or disabled pipeline when uploading video", async () => {
+    const video = new File([makeMp4Bytes()], "talk.mp4", { type: "video/mp4" });
+    getCurrentUserMock.mockResolvedValueOnce({ id: "u2", email: "user@noidi.local", isAdmin: false });
+    const res1 = await POST(makeRequest(validFreeForm({ audio: null, video })));
+    expect(res1.status).toBe(403);
+
+    pipelineEnabledMock.mockReturnValueOnce(false);
+    const res2 = await POST(makeRequest(validFreeForm({ audio: null, video })));
+    expect(res2.status).toBe(403);
+  });
+
+  it("returns 400 on spoofed video magic bytes or video exceeding 50 MB", async () => {
+    const fakeMp4 = new File([new TextEncoder().encode("not-a-real-mp4")], "fake.mp4", { type: "video/mp4" });
+    const res1 = await POST(makeRequest(validFreeForm({ audio: null, video: fakeMp4 })));
+    expect(res1.status).toBe(400);
+
+    const bigBuf = new Uint8Array(new ArrayBuffer(50 * 1024 * 1024 + 1));
+    bigBuf.set([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70], 0);
+    const bigMp4 = new File([bigBuf], "huge.mp4", { type: "video/mp4" });
+    const res2 = await POST(makeRequest(validFreeForm({ audio: null, video: bigMp4 })));
+    expect(res2.status).toBe(400);
+  });
+
+  it("returns 202 and writes source-video.mp4 when uploading video-only", async () => {
+    process.env.NOIDI_ASR_FAKE = "1";
+    const video = new File([makeMp4Bytes()], "speaker.mp4", { type: "video/mp4" });
+    const res = await POST(makeRequest(validFreeForm({ audio: null, video, provider: "fake" })));
+    expect(res.status).toBe(202);
+
+    const videoPath = path.join(tmpDir, "recorded-standup/audio/source-video.mp4");
+    expect((await stat(videoPath)).isFile()).toBe(true);
+    await expect(stat(path.join(tmpDir, "recorded-standup/audio/source.wav"))).rejects.toThrow();
+    expect(startImportRunMock).toHaveBeenCalledWith(
+      tmpDir,
+      "recorded-standup",
+      { provider: "fake", hasScript: false, force: true },
+      expect.arrayContaining(["--video", videoPath]),
+    );
   });
 });

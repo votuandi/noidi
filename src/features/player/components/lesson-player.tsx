@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
-import { Captions as CaptionsIcon, CaptionsOff, Link2, CircleAlert, Pause, Play, Repeat, Repeat1, SkipBack, SkipForward } from "lucide-react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Captions as CaptionsIcon, CaptionsOff, Link2, CircleAlert, Pause, Play, Repeat, Repeat1, SkipBack, SkipForward, Video, VideoOff } from "lucide-react";
 import { playerCopy as copy } from "@/content/player";
 import { formatDuration } from "@/features/library/filters";
 import { keyAction, loopRange, nextSpeed, parseSpeed, pressAB, segmentIndexAt, SPEEDS, type Loop, type PlayerLesson, type Speed } from "../controls";
@@ -9,23 +9,32 @@ import { keyAction, loopRange, nextSpeed, parseSpeed, pressAB, segmentIndexAt, S
 import { captionStorageKey, MARKS_STORAGE_KEY, nextCaptionMode, parseCaptionMode, type CaptionMode } from "../captions";
 import { PlayerContext } from "./player-context";
 import { Captions } from "./captions";
-export function LessonPlayer({ lesson, initialMs = 0, onPosition, captionScope = "listen", defaultCaptionMode = "en", persistCaptions = true, showLoops = true, onReachedEnd, onCaptionsChange, children }: {
-  lesson: Pick<PlayerLesson, "audioUrl" | "durationMs" | "segments" | "annotated">;
+
+export const HIDE_VIDEO_STORAGE_KEY = "noidi.player.hideVideo";
+export function parseHideVideo(raw: string | null): boolean {
+  return raw === "1";
+}
+
+export function LessonPlayer({ lesson, initialMs = 0, onPosition, captionScope = "listen", defaultCaptionMode = "en", persistCaptions = true, showLoops = true, initialVideoHidden = false, onReachedEnd, onCaptionsChange, children }: {
+  lesson: Pick<PlayerLesson, "audioUrl" | "videoUrl" | "durationMs" | "segments" | "annotated">;
   initialMs?: number;
-  persistCaptions?: boolean; showLoops?: boolean; onReachedEnd?: () => void; onCaptionsChange?: (mode: CaptionMode) => void;
+  persistCaptions?: boolean; showLoops?: boolean; initialVideoHidden?: boolean; onReachedEnd?: () => void; onCaptionsChange?: (mode: CaptionMode) => void;
   captionScope?: string; defaultCaptionMode?: CaptionMode; children?: ReactNode;
   /** flush = true khi rời trang/ẩn tab/unmount: người nhận phải gửi ngay. */
   onPosition?: (ms: number, flush: boolean) => void;
 }) {
+  const hasVideo = Boolean(lesson.videoUrl);
   const [captionMode, updateCaptionMode] = useState<CaptionMode>(defaultCaptionMode);
   const [marks, updateMarks] = useState(false);
+  const [videoHidden, updateVideoHidden] = useState(initialVideoHidden);
   const stopAt = useRef<number | null>(null);
   const setCaptionMode = (mode: CaptionMode) => { updateCaptionMode(mode); onCaptionsChange?.(mode); try { if (persistCaptions) localStorage.setItem(captionStorageKey(captionScope), mode); } catch {} };
   const setMarks = (value: boolean) => { updateMarks(value); try { localStorage.setItem(MARKS_STORAGE_KEY, value ? "1" : "0"); } catch {} };
-  useEffect(() => { try { const mode = persistCaptions ? parseCaptionMode(localStorage.getItem(captionStorageKey(captionScope)), defaultCaptionMode) : defaultCaptionMode; const value = localStorage.getItem(MARKS_STORAGE_KEY) === "1"; queueMicrotask(() => { updateCaptionMode(mode); updateMarks(value); }); } catch {} }, [captionScope, defaultCaptionMode, persistCaptions]);
+  const setVideoHidden = (value: boolean) => { updateVideoHidden(value); try { localStorage.setItem(HIDE_VIDEO_STORAGE_KEY, value ? "1" : "0"); } catch {} };
+  useEffect(() => { try { const mode = persistCaptions ? parseCaptionMode(localStorage.getItem(captionStorageKey(captionScope)), defaultCaptionMode) : defaultCaptionMode; const value = localStorage.getItem(MARKS_STORAGE_KEY) === "1"; const hidden = parseHideVideo(localStorage.getItem(HIDE_VIDEO_STORAGE_KEY)); queueMicrotask(() => { updateCaptionMode(mode); updateMarks(value); updateVideoHidden(hidden); }); } catch {} }, [captionScope, defaultCaptionMode, persistCaptions]);
   const initialIndex = segmentIndexAt(lesson.segments, initialMs);
   const startMs = lesson.segments[initialIndex]?.startMs ?? 0;
-  const audio = useRef<HTMLAudioElement>(null);
+  const media = useRef<HTMLMediaElement>(null);
   const section = useRef<HTMLElement>(null);
   const current = useRef(startMs);
   // Chỉ lưu khi người học đã phát hoặc tua: mở trang rồi đi ngay không tạo tiến độ.
@@ -39,38 +48,38 @@ export function LessonPlayer({ lesson, initialMs = 0, onPosition, captionScope =
   const [loop, setLoop] = useState<Loop>({ kind: "none" });
   const index = segmentIndexAt(lesson.segments, currentMs);
   const notify = () => {
-    const node = audio.current;
+    const node = media.current;
     if (!node) return;
     current.current = node.currentTime * 1000;
     if (touched.current) onPosition?.(Math.round(current.current), false);
   };
   const initialize = () => {
-    if (!audio.current) return;
+    if (!media.current) return;
     // Sau "Thử lại" (load lại) giữ vị trí hiện tại, không về vị trí lúc mở trang.
-    audio.current.currentTime = current.current / 1000;
-    audio.current.playbackRate = speed;
-    audio.current.preservesPitch = true;
+    media.current.currentTime = current.current / 1000;
+    media.current.playbackRate = speed;
+    media.current.preservesPitch = true;
   };
   useEffect(() => {
     try {
       const stored = parseSpeed(localStorage.getItem("noidi.player.speed"));
       queueMicrotask(() => setSpeed(stored));
-      if (audio.current) audio.current.playbackRate = stored;
+      if (media.current) media.current.playbackRate = stored;
     } catch { /* Storage có thể bị chặn. */ }
   }, []);
   useEffect(() => {
-    const node = audio.current;
+    const node = media.current;
     current.current = startMs;
     if (node) { node.currentTime = startMs / 1000; node.preservesPitch = true; }
-  }, [startMs, lesson.audioUrl]);
+  }, [startMs, lesson.audioUrl, lesson.videoUrl]);
   const changeSpeed = (value: Speed) => {
     setSpeed(value);
-    if (audio.current) audio.current.playbackRate = value;
+    if (media.current) media.current.playbackRate = value;
     try { localStorage.setItem("noidi.player.speed", String(value)); } catch { /* Storage có thể bị chặn. */ }
   };
   const seek = useCallback((ms: number) => {
     stopAt.current = null;
-    const node = audio.current;
+    const node = media.current;
     if (!node) return;
     const value = Math.max(0, Math.min(lesson.durationMs, ms));
     if (value >= lesson.durationMs - 500) onReachedEnd?.();
@@ -84,7 +93,7 @@ export function LessonPlayer({ lesson, initialMs = 0, onPosition, captionScope =
   }, [lesson.durationMs, lesson.segments, onPosition, onReachedEnd]);
   const jump = (direction: number) => {
     stopAt.current = null;
-    const ms = (audio.current?.currentTime ?? 0) * 1000;
+    const ms = (media.current?.currentTime ?? 0) * 1000;
     const i = segmentIndexAt(lesson.segments, ms);
     const target = direction < 0 && ms - (lesson.segments[i]?.startMs ?? 0) > 1500 ? i : i + direction;
     if (target >= lesson.segments.length) return;
@@ -92,13 +101,13 @@ export function LessonPlayer({ lesson, initialMs = 0, onPosition, captionScope =
     if (segment) seek(segment.startMs);
   };
   const play = useCallback(() => {
-    void audio.current?.play().catch((reason: unknown) => {
+    void media.current?.play().catch((reason: unknown) => {
       if (!(reason instanceof Error && reason.name === "AbortError")) setError(true);
     });
   }, []);
   const pause = useCallback(() => {
     stopAt.current = null;
-    audio.current?.pause();
+    media.current?.pause();
   }, []);
   const playSegment = useCallback((i: number) => { const segment = lesson.segments[i]; if (segment) { seek(segment.startMs); play(); } }, [lesson.segments, seek, play]);
   const playRange = useCallback((start: number, end: number) => { seek(start); stopAt.current = end; play(); }, [seek, play]);
@@ -106,8 +115,8 @@ export function LessonPlayer({ lesson, initialMs = 0, onPosition, captionScope =
     onReachedEnd?.();
     if (stopAt.current !== null) { stopAt.current = null; setPlaying(false); notify(); return; }
     const range = loopRange(loop, lesson.segments, segmentIndexAt(lesson.segments, current.current));
-    if (range && audio.current) {
-      audio.current.currentTime = range.startMs / 1000;
+    if (range && media.current) {
+      media.current.currentTime = range.startMs / 1000;
       current.current = range.startMs;
       setCurrentMs(range.startMs);
       play();
@@ -115,7 +124,7 @@ export function LessonPlayer({ lesson, initialMs = 0, onPosition, captionScope =
   };
   const toggle = () => {
     stopAt.current = null;
-    const node = audio.current;
+    const node = media.current;
     if (!node) return;
     if (!node.paused) node.pause();
     else play();
@@ -145,7 +154,7 @@ export function LessonPlayer({ lesson, initialMs = 0, onPosition, captionScope =
     return () => window.removeEventListener("keydown", handler);
   }, []);
   const tick = useEffectEvent(() => {
-    const node = audio.current;
+    const node = media.current;
     if (!node) return;
     const ms = node.currentTime * 1000;
     if (stopAt.current !== null && ms >= stopAt.current) { stopAt.current = null; node.pause(); current.current = ms; setCurrentMs(ms); return; }
@@ -156,12 +165,12 @@ export function LessonPlayer({ lesson, initialMs = 0, onPosition, captionScope =
   });
   useEffect(() => {
     // rAF dừng khi tab ẩn/khóa màn hình: timeupdate (~4 Hz) giữ lặp câu/A–B chạy tiếp.
-    const node = audio.current;
+    const node = media.current;
     if (!node) return;
     const onTime = () => { if (document.hidden) tick(); };
     node.addEventListener("timeupdate", onTime);
     return () => node.removeEventListener("timeupdate", onTime);
-  }, []);
+  }, [hasVideo]);
   const reportPosition = useEffectEvent(notify);
   const flushPosition = useEffectEvent(() => { if (touched.current) onPosition?.(Math.round(current.current), true); });
   useEffect(() => {
@@ -184,11 +193,37 @@ export function LessonPlayer({ lesson, initialMs = 0, onPosition, captionScope =
   }, []);
   const pill = "inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold";
   const minor = "flex size-12 items-center justify-center rounded-full bg-white text-ink transition-transform duration-100 hover:bg-white/70 active:scale-95 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:active:scale-100 motion-reduce:transform-none";
+  const mediaHandlers = {
+    onLoadedMetadata: initialize,
+    onCanPlay: () => setReady(true),
+    onPlay: () => { touched.current = true; setPlaying(true); setError(false); },
+    onPause: () => { setPlaying(false); notify(); },
+    onEnded: ended,
+    onError: () => setError(true),
+  };
   return <PlayerContext value={{ segments: lesson.segments, annotated: lesson.annotated, currentMs, index, playing, captionMode, setCaptionMode, marks, setMarks, seek, play, pause, playSegment, playRange }}><section ref={section} aria-label={copy.region} className="flex flex-col gap-4 rounded-3xl bg-mist p-5 sm:p-6">
-    <div className="flex flex-wrap items-center gap-2"><button type="button" className={`${pill} bg-white text-ink`} onKeyDown={blockSpace} onClick={() => setCaptionMode(nextCaptionMode(captionMode))}>{captionMode === "off" ? <CaptionsOff className="size-4" /> : <CaptionsIcon className="size-4" />}{copy.captions[captionMode]}</button>{captionMode !== "off" ? lesson.annotated ? <button type="button" aria-pressed={marks} className={`${pill} ${marks ? "bg-ink text-white" : "bg-white text-ink"}`} onKeyDown={blockSpace} onClick={() => setMarks(!marks)}><Link2 className="size-4" />{copy.marks}</button> : <span className="text-sm text-ink-soft">{copy.noMarks}</span> : null}</div>
+    <div className="flex flex-wrap items-center gap-2">
+      <button type="button" className={`${pill} bg-white text-ink`} onKeyDown={blockSpace} onClick={() => setCaptionMode(nextCaptionMode(captionMode))}>{captionMode === "off" ? <CaptionsOff className="size-4" /> : <CaptionsIcon className="size-4" />}{copy.captions[captionMode]}</button>
+      {captionMode !== "off" ? lesson.annotated ? <button type="button" aria-pressed={marks} className={`${pill} ${marks ? "bg-ink text-white" : "bg-white text-ink"}`} onKeyDown={blockSpace} onClick={() => setMarks(!marks)}><Link2 className="size-4" />{copy.marks}</button> : <span className="text-sm text-ink-soft">{copy.noMarks}</span> : null}
+      {hasVideo ? <button type="button" aria-pressed={videoHidden} className={`${pill} ${videoHidden ? "bg-ink text-white" : "bg-white text-ink"}`} onKeyDown={blockSpace} onClick={() => setVideoHidden(!videoHidden)}>{videoHidden ? <Video className="size-4" /> : <VideoOff className="size-4" />}{videoHidden ? copy.showVideo : copy.hideVideo}</button> : null}
+    </div>
     {captionMode !== "off" && marks ? <p className="text-sm text-ink-soft">{copy.legend}</p> : null}
+    {hasVideo ? (
+      <div className={videoHidden ? "h-0 w-0 overflow-hidden opacity-0 pointer-events-none" : "overflow-hidden rounded-2xl bg-ink"} aria-hidden={videoHidden || undefined}>
+        <video
+          ref={media as RefObject<HTMLVideoElement>}
+          preload="auto"
+          src={lesson.videoUrl!}
+          playsInline
+          disablePictureInPicture
+          controlsList="nodownload nofullscreen"
+          className="mx-auto aspect-video max-h-64 w-full object-contain sm:max-h-80"
+          {...mediaHandlers}
+        />
+      </div>
+    ) : null}
     {children ?? <Captions />}
-    <audio ref={audio} preload="auto" src={lesson.audioUrl} onLoadedMetadata={initialize} onCanPlay={() => setReady(true)} onPlay={() => { touched.current = true; setPlaying(true); setError(false); }} onPause={() => { setPlaying(false); notify(); }} onEnded={ended} onError={() => setError(true)} />
+    {!hasVideo ? <audio ref={media as RefObject<HTMLAudioElement>} preload="auto" src={lesson.audioUrl} {...mediaHandlers} /> : null}
     <div className="flex items-center justify-between gap-4 text-sm"><span className="font-semibold text-ink">{copy.sentence(index + 1, lesson.segments.length)} · {lesson.segments[index]?.speakerLabel}</span><span className="text-ink-soft tabular-nums">{formatDuration(currentMs)}/{formatDuration(lesson.durationMs)}</span></div>
     <input type="range" min={0} max={lesson.durationMs} step={100} value={currentMs} aria-label={copy.seek} aria-valuetext={copy.seekText(formatDuration(currentMs), formatDuration(lesson.durationMs))} onInput={event => seek(Number(event.currentTarget.value))} onChange={() => {}} className="min-h-11 w-full accent-azure" />
     <div className="flex items-center justify-center gap-6">
@@ -197,7 +232,7 @@ export function LessonPlayer({ lesson, initialMs = 0, onPosition, captionScope =
       <button type="button" aria-label={copy.next} aria-disabled={index >= lesson.segments.length - 1} className={minor} onKeyDown={blockSpace} onClick={() => { if (index < lesson.segments.length - 1) jump(1); }}><SkipForward className="size-5" /></button>
     </div>
     {!ready && !error ? <p role="status" className="text-sm text-ink-soft">{copy.loading}</p> : null}
-    {error ? <div role="alert" className="flex items-center gap-2 text-sm text-bad"><CircleAlert className="size-4 shrink-0" /><p>{copy.error}</p><button type="button" onKeyDown={blockSpace} className="min-h-11 rounded-full bg-white px-4 font-semibold text-ink" onClick={() => { setError(false); setReady(false); audio.current?.load(); }}>{copy.retry}</button></div> : null}
+    {error ? <div role="alert" className="flex items-center gap-2 text-sm text-bad"><CircleAlert className="size-4 shrink-0" /><p>{copy.error}</p><button type="button" onKeyDown={blockSpace} className="min-h-11 rounded-full bg-white px-4 font-semibold text-ink" onClick={() => { setError(false); setReady(false); media.current?.load(); }}>{copy.retry}</button></div> : null}
     <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
       {showLoops ? <div className="flex gap-2"><button type="button" aria-pressed={loop.kind === "sentence"} className={`${pill} ${loop.kind === "sentence" ? "bg-ink text-white" : "bg-white text-ink"}`} onKeyDown={blockSpace} onClick={repeat}><Repeat1 className="size-4" />{copy.repeat}</button><button type="button" aria-label={copy.abLabel} aria-pressed={loop.kind === "pendingB" || loop.kind === "ab"} disabled={index < 0} className={`${pill} ${loop.kind === "pendingB" || loop.kind === "ab" ? "bg-ink text-white" : "bg-white text-ink"}`} onKeyDown={blockSpace} onClick={() => setLoop(previous => pressAB(previous, index))}><Repeat className="size-4" />{loop.kind === "pendingB" ? copy.abPickB : loop.kind === "ab" ? copy.abActive(loop.a + 1, loop.b + 1) : copy.ab}</button></div> : null}
       <div className="flex min-w-0 flex-col gap-2"><span className="text-sm font-semibold text-ink">{copy.speed}</span><div role="group" aria-label={copy.speed} className="flex gap-2 overflow-x-auto">{SPEEDS.map(value => <button type="button" aria-pressed={value === speed} key={value} className={`min-h-11 min-w-11 shrink-0 rounded-full px-3 text-sm font-semibold tabular-nums ${value === speed ? "bg-azure text-white" : "bg-white text-ink"}`} onKeyDown={blockSpace} onClick={() => changeSpeed(value)}>{value}×</button>)}</div></div>

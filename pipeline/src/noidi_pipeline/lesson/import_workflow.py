@@ -10,7 +10,17 @@ from .approval import content_hash
 from .asr import AsrAligner
 from .audio import AudioError, audio_warnings, speech_wpm
 from .brief import load_yaml_data
-from .ffmpeg import denoise_and_normalize, encode_m4a, measure, probe_duration_ms, require_ffmpeg
+from .ffmpeg import (
+    MAX_AV_OFFSET_MS,
+    denoise_and_normalize,
+    encode_m4a,
+    extract_audio_from_video,
+    measure,
+    probe_duration_ms,
+    probe_video_meta,
+    require_ffmpeg,
+    transcode_video_h264_720p,
+)
 from .workflow import write_json_atomic
 
 LOW_CONFIDENCE_THRESHOLD = 0.7
@@ -18,7 +28,7 @@ LOW_CONFIDENCE_THRESHOLD = 0.7
 
 def import_recorded_audio(
     folder: Path,
-    audio_path: Path,
+    audio_path: Path | None,
     aligner: AsrAligner,
     *,
     provider: str,
@@ -26,11 +36,16 @@ def import_recorded_audio(
     script: dict | None,
     run_id: str,
     now: Callable[[], datetime],
+    video_path: Path | None = None,
 ) -> dict:
-    """Khử ồn + chuẩn hóa WAV thu thật, chạy ASR/căn thời gian và ghi audio/ nguyên tử."""
+    """Khử ồn + chuẩn hóa WAV thu thật (hoặc tách từ video), chạy ASR/căn thời gian và ghi audio/ nguyên tử."""
     require_ffmpeg()
-    if not audio_path.is_file():
+    if audio_path is None and video_path is None:
+        raise AudioError("Cần ít nhất file audio WAV hoặc file video.")
+    if audio_path is not None and not audio_path.is_file():
         raise AudioError(f"Không tìm thấy file audio: {audio_path}")
+    if video_path is not None and not video_path.is_file():
+        raise AudioError(f"Không tìm thấy file video: {video_path}")
     thresholds = load_yaml_data("thresholds.yaml")
     if cefr not in thresholds["levels"]:
         raise AudioError(f"Mức CEFR không hợp lệ: {cefr}")
@@ -45,13 +60,31 @@ def import_recorded_audio(
         temp.mkdir(parents=True)
         wav = temp / "audio.wav"
         m4a = temp / "audio.m4a"
-        denoise_and_normalize(audio_path, wav, sample_rate=sample_rate)
+        if audio_path is None:
+            assert video_path is not None
+            extracted = temp / "extracted.wav"
+            extract_audio_from_video(video_path, extracted, sample_rate=sample_rate)
+            denoise_and_normalize(extracted, wav, sample_rate=sample_rate)
+            extracted.unlink(missing_ok=True)
+        else:
+            denoise_and_normalize(audio_path, wav, sample_rate=sample_rate)
         encode_m4a(wav, m4a)
         lufs, peak = measure(m4a)
         # JSON.stringify bên web viết số nguyên không có .0; hash hai phía phải giống nhau.
         lufs = int(lufs) if lufs.is_integer() else lufs
         peak = int(peak) if peak.is_integer() else peak
         duration_ms = probe_duration_ms(wav)
+
+        video_meta: dict | None = None
+        if video_path is not None:
+            mp4 = temp / "video.mp4"
+            transcode_video_h264_720p(video_path, m4a, mp4)
+            probed = probe_video_meta(mp4)
+            if probed["codec"] != "h264" or probed["height"] > 720:
+                raise AudioError(
+                    f"Video sau chuyển mã không đạt chuẩn H.264 <= 720p ({probed['codec']} {probed['width']}x{probed['height']})."
+                )
+            video_meta = {"file": "video.mp4", **probed}
 
         aligned = aligner.align(wav, script=script, duration_ms=duration_ms)
         lines = [
@@ -73,6 +106,19 @@ def import_recorded_audio(
             for word in line["words"]
             if isinstance(word.get("c"), (int, float)) and word["c"] < LOW_CONFIDENCE_THRESHOLD
         )
+        warnings = audio_warnings(
+            cefr=cefr,
+            duration_ms=duration_ms,
+            wpm=wpm,
+            lufs=lufs,
+            true_peak=peak,
+            thresholds=thresholds,
+        )
+        if video_meta is not None and video_meta["avOffsetMs"] > MAX_AV_OFFSET_MS:
+            warnings.append({
+                "code": "av_sync",
+                "message": f"Độ lệch audio/video là {video_meta['avOffsetMs']} ms (vượt ngưỡng {MAX_AV_OFFSET_MS} ms).",
+            })
         transcript = {
             "source": "original-recorded",
             "provider": provider,
@@ -91,20 +137,15 @@ def import_recorded_audio(
             "lufs": lufs,
             "truePeak": peak,
             "characters": sum(len(line["text"]) for line in lines),
-            "warnings": audio_warnings(
-                cefr=cefr,
-                duration_ms=duration_ms,
-                wpm=wpm,
-                lufs=lufs,
-                true_peak=peak,
-                thresholds=thresholds,
-            ),
+            "warnings": warnings,
             "lowConfidenceThreshold": LOW_CONFIDENCE_THRESHOLD,
             "lowConfidenceCount": low_conf_count,
             "lines": lines,
             "createdAt": now().astimezone(timezone.utc).isoformat().replace("+00:00", "Z"),
             "status": "draft",
         }
+        if video_meta is not None:
+            transcript["video"] = video_meta
         write_json_atomic(temp / "transcript.json", transcript)
         moved_old = False
         try:
