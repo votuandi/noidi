@@ -79,6 +79,10 @@ export async function buildUserDataExportZip(
       "select id, attempt_id, reason, note, phonemes, status, created_at from public.score_report where user_id = $1",
       [user.id],
     );
+    result.reminder_log = await db.query(
+      "select id, local_date, channel, status, is_test, lesson_slug, created_at from public.reminder_log where user_id = $1",
+      [user.id],
+    );
     return result;
   });
 

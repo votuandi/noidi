@@ -748,3 +748,14 @@ export async function getShadowPassagesPage(
     return { kind: "error" };
   }
 }
+
+export async function getAdminReminderStatsToday() {
+  const admin = await requireAdmin("/admin/dashboard");
+  try {
+    const row = await withUser(admin, db => db.one<{ total_sent: number; push_sent: number; email_sent: number }>(
+      "select total_sent, push_sent, email_sent from public.admin_reminder_stats_today($1)",
+      ["Asia/Ho_Chi_Minh"],
+    ));
+    return row && { email: admin.email, totalSent: row.total_sent, pushSent: row.push_sent, emailSent: row.email_sent };
+  } catch { return null; }
+}

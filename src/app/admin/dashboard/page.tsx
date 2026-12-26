@@ -4,7 +4,8 @@ import { ArrowUpRight, CircleCheck, CircleDashed, LoaderCircle, TriangleAlert } 
 import { ButtonLink } from "@/components/button-link";
 import { buttonBase, buttonTones } from "@/components/ui/button-tones";
 import { adminCopy } from "@/content/admin";
-import { getAdminCommuteStats, getAdminRecordingCleanupStatus, getAdminSpeechStats, getListenPassCount, getLessonStatusCounts, getMonitoringLinks, listProductionLessons } from "@/features/admin/data";
+import { TestReminderCard } from "@/features/admin/components/test-reminder-card";
+import { getAdminReminderStatsToday, getAdminCommuteStats, getAdminRecordingCleanupStatus, getAdminSpeechStats, getListenPassCount, getLessonStatusCounts, getMonitoringLinks, listProductionLessons } from "@/features/admin/data";
 import { computeCommuteSharePercent } from "@/features/commute/engine";
 import { getAdminBetaMetrics } from "@/features/admin/learners";
 import { AdminPage } from "@/features/admin/components/admin-page";
@@ -204,6 +205,12 @@ async function RecordingCleanupStatus() {
   );
 }
 
+async function Reminders() {
+  const stats = await getAdminReminderStatsToday();
+  if (!stats) return <StateNotice tone="error">{adminCopy.databaseError}</StateNotice>;
+  return <TestReminderCard {...stats} />;
+}
+
 async function ProductionLessons() {
   const result = await listProductionLessons();
   if (result.kind === "unavailable") return <StateNotice>{adminCopy.localOnly}</StateNotice>;
@@ -240,6 +247,10 @@ export default function DashboardPage() {
       <section><h2 className="font-display text-2xl font-bold text-ink">{adminCopy.learners}</h2><div className="mt-4"><Suspense fallback={loading}><ListenPassCount /></Suspense></div></section>
       <section><h2 className="font-display text-2xl font-bold text-ink">{adminCopy.speechStats.heading}</h2><div className="mt-4"><Suspense fallback={loading}><SpeechScoringStats /></Suspense></div></section>
       <section><h2 className="font-display text-2xl font-bold text-ink">{adminCopy.recordingCleanup.heading}</h2><div className="mt-4"><Suspense fallback={loading}><RecordingCleanupStatus /></Suspense></div></section>
+      <section>
+        <h2 className="font-display text-2xl font-bold text-ink">{adminCopy.reminders.heading}</h2>
+        <div className="mt-4"><Suspense fallback={loading}><Reminders /></Suspense></div>
+      </section>
       <section><h2 className="font-display text-2xl font-bold text-ink">{adminCopy.production}</h2><div className="mt-4"><Suspense fallback={loading}><ProductionLessons /></Suspense></div></section>
       <section><h2 className="font-display text-2xl font-bold text-ink">{adminCopy.monitoring}</h2><div className="mt-4"><Suspense fallback={loading}><MonitoringLinks /></Suspense></div></section>
     </AdminPage>
