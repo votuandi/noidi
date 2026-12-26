@@ -1,6 +1,6 @@
 ---
 id: E07-US03
-status: approved
+status: implemented
 implementer: codex
 updated: 2026-12-26
 ---
@@ -260,7 +260,7 @@ Vị trí: thêm một `<section>` trên `/admin/dashboard` với tiêu đề `"
 
 ### Bước 1 — Migration DB, pgTAP, `.env.example`, `vercel.json`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `db/migrations/20261226180000_daily_goal_reminders.sql` (tạo), `db/tests/24_daily_goal_reminders.test.sql` (tạo), `.env.example` (sửa), `vercel.json` (sửa)
 - **Làm gì:**
   - Tạo migration đúng SQL mục 4.
@@ -272,7 +272,7 @@ Vị trí: thêm một `<section>` trên `/admin/dashboard` với tiêu đề `"
 
 ### Bước 2 — Nâng cấp streak (1 ngày nghỉ/tuần) & ghi thời gian ghi âm thực
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/progress/metrics.ts` (sửa), `src/features/progress/metrics.test.ts` (sửa), `src/features/progress/record.ts` (sửa), `src/features/progress/record.test.ts` (sửa)
 - **Tạo ra:**
   - `computeStreakStatus(activeDates: Iterable<string>, todayLocalDate: string): { streakDays: number; restDayUsedThisWeek: boolean }`
@@ -295,7 +295,7 @@ Vị trí: thêm một `<section>` trên `/admin/dashboard` với tiêu đề `"
 
 ### Bước 3 — Logic thuần thói quen, múi giờ, lịch nhắc & email nhắc học
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/habits/config.ts` (tạo), `src/features/habits/config.test.ts` (tạo), `src/features/habits/email.ts` (tạo), `src/features/habits/email.test.ts` (tạo)
 - **Tạo ra:**
   - `DAILY_GOAL_OPTIONS = [10, 15, 20] as const`
@@ -311,7 +311,7 @@ Vị trí: thêm một `<section>` trên `/admin/dashboard` với tiêu đề `"
 
 ### Bước 4 — Đo thời gian audio phát thực (`POST /api/activity` + `LearnerPlayer`)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/habits/activity.ts` (tạo), `src/features/habits/activity.test.ts` (tạo), `src/app/api/activity/route.ts` (tạo), `src/app/api/activity/route.test.ts` (tạo), `src/features/player/components/lesson-player.tsx` (sửa), `src/features/player/components/learner-player.tsx` (sửa)
 - **Skill:** `react-best-practices` (`rerender-use-ref-transient-values` — giữ biến tích lũy giây trong `useRef`, không gọi `setState` mỗi giây)
 - **Làm gì:**
@@ -326,7 +326,7 @@ Vị trí: thêm một `<section>` trên `/admin/dashboard` với tiêu đề `"
 
 ### Bước 5 — PWA (`manifest.ts`, icon PNG, `sw.js`) & Web Push chuẩn RFC 8291/VAPID
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/manifest.ts` (tạo), `public/icons/icon-192.png` (tạo), `public/icons/icon-512.png` (tạo), `public/sw.js` (tạo), `src/lib/push/web-push.ts` (tạo), `src/lib/push/web-push.test.ts` (tạo)
 - **Làm gì:**
   - `src/app/manifest.ts`: export default `manifest(): MetadataRoute.Manifest` với `name: "NóiĐi – Luyện nghe và nói tiếng Anh"`, `short_name: "NóiĐi"`, `start_url: "/library"`, `display: "standalone"`, `background_color: "#ffffff"`, `theme_color: "#1857f0"`, `lang: "vi"`, `icons: [{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }, { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" }]`.
@@ -345,7 +345,7 @@ Vị trí: thêm một `<section>` trên `/admin/dashboard` với tiêu đề `"
 
 ### Bước 6 — API Push Subscribe, Bộ gửi nhắc (`dispatch.ts`), Cron & Admin Test Reminder
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/api/push/subscribe/route.ts` & `route.test.ts`, `src/features/habits/dispatch.ts` & `dispatch.test.ts`, `src/app/api/cron/send-reminders/route.ts` & `route.test.ts`, `src/app/api/admin/reminders/test/route.ts` & `route.test.ts`
 - **Làm gì:**
   - `/api/push/subscribe`: `GET` trả `{ pushEnabled, publicKey, subscriptionCount }`; `POST` validate `isSafePushEndpoint` + `p256dh`/`auth` base64url hợp lệ, upsert `public.push_subscription` qua `withUser`; `DELETE` xóa theo `endpoint` hoặc xóa hết của `user.id` qua `withUser`.
@@ -361,7 +361,7 @@ Vị trí: thêm một `<section>` trên `/admin/dashboard` với tiêu đề `"
 
 ### Bước 7 — Nội dung chữ (`habits.ts`) & UI Cài đặt Mục tiêu ngày & Nhắc học (`/settings`)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/content/habits.ts` (tạo), `src/app/(app)/settings/actions.ts` (sửa), `src/app/(app)/settings/actions.test.ts` (tạo), `src/app/(app)/settings/habit-settings-card.tsx` (tạo), `src/app/(app)/settings/habit-settings-card.test.tsx` (tạo), `src/app/(app)/settings/page.tsx` (sửa)
 - **Skill:** `react-best-practices` (`async-parallel` — đọc profile, recordings và push_subscription song song bằng `Promise.all` trong `SettingsContent`)
 - **Làm gì:**
@@ -374,7 +374,7 @@ Vị trí: thêm một `<section>` trên `/admin/dashboard` với tiêu đề `"
 
 ### Bước 8 — UI Mục tiêu hôm nay (`/progress`), Khối Nhắc học (`/admin/dashboard`) & Privacy Export
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/progress/components/daily-goal-card.tsx` (tạo), `src/features/progress/components/progress-dashboard.tsx` (sửa), `src/content/admin.ts` (sửa), `src/features/admin/data.ts` (sửa), `src/features/admin/components/test-reminder-card.tsx` (tạo), `src/features/admin/components/test-reminder-card.test.tsx` (tạo), `src/app/admin/dashboard/page.tsx` (sửa), `src/lib/privacy/export.ts` (sửa)
 - **Skill:** `react-best-practices` (`async-parallel`), `composition-patterns`
 - **Làm gì:**
