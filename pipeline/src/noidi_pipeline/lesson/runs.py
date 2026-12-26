@@ -80,6 +80,12 @@ def entry_from_lock(lock, now, result, message, retryable):
                 "effort": lock.get("effort", "medium"), "overwriteManual": lock.get("overwriteManual", False),
                 "startedAt": lock.get("startedAt", iso(now)), "finishedAt": iso(now), "result": result,
                 "review": None, "inputTokens": None, "outputTokens": None, "message": message, "retryable": retryable}
+    if lock.get("kind") == "import":
+        return {"runId": lock.get("runId", "unknown"), "kind": "import", "source": lock.get("source", "cli"),
+                "provider": lock.get("provider", ""), "hasScript": lock.get("hasScript", False),
+                "force": lock.get("force", False), "startedAt": lock.get("startedAt", iso(now)),
+                "finishedAt": iso(now), "result": result, "durationMs": None, "wpm": None, "warnings": None,
+                "lowConfidenceCount": None, "message": message, "retryable": retryable}
     if lock.get("kind", "script") == "audio":
         return {"runId": lock.get("runId", "unknown"), "kind": "audio", "source": lock.get("source", "cli"),
                 "provider": lock.get("provider", ""), "voices": lock.get("voices", {}),
@@ -121,9 +127,15 @@ class RunRecorder:
         self.entry.update(durationMs=transcript["durationMs"], wpm=transcript["wpm"],
                           warnings=len(transcript["warnings"]), characters=transcript["characters"])
 
+    def succeed_import(self, transcript: dict):
+        self.entry = entry_from_lock(self.lock, self.now(), "ok", None, False)
+        self.entry.update(durationMs=transcript["durationMs"], wpm=transcript["wpm"],
+                          warnings=len(transcript["warnings"]),
+                          lowConfidenceCount=transcript.get("lowConfidenceCount", 0))
+
 
 @contextmanager
-def pipeline_run(lesson_dir, *, kind: Literal["script", "audio", "annotate", "tests"], fields: dict, run_id=None, source="cli",
+def pipeline_run(lesson_dir, *, kind: Literal["script", "audio", "import", "annotate", "tests"], fields: dict, run_id=None, source="cli",
                  now=utcnow, heartbeat_s=10.0):
     folder = lesson_dir / ".pipeline"
     folder.mkdir(parents=True, exist_ok=True)

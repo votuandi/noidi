@@ -63,6 +63,7 @@ __pycache__/
 # Khóa và lịch sử lượt chạy pipeline local
 content/lessons/*/.pipeline/
 content/lessons/*/audio/*.wav
+content/lessons/*/consent/
 spikes/pronunciation/recordings/
 
 # Bản sao lưu DB và kho file local (Postgres tự host)

@@ -25,7 +25,10 @@ def generate_tests(transcript, annotations, script, focus, generator, *, part=No
         schema = load_json_schema('tests.schema.json')
         schema = dict(type='object', required=parts, properties={p: schema['properties'][p] for p in parts}, additionalProperties=False)
         ann = {s['id']: s for s in annotations['segments']}
-        payload = dict(task='tests', cefr=script['cefr'], focus=focus, parts=parts, keyPoints=script['keyPoints'], speakers=[s['name'] for s in script['speakers']], segments=[dict(id=l['id'],speaker=l['speaker'],text=l['text'],words=[dict(t=w['t'],weak=a.get('weak',False),linkNext=a.get('linkNext',False)) for w,a in zip(l['words'],ann[l['id']]['words'])]) for l in transcript['lines']])
+        cefr = script['cefr'] if isinstance(script, dict) and 'cefr' in script else transcript.get('cefr', 'B1')
+        key_points = script.get('keyPoints', []) if isinstance(script, dict) else []
+        speakers = [s['name'] for s in script.get('speakers', [])] if isinstance(script, dict) else []
+        payload = dict(task='tests', cefr=cefr, focus=focus, parts=parts, keyPoints=key_points, speakers=speakers, segments=[dict(id=l['id'],speaker=l['speaker'],text=l['text'],words=[dict(t=w['t'],weak=a.get('weak',False),linkNext=a.get('linkNext',False)) for w,a in zip(l['words'],ann[l['id']]['words'])]) for l in transcript['lines']])
         output, usage = generator.complete((Path(__file__).parent / 'prompts/tests.md').read_text(encoding='utf-8'), json.dumps(payload,ensure_ascii=False),schema)
         if not Draft7Validator(schema).is_valid(output):
             raise GenerationError('LLM trả bài test không đúng schema.')
@@ -53,7 +56,7 @@ def generate_tests(transcript, annotations, script, focus, generator, *, part=No
             if p in ('mcq','gaps','dictation'):
                 for i,item in enumerate(value):item['id']=f"{dict(mcq='q',gaps='g',dictation='d')[p]}{i+1}"
             elif p == 'summary':
-                value['lang'] = 'vi' if script['cefr']=='A2' else 'en'
+                value['lang'] = 'vi' if cefr=='A2' else 'en'
             elif p == 'shadow':
                 # Preserve invalid references for rule reporting; order valid IDs by transcript.
                 value = sorted(value,key=lambda sid: list(lines).index(sid) if sid in lines else len(lines))
@@ -63,7 +66,9 @@ def generate_tests(transcript, annotations, script, focus, generator, *, part=No
     stamp = now() if callable(now) else now
     result['generator'] = dict(meta,createdAt=iso(stamp),inputTokens=usage['input_tokens'],outputTokens=usage['output_tokens'])
     if previous is None and part is None:
-        result['firstPass'] = not any(i['severity']=='error' for i in check_tests(result,transcript,annotations,script['cefr'],focus,speakers=[s['name'] for s in script.get('speakers',[])]))
+        cefr_val = script['cefr'] if isinstance(script, dict) and 'cefr' in script else transcript.get('cefr', 'B1')
+        speaker_names = [s['name'] for s in script.get('speakers', [])] if isinstance(script, dict) else []
+        result['firstPass'] = not any(i['severity']=='error' for i in check_tests(result,transcript,annotations,cefr_val,focus,speakers=speaker_names))
     return result,usage
 
 
@@ -160,6 +165,7 @@ def fake_tests_output(payload):
             break
     output['gaps']=gaps
     output['dictation']=[dict(segmentId=s['id']) for s in segments if 8<=len(s['words'])<=15][:3]
-    output['summary']=dict(prompt='Tóm tắt kế hoạch và các bước tiếp theo.',keyPoints=[dict(text=p,weight=1,segmentIds=[segments[i*(len(segments)-1)//2]['id']]) for i,p in enumerate(payload['keyPoints'][:3])],sample='The team discusses a clear plan for the work ahead. They agree to check the first page and share notes after lunch. Everyone has enough time to finish the tasks. They will meet again tomorrow, review their progress and ask questions before taking the next steps.')
+    raw_points = payload['keyPoints'][:3] if payload.get('keyPoints') else [f'Key point {i + 1} from the talk' for i in range(min(3, len(segments)))]
+    output['summary']=dict(prompt='Tóm tắt kế hoạch và các bước tiếp theo.',keyPoints=[dict(text=p,weight=1,segmentIds=[segments[i*(len(segments)-1)//max(1, len(raw_points)-1)]['id'] if len(segments) > 1 else segments[0]['id']]) for i,p in enumerate(raw_points)],sample='The team discusses a clear plan for the work ahead. They agree to check the first page and share notes after lunch. Everyone has enough time to finish the tasks. They will meet again tomorrow, review their progress and ask questions before taking the next steps.')
     output['shadow']=[s['id'] for s in segments[:6]]
     return {p:output[p] for p in payload['parts']}

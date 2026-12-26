@@ -16,7 +16,8 @@ def generate_annotations(transcript, script, generator, *, previous, overwrite_m
     ann, unknown = base_annotations(transcript, script)
     lines = {l["id"]: l for l in transcript["lines"]}
     requested_vocab = [] if previous and previous["vocabManual"] and not overwrite_manual else ann["vocab"]
-    payload = dict(cefr=script["cefr"], segments=[{k: l[k] for k in ("id", "speaker", "text")} for l in transcript["lines"]],
+    cefr = script["cefr"] if isinstance(script, dict) and "cefr" in script else transcript.get("cefr", "B1")
+    payload = dict(cefr=cefr, segments=[{k: l[k] for k in ("id", "speaker", "text")} for l in transcript["lines"]],
                    vocab=[dict(term=v["term"], segmentId=v["segmentId"], sentence=lines[v["segmentId"]]["text"]) for v in requested_vocab],
                    unknownWords=unknown)
     schema = load_json_schema("annotate.schema.json")

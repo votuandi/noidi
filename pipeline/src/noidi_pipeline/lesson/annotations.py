@@ -56,7 +56,9 @@ def base_annotations(transcript, script):
                 unknown.append(normalize(word["t"]))
     lines = {line["id"]: dict(line, words=[dict(tw, ipa=aw["ipa"]) for tw, aw in zip(line["words"], segment["words"])])
              for line, segment in zip(transcript["lines"], segments)}
-    vocab = [vocab_fields(dict(term=v["term"], segmentId=v["lineId"], vi=""), lines[v["lineId"]]) for v in script["vocab"]]
+    vocab_source = script.get("vocab", []) if isinstance(script, dict) else []
+    vocab = [vocab_fields(dict(term=v["term"], segmentId=v["lineId"], vi=""), lines[v["lineId"]])
+             for v in vocab_source if v.get("lineId") in lines]
     return dict(transcriptSha256=transcript_hash(transcript), segments=segments, vocab=vocab, vocabManual=False, status="draft"), unknown
 
 

@@ -109,16 +109,24 @@ def read_transcript(folder: Path) -> dict | None:
         raise AudioError("Không đọc được audio/transcript.json.") from None
 
 
-def audio_state(folder: Path, script: dict) -> Literal["missing", "invalid", "stale", "draft", "approved", "modified"]:
+def is_recorded(transcript: dict | None) -> bool:
+    return isinstance(transcript, dict) and transcript.get("source") == "original-recorded"
+
+
+def audio_state(folder: Path, script: dict | None) -> Literal["missing", "invalid", "stale", "draft", "approved", "modified"]:
     try:
         transcript = read_transcript(folder)
     except AudioError:
         return "invalid"
     if transcript is None:
         return "missing"
-    if not isinstance(transcript.get("lines"), list) or not isinstance(transcript.get("scriptSha256"), str) or not (folder / "audio/audio.m4a").is_file():
+    if not isinstance(transcript.get("lines"), list) or not (folder / "audio/audio.m4a").is_file():
         return "invalid"
-    if transcript["scriptSha256"] != content_hash(script):
+    if is_recorded(transcript) and transcript.get("scriptSha256") is None:
+        return approval_state(transcript)
+    if not isinstance(transcript.get("scriptSha256"), str):
+        return "invalid"
+    if script is None or transcript["scriptSha256"] != content_hash(script):
         return "stale"
     return approval_state(transcript)
 
@@ -145,6 +153,16 @@ def approve_audio(folder, script, by, accepted_warnings, now) -> dict:
 
 
 def audio_gate_or_exit(folder: Path) -> dict:
+    try:
+        transcript = read_transcript(folder)
+    except AudioError:
+        transcript = None
+    if is_recorded(transcript) and transcript.get("scriptSha256") is None:
+        state = audio_state(folder, None)
+        if state != "approved":
+            typer.echo("Audio chưa được duyệt — chạy lesson audio-approve", err=True)
+            raise typer.Exit(3)
+        return transcript
     script = gate_or_exit(folder)
     state = audio_state(folder, script)
     if state != "approved":

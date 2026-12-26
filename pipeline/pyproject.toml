@@ -15,6 +15,9 @@ dependencies = [
     "cmudict>=1.1",
 ]
 
+[project.optional-dependencies]
+whisperx = ["whisperx>=3.3"]
+
 [project.scripts]
 noidi = "noidi_pipeline.cli:app"
 lesson = "noidi_pipeline.lesson.cli:app"
