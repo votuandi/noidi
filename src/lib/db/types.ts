@@ -5,6 +5,16 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 
 export type Database = {
   public: {
+    admin_account_deletion_log: {
+      id: string;
+      target_user_id: string;
+      target_email_masked: string;
+      actor_id: string | null;
+      actor_email: string;
+      reason: string | null;
+      deleted_files: number;
+      deleted_at: string;
+    };
     admin_user: {
       user_id: string;
       note: string | null;
