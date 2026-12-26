@@ -1,6 +1,6 @@
 ---
 id: E07-US02
-status: approved
+status: implemented
 implementer: codex
 updated: 2026-12-26
 ---
@@ -164,7 +164,7 @@ Mặt sau (khi đã lật): hiện `term` (`font-display text-3xl font-extrabold
 
 ### Bước 1 — Logic thuần SM-2, bộ lọc sổ từ và chuỗi giao diện
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/vocab/sm2.ts` (tạo), `src/features/vocab/sm2.test.ts` (tạo), `src/features/vocab/notebook-filter.ts` (tạo), `src/features/vocab/notebook-filter.test.ts` (tạo), `src/content/vocab.ts` (sửa)
 - **Tạo ra:**
   - `sm2.ts`:
@@ -197,7 +197,7 @@ Mặt sau (khi đã lật): hiện `term` (`font-display text-3xl font-extrabold
 
 ### Bước 2 — DAL server-only cho Sổ từ
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/vocab/notebook-data.ts` (tạo), `src/features/vocab/notebook-data.test.ts` (tạo)
 - **Dùng:** `withUser`, `DbUser` (`@/lib/db`), `lessonMediaUrl` (`@/lib/storage/objects`), `vocabFromPayload` (`./cards`), `segmentsFromPayload` (`../player/controls`), `normalizeTermKey` (`./lookup`), `getActiveSpeechThresholds`, `isCefrLevel`, `resolveThresholdsForLevel` (`@/lib/scoring/thresholds`), `VocabNotebookItem` (`./notebook-filter`).
 - **Tạo ra:**
@@ -220,7 +220,7 @@ Mặt sau (khi đã lật): hiện `term` (`font-display text-3xl font-extrabold
 
 ### Bước 3 — API `POST /api/vocab/review` và `DELETE /api/vocab/[id]`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/api/vocab/review/route.ts` (tạo), `src/app/api/vocab/review/route.test.ts` (tạo), `src/app/api/vocab/[id]/route.ts` (tạo), `src/app/api/vocab/[id]/route.test.ts` (tạo)
 - **Dùng:** `resolveAppOrigin` (`@/lib/auth/origin`), `getCurrentUser` (`@/lib/auth/session`), `withUser` (`@/lib/db`), `readLimited` (`@/lib/http/read-limited`), `computeSm2Review`, `isSm2Rating` (`@/features/vocab/sm2`).
 - **Làm gì:**
@@ -242,7 +242,7 @@ Mặt sau (khi đã lật): hiện `term` (`font-display text-3xl font-extrabold
 
 ### Bước 4 — Gắn Sổ từ vào điều hướng và proxy
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/content/progress.ts` (sửa), `src/components/app/app-nav.tsx` (sửa), `src/proxy.ts` (sửa)
 - **Code hiện tại liên quan:**
   - `src/content/progress.ts`: `appNavCopy` hiện có `library`, `progress`, `commute`, `commuteShort`. Thêm `vocab: "Sổ từ"`.
@@ -253,7 +253,7 @@ Mặt sau (khi đã lật): hiện `term` (`font-display text-3xl font-extrabold
 
 ### Bước 5 — Component phiên ôn tập và khối đọc to chấm phát âm
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/vocab/components/vocab-speak-practice.tsx` (tạo), `src/features/vocab/components/vocab-review-session.tsx` (tạo)
 - **Dùng:** `createWavRecorder` (`@/features/scoring/recorder`), `PronunciationFeedback` (`@/features/scoring/components/pronunciation-feedback`), `useClipPlayer` (`../use-clip-player`), `clipRange` (`../cards`), `computeSm2Review`, `formatNextInterval` (`../sm2`), `requeueAgainCard`, `splitHighlightParts` (`../notebook-filter`), `vocabNotebookCopy` (`@/content/vocab`), `Button` (`@/components/ui/button`), `StateNotice` (`@/features/admin/components/state-notice`).
 - **Làm gì:**
@@ -274,7 +274,7 @@ Mặt sau (khi đã lật): hiện `term` (`font-display text-3xl font-extrabold
 
 ### Bước 6 — Trang `/vocab`, danh sách sổ từ và component test
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/vocab/components/vocab-notebook.tsx` (tạo), `src/app/(app)/vocab/page.tsx` (tạo), `src/features/vocab/components/vocab-review-session.test.tsx` (tạo)
 - **Dùng:** `getVocabNotebook` (`@/features/vocab/notebook-data`), `requireUser` (`@/lib/auth/session`), `filterNotebookItems`, `buildDueQueue` (`../notebook-filter`), `formatDueBadge` (`../sm2`), `VocabReviewSession` (`./vocab-review-session`), `useClipPlayer` (`../use-clip-player`), `clipRange` (`../cards`).
 - **Làm gì:**
