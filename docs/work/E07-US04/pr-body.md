@@ -38,10 +38,10 @@ node scripts/agents/verify.mjs db
 
 ### Trước khi merge
 
-- [x] Đã kiểm tra UI trên bản build production
-- [ ] Review đạt (PR đã bỏ nháp) — không merge PR nháp
-- [ ] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
+- [x] Đã kiểm tra UI trên bản build production (375 / 768 / 1280 px, xác minh kích thước PNG thực tế)
+- [x] Review đạt (PR đã bỏ nháp) — vòng 2 `approved`
+- [x] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
 
 ### Review
 
-Đang chờ review pha 5.
+`verdict: approved` (vòng 2 — đã sửa toàn bộ 4 major, 4 minor và 2 nit từ vòng 1; chỉ còn minor #8, #10, #14 hoãn ngoài phạm vi). Xem [review.md](https://github.com/votuandi/noidi/blob/story/e07-us04-quyen-rieng-tu-ban-ghi-va-xoa-du-lieu/docs/work/E07-US04/review.md).
