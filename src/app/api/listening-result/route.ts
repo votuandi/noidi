@@ -3,6 +3,7 @@ import { withUser } from "@/lib/db";
 import { resolveAppOrigin } from "../../../lib/auth/origin";
 import { readLimited } from "../../../lib/http/read-limited";
 import { segmentsFromPayload } from "../../../features/player/controls";
+import { recordListeningCompletion } from "../../../features/progress/record";
 import type { StoredDictationAnswers } from "../../../features/tests/dictation";
 import type { StoredGapAnswers } from "../../../features/tests/gaps";
 import { isValidLessonSlug, type StoredMcqAnswers } from "../../../features/tests/mcq";
@@ -281,6 +282,12 @@ export async function POST(request: Request): Promise<Response> {
         );
         if (inserted) {
           snapshots = [...snapshots, rowToSnapshot(inserted)];
+          await recordListeningCompletion(db, {
+            userId: user.id,
+            lessonId: lesson.id,
+            contentVersion: pinnedVersion,
+            wasAlreadyCompleted: Boolean(progress?.completed_at),
+          });
         } else {
           // Double-click đồng thời: bản ghi đã được tạo bởi request song song → đọc lại an toàn (không abort transaction).
           const refreshed = await db.query<DbResultRow>(SELECT_HISTORY_SQL, [user.id, lesson.id]);

@@ -79,3 +79,18 @@ it("pins grading to progress version and never records pass two captions", async
   expect(mock.query).toHaveBeenCalledWith(expect.stringContaining("insert into public.listen_pass "), ["user", "lesson", 1, 2, false, null, null, null]);
 });
 it("hides database errors", async () => { mock.withUser.mockRejectedValue(new Error("secret")); const r = await POST(request()); expect(r.status).toBe(500); expect(await r.text()).toBe(""); });
+
+it("cộng phút học vào daily_activity khi hoàn thành lượt nghe", async () => {
+  mock.one
+    .mockReset()
+    .mockResolvedValueOnce({ id: "lesson", published: 2, duration_ms: 180_000 })
+    .mockResolvedValueOnce({ payload: { tests: { mcq: [q] } } })
+    .mockResolvedValueOnce({ step: "listen", listen_passes: 0, content_version: 1 })
+    .mockResolvedValueOnce({ timezone: "Asia/Ho_Chi_Minh" });
+  const r = await POST(request());
+  expect(r.status).toBe(204);
+  expect(mock.query).toHaveBeenCalledWith(
+    expect.stringContaining("insert into public.daily_activity"),
+    ["user", expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), 3],
+  );
+});

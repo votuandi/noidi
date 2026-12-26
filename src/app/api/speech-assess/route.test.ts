@@ -1203,6 +1203,7 @@ describe("POST /api/speech-assess", () => {
           }
           return null;
         }),
+        query: vi.fn().mockResolvedValue([]),
       };
       return fn(db);
     });
@@ -1355,5 +1356,89 @@ describe("POST /api/speech-assess", () => {
       }),
     );
     expect(tooLongRes.status).toBe(400);
+  });
+
+  it("persist=1: cập nhật phoneme_stat và daily_activity ngay trong transaction", async () => {
+    assessMock.mockResolvedValueOnce({
+      ...SAMPLE_RESULT,
+      words: [
+        {
+          index: 0,
+          word: "thanks",
+          score: 72,
+          errorType: "none",
+          startMs: 0,
+          endMs: 400,
+          phonemes: [
+            { phoneme: "th", score: 62 },
+            { phoneme: "s", score: 78 },
+          ],
+        },
+      ],
+    });
+
+    const executedQueries: Array<{ sql: string; params: unknown[] }> = [];
+    withUserMock.mockImplementation(async (_user, fn) => {
+      const db = {
+        one: vi.fn(async (sql: string) => {
+          if (sql.includes("from public.lesson where slug")) return { id: "lesson-1", published: 1 };
+          if (sql.includes("from public.lesson_progress")) return null;
+          if (sql.includes("from public.lesson_content")) {
+            return {
+              payload: {
+                speakers: [{ id: "A", name: "Alex" }],
+                segments: [
+                  {
+                    id: "s1",
+                    speaker: "A",
+                    text: "Thanks",
+                    startMs: 0,
+                    endMs: 1000,
+                    words: [{ t: "Thanks", s: 0, e: 1000 }],
+                  },
+                ],
+              },
+            };
+          }
+          if (sql.includes("from public.profile")) {
+            return { timezone: "Asia/Ho_Chi_Minh", recording_retention_days: 0 };
+          }
+          if (sql.includes("insert into public.speech_attempt")) {
+            return { id: "attempt-stat-1", created_at: "2026-12-26T05:00:00.000Z" };
+          }
+          return null;
+        }),
+        query: vi.fn(async (sql: string, params: unknown[] = []) => {
+          executedQueries.push({ sql, params });
+          return [];
+        }),
+      };
+      return fn(db);
+    });
+
+    const res = await POST(
+      makeRequest({
+        token: validToken,
+        audio: makeWavBlob(2),
+        referenceText: "Thanks",
+        extra: {
+          persist: "1",
+          mode: "repeat",
+          lessonSlug: "daily-standup",
+          segmentId: "s1",
+        },
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    const phonemeInsert = executedQueries.find((q) =>
+      q.sql.includes("insert into public.phoneme_stat"),
+    );
+    expect(phonemeInsert).toBeDefined();
+    expect(phonemeInsert?.params[1]).toEqual(["s", "θ"]);
+    const activityInsert = executedQueries.find((q) =>
+      q.sql.includes("insert into public.daily_activity"),
+    );
+    expect(activityInsert).toBeDefined();
   });
 });
