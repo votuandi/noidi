@@ -54,6 +54,7 @@ export type Database = {
       commute_seconds: number;
       active_seconds: number;
       last_activity_at: string | null;
+      recent_intervals: Json;
     };
     lesson: {
       id: string;

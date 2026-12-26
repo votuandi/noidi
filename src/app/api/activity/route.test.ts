@@ -1,6 +1,8 @@
 vi.mock("server-only", () => ({}));
 import { it, expect, vi, beforeEach } from "vitest";
 import { POST } from "./route";
+import type { PlaybackInterval } from "../../../features/habits/activity";
+
 const mock = vi.hoisted(() => ({
   user: vi.fn(),
   transaction: vi.fn(),
@@ -14,6 +16,7 @@ vi.mock("../../../lib/db", () => ({
       ? mock.transaction(user, fn)
       : fn(mock),
 }));
+
 const send = (body: unknown, origin = "https://example.com") =>
   POST(
     new Request("https://example.com/api/activity", {
@@ -22,22 +25,34 @@ const send = (body: unknown, origin = "https://example.com") =>
       body: JSON.stringify(body),
     }),
   );
+
 beforeEach(() => {
   vi.stubEnv("APP_URL", "https://example.com");
   mock.user.mockResolvedValue({ id: "u" });
 });
+
+const midnightMs = Date.parse("2026-12-26T00:00:00+07:00");
+
 it("kiểm origin, phiên, nguồn, kích thước và giây", async () => {
   expect((await send({}, "https://evil.com")).status).toBe(403);
   mock.user.mockResolvedValueOnce(null);
   expect((await send({})).status).toBe(401);
   expect((await send("x".repeat(513))).status).toBe(413);
   for (const seconds of [0, 1.5, 121])
-    expect((await send({ seconds, source: "audio" })).status).toBe(400);
-  expect((await send({ seconds: 1, source: "recording" })).status).toBe(400);
-  expect((await send({ seconds: 1, source: "other" })).status).toBe(400);
+    expect(
+      (await send({ seconds, source: "audio", endedAtMs: midnightMs })).status,
+    ).toBe(400);
+  expect(
+    (await send({ seconds: 1, source: "recording", endedAtMs: midnightMs }))
+      .status,
+  ).toBe(400);
+  expect(
+    (await send({ seconds: 1, source: "other", endedAtMs: midnightMs })).status,
+  ).toBe(400);
 });
-it.each([1.5, "123", null])(
-  "từ chối endedAtMs không hợp lệ %s",
+
+it.each([undefined, 0, -1, 1.5, "123", null])(
+  "từ chối endedAtMs thiếu hoặc không hợp lệ: %s",
   async (endedAtMs) => {
     expect(
       (await send({ seconds: 15, source: "audio", endedAtMs })).status,
@@ -45,26 +60,31 @@ it.each([1.5, "123", null])(
   },
 );
 
-const midnightMs = Date.parse("2026-12-26T00:00:00+07:00");
 function playbackSession(previousSeconds = 0) {
   const date = "2026-12-26",
     yesterday = "2026-12-25";
-  let lastActivityMs: number | null = null;
+  let recentIntervals: PlaybackInterval[] = [];
   const days = new Map([[yesterday, previousSeconds]]);
   mock.query
     .mockReset()
-    .mockImplementation(async (sql: string, [, day, value]) => {
+    .mockImplementation(async (sql: string, [, day, value, intervalsJson]) => {
       if (sql.includes("insert into public.daily_activity"))
         days.set(day, Math.min(14400, (days.get(day) ?? 0) + value));
-      if (sql.includes("set last_activity_at=greatest"))
-        lastActivityMs = Math.max(lastActivityMs ?? 0, value);
-      return Array.from(days, ([date, active_seconds]) => ({
-        date,
+      if (sql.includes("recent_intervals = $4::jsonb"))
+        recentIntervals = JSON.parse(intervalsJson);
+      return Array.from(days, ([d, active_seconds]) => ({
+        date: d,
         active_seconds,
         minutes: Math.floor(active_seconds / 60),
       }));
     });
-  async function play(seconds: number, end: number, arrival = end) {
+
+  async function play(
+    seconds: number,
+    end: number,
+    arrival = end,
+    expectedStatus = 200,
+  ) {
     mock.one
       .mockResolvedValueOnce({
         timezone: "Asia/Ho_Chi_Minh",
@@ -75,49 +95,62 @@ function playbackSession(previousSeconds = 0) {
         yesterday,
         midnightMs,
         nowMs: midnightMs + arrival,
-        lastActivityMs,
+        recentIntervals,
       });
     const response = await send({
       seconds,
       source: "audio",
       endedAtMs: midnightMs + end,
     });
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(expectedStatus);
     return response.json();
   }
   return { days, play };
 }
-it("bỏ qua gói gửi lại sau 10 giây và phần trùng ở tab thứ hai", async () => {
+
+it("gửi lại cùng gói sau 10s và 75s không cộng thêm; đảo thứ tự hai tab vẫn tính đúng 20s", async () => {
   const { play } = playbackSession();
-  expect((await play(15, 15000)).activeSeconds).toBe(15);
-  expect((await play(15, 15000, 25000)).activeSeconds).toBe(15);
-  expect((await play(15, 20000, 26000)).activeSeconds).toBe(20);
+  expect((await play(15, 20_000, 20_000)).activeSeconds).toBe(15); // [5, 20] trước
+  expect((await play(15, 20_000, 30_000)).activeSeconds).toBe(15); // gửi lại sau 10s
+  expect((await play(15, 20_000, 95_000)).activeSeconds).toBe(15); // gửi lại sau 75s
+  expect((await play(15, 15_000, 96_000)).activeSeconds).toBe(20); // [0, 15] sau -> chỉ cộng [0, 5]
   expect(mock.query.mock.calls[0][0]).toContain("pg_advisory_xact_lock");
   expect(mock.query.mock.calls[1][0]).toContain("least(14400");
 });
+
 it("năm gói 120 giây gửi liên tiếp không vượt 120 giây", async () => {
   const { play, days } = playbackSession();
-  for (let i = 0; i < 5; i++) await play(120, 180000 + i * 10);
+  for (let i = 0; i < 5; i++) await play(120, 180_000, 180_000 + i * 10);
   expect(days.get("2026-12-26")).toBe(120);
 });
-it("23:59:50 → 00:00:05 đến lúc 00:00:15 vẫn đạt 600 giây hôm qua", async () => {
+
+it("23:59:50 → 00:00:05 đến trễ 70 giây lúc 00:01:15 vẫn đạt 600 giây hôm qua và streak 1", async () => {
   const { days, play } = playbackSession(590);
-  expect(await play(15, 5000, 15000)).toMatchObject({
+  expect(await play(15, 5_000, 75_000)).toMatchObject({
     minutes: 0,
     activeSeconds: 5,
     streakDays: 1,
   });
   expect(days.get("2026-12-25")).toBe(600);
 });
+
+it("từ chối gói trễ quá 5 phút (400) và không cộng sang ngày mới", async () => {
+  const { days, play } = playbackSession(590);
+  await play(15, 5_000, 6 * 60_000, 400);
+  expect(days.get("2026-12-25")).toBe(590);
+  expect(days.get("2026-12-26")).toBeUndefined();
+});
+
 it("chuỗi 61 ngày không bị cắt ở ngày 60", async () => {
   const date = "2026-12-26";
   mock.one
     .mockResolvedValueOnce({ timezone: "UTC", daily_minutes: 10 })
     .mockResolvedValueOnce({
       date,
-      nowMs: midnightMs + 300000,
+      yesterday: "2026-12-25",
+      nowMs: midnightMs + 300_000,
       midnightMs,
-      lastActivityMs: null,
+      recentIntervals: [],
     });
   mock.query.mockImplementation(async (sql: string) =>
     sql.includes("date >= current_date - 400")
@@ -131,7 +164,13 @@ it("chuỗi 61 ngày không bị cắt ở ngày 60", async () => {
       : [],
   );
   expect(
-    await (await send({ seconds: 15, source: "audio" })).json(),
+    await (
+      await send({
+        seconds: 15,
+        source: "audio",
+        endedAtMs: midnightMs + 300_000,
+      })
+    ).json(),
   ).toMatchObject({ streakDays: 61 });
 });
 

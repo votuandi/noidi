@@ -9,11 +9,13 @@ import {
 } from "../../../features/progress/metrics";
 import {
   creditPlayback,
-  type PlaybackClock,
+  parsePlaybackIntervals,
+  type PlaybackInterval,
 } from "../../../features/habits/activity";
 import { addActiveSeconds } from "../../../features/progress/record";
 
 const fail = (status: number) => Response.json({ ok: false }, { status });
+
 export async function POST(request: Request) {
   try {
     if (
@@ -35,11 +37,13 @@ export async function POST(request: Request) {
       !Number.isInteger(data?.seconds) ||
       data.seconds < 1 ||
       data.seconds > 120 ||
-      (data.endedAtMs !== undefined && !Number.isSafeInteger(data.endedAtMs)) ||
+      !Number.isSafeInteger(data?.endedAtMs) ||
+      data.endedAtMs <= 0 ||
       data.source !== "audio"
     )
       return fail(400);
-    const result = await withUser(user, async (db) => {
+
+    const outcome = await withUser(user, async (db) => {
       const profile = await db.one<{
         timezone: string;
         daily_minutes: number | null;
@@ -52,34 +56,60 @@ export async function POST(request: Request) {
       await db.query("select pg_advisory_xact_lock(hashtextextended($1, 2))", [
         user.id,
       ]);
-      const clock = await db.one<
-        PlaybackClock & { date: string; yesterday: string }
-      >(
+      const clock = await db.one<{
+        date: string;
+        yesterday: string;
+        nowMs: number;
+        midnightMs: number;
+        recentIntervals: unknown;
+      }>(
         `with local_day as (select (now() at time zone $2)::date as day)
          select day::text as date, (day-1)::text as yesterday,
            floor(extract(epoch from now()) * 1000)::float8 as "nowMs",
            extract(epoch from (day::timestamp at time zone $2))::float8 * 1000 as "midnightMs",
-           extract(epoch from (select max(last_activity_at) from public.daily_activity
-             where user_id=$1 and date between day-1 and day))::float8 * 1000 as "lastActivityMs"
+           coalesce((
+             select jsonb_agg(elem)
+             from public.daily_activity da,
+                  jsonb_array_elements(coalesce(da.recent_intervals, '[]'::jsonb)) elem
+             where da.user_id=$1 and da.date between day-1 and day
+           ), '[]'::jsonb) as "recentIntervals"
          from local_day`,
         [user.id, profile?.timezone || DEFAULT_TIMEZONE],
       );
       if (!clock) throw new Error("Missing server clock");
-      const { date, yesterday } = clock;
-      const { prevDaySeconds, todaySeconds, endMs } = creditPlayback(
+
+      const recentIntervals: PlaybackInterval[] = parsePlaybackIntervals(
+        clock.recentIntervals,
+      );
+      const credited = creditPlayback(
         data.seconds,
-        clock,
+        {
+          nowMs: clock.nowMs,
+          midnightMs: clock.midnightMs,
+          recentIntervals,
+        },
         data.endedAtMs,
       );
-      if (prevDaySeconds)
-        await addActiveSeconds(db, user.id, yesterday, prevDaySeconds);
-      await addActiveSeconds(db, user.id, date, todaySeconds);
+      if (credited.stale) {
+        return { kind: "stale" as const };
+      }
+
+      const { date, yesterday } = clock;
+      if (credited.prevDaySeconds > 0) {
+        await addActiveSeconds(db, user.id, yesterday, credited.prevDaySeconds);
+      }
+      await addActiveSeconds(db, user.id, date, credited.todaySeconds);
       await db.query(
-        `update public.daily_activity set last_activity_at=greatest(
-          coalesce(last_activity_at, '-infinity'::timestamptz), to_timestamp($3::float8 / 1000.0))
-        where user_id=$1 and date=$2`,
-        [user.id, date, endMs],
+        `update public.daily_activity
+         set last_activity_at = greatest(
+               coalesce(last_activity_at, '-infinity'::timestamptz),
+               to_timestamp($3::float8 / 1000.0)
+             ),
+             recent_intervals = $4::jsonb
+         where user_id=$1 and date=$2`,
+        [user.id, date, credited.endMs, JSON.stringify(credited.nextIntervals)],
       );
+
       const rows = await db.query<{
         date: string;
         minutes: number;
@@ -91,17 +121,24 @@ export async function POST(request: Request) {
       const today = rows.find((row) => row.date === date);
       if (!today) throw new Error("Missing activity");
       return {
-        minutes: today.minutes,
-        activeSeconds: today.active_seconds,
-        dailyGoalMinutes,
-        goalMet: today.minutes >= dailyGoalMinutes,
-        streakDays: computeStreakDays(
-          rows.filter((r) => r.minutes >= dailyGoalMinutes).map((r) => r.date),
-          date,
-        ),
+        kind: "ok" as const,
+        payload: {
+          minutes: today.minutes,
+          activeSeconds: today.active_seconds,
+          dailyGoalMinutes,
+          goalMet: today.minutes >= dailyGoalMinutes,
+          streakDays: computeStreakDays(
+            rows
+              .filter((r) => r.minutes >= dailyGoalMinutes)
+              .map((r) => r.date),
+            date,
+          ),
+        },
       };
     });
-    return Response.json(result);
+
+    if (outcome.kind === "stale") return fail(400);
+    return Response.json(outcome.payload);
   } catch {
     return fail(500);
   }

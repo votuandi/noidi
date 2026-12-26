@@ -5,7 +5,8 @@ alter table public.profile
 
 alter table public.daily_activity
   add column if not exists active_seconds integer not null default 0 check (active_seconds >= 0),
-  add column if not exists last_activity_at timestamptz;
+  add column if not exists last_activity_at timestamptz,
+  add column if not exists recent_intervals jsonb not null default '[]'::jsonb;
 
 create table public.push_subscription (
   id uuid primary key default gen_random_uuid(),
