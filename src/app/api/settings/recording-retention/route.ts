@@ -37,11 +37,13 @@ export async function POST(request: Request): Promise<Response> {
          returning recording_consent_at`,
         [user.id, retentionDays],
       );
-      // Bản ghi đã có theo thời hạn mới; rút ngắn thời hạn có thể làm chúng quá hạn ngay.
+      // Bản ghi đã có theo thời hạn mới; rút ngắn có thể làm chúng quá hạn ngay.
+      // Bản ghi đã hết hạn mà cron chưa kịp xóa thì không được gia hạn lại.
       if (retentionDays > 0) {
         await db.query(
           `update public.speech_attempt set audio_expires_at = created_at + make_interval(days => $2)
-           where user_id = $1 and audio_path is not null`,
+           where user_id = $1 and audio_path is not null
+             and (audio_expires_at is null or audio_expires_at > now())`,
           [user.id, retentionDays],
         );
       }

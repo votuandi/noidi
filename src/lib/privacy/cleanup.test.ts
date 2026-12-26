@@ -28,7 +28,8 @@ describe("cleanupExpiredRecordings", () => {
   it("chỉ chọn bản ghi quá hạn, xóa file rồi bỏ đường dẫn và ghi nhật ký ok", async () => {
     expired = rows(12);
     expect(await cleanupExpiredRecordings()).toEqual({ ok: true, runId: "run-1", deletedFiles: 12, clearedRows: 12, errors: [] });
-    expect(mock.query.mock.calls[0][0]).toContain("audio_expires_at <= now()");
+    expect(mock.query.mock.calls[0][0]).toBe("delete from auth.email_tokens where created_at < now() - interval '1 day'");
+    expect(mock.query.mock.calls[1][0]).toContain("audio_expires_at <= now()");
     expect(mock.deleteObject).toHaveBeenCalledTimes(12);
     expect(mock.deleteObject).toHaveBeenCalledWith("recordings", "user-0/a.wav");
     expect(finishValues()).toEqual(["run-1", "ok", 12, 12, null]);
@@ -46,6 +47,18 @@ describe("cleanupExpiredRecordings", () => {
     expect(clearedIds()).toEqual(["id-0", "id-2"]);
     expect(finishValues()).toEqual(["run-1", "error", 2, 2, "Không xóa được 1 file (EACCES)"]);
     expect(JSON.stringify(result)).not.toContain("user-1");
+  });
+
+  it("dọn mã đăng nhập lỗi: vẫn xóa bản ghi và báo error", async () => {
+    expired = rows(1);
+    const base = mock.query.getMockImplementation()!;
+    mock.query.mockImplementation(async (sql: string, values?: unknown[]) => {
+      if (sql.startsWith("delete from auth.email_tokens")) throw Object.assign(new Error("x"), { code: "55P03" });
+      return base(sql, values);
+    });
+    expect(await cleanupExpiredRecordings()).toMatchObject({
+      ok: false, deletedFiles: 1, clearedRows: 1, errors: ["Không dọn được mã đăng nhập cũ (55P03)"],
+    });
   });
 
   it("không có gì để xóa thì vẫn ghi nhật ký ok", async () => {

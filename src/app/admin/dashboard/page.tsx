@@ -144,6 +144,7 @@ async function RecordingCleanupStatus() {
   const status = run?.status ?? "never";
   const { Icon, tone } = cleanupStatusView[status];
   const copy = adminCopy.recordingCleanup;
+  const detail = run?.interrupted ? copy.interrupted : run?.errorMessage;
   return (
     <ul className="grid gap-4 sm:grid-cols-3">
       <li className="rounded-2xl bg-mist p-5">
@@ -162,7 +163,7 @@ async function RecordingCleanupStatus() {
           <Icon className="size-6 shrink-0" aria-hidden />
           {copy.statuses[status]}
         </p>
-        {run?.errorMessage ? <p className="mt-1 line-clamp-2 text-sm break-words text-ink-soft">{run.errorMessage}</p> : null}
+        {detail ? <p className="mt-1 line-clamp-2 text-sm break-words text-ink-soft">{detail}</p> : null}
       </li>
     </ul>
   );

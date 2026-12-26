@@ -21,7 +21,7 @@ async function SettingsContent() {
     withUser(user, (db) =>
       db.one<{ count: number }>(
         `select count(*)::int as count from public.speech_attempt
-         where user_id = $1 and audio_path is not null and (audio_expires_at is null or audio_expires_at > now())`,
+         where user_id = $1 and audio_path is not null`,
         [user.id],
       ),
     ),

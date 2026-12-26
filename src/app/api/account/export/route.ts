@@ -8,8 +8,8 @@ export async function GET(): Promise<Response> {
   const user = await getCurrentUser();
   if (!user) return fail(401, "unauthorized");
   try {
-    const { filename, bytes } = await buildUserDataExportZip(user);
-    return new Response(bytes as BodyInit, {
+    const { filename, stream } = await buildUserDataExportZip(user);
+    return new Response(stream, {
       headers: {
         ...HEADERS,
         "Content-Type": "application/zip",

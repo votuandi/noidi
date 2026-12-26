@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mock = vi.hoisted(() => ({
   system: vi.fn(), withUser: vi.fn(), systemQuery: vi.fn(), query: vi.fn(), deleteObject: vi.fn(), listObjects: vi.fn(),
@@ -34,10 +34,38 @@ describe("deleteAllUserRecordings", () => {
 });
 
 describe("deleteUserAccount", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it("xóa mọi file trước rồi xóa auth.users đúng người", async () => {
+    mock.listObjects.mockResolvedValueOnce(["u1/b.wav", "u1/orphan.wav"]).mockResolvedValue([]);
     expect(await deleteUserAccount(user)).toEqual({ deletedFiles: 3 });
     expect(mock.systemQuery.mock.calls).toEqual([["delete from auth.users where id = $1", ["u1"]]]);
     expect(mock.deleteObject.mock.invocationCallOrder.at(-1)!).toBeLessThan(mock.systemQuery.mock.invocationCallOrder[0]);
+  });
+
+  it("xóa cả file xuất hiện giữa hai lần liệt kê, sau khi auth.users đã mất", async () => {
+    mock.listObjects.mockResolvedValueOnce(["u1/a.wav"]).mockResolvedValueOnce(["u1/late.wav"]);
+    expect(await deleteUserAccount(user)).toEqual({ deletedFiles: 3 });
+    expect(mock.listObjects).toHaveBeenNthCalledWith(2, "recordings", "u1/");
+    expect(mock.deleteObject).toHaveBeenLastCalledWith("recordings", "u1/late.wav");
+    expect(mock.deleteObject.mock.invocationCallOrder.at(-1)!).toBeGreaterThan(mock.systemQuery.mock.invocationCallOrder[0]);
+  });
+
+  it.each(["liệt kê", "xóa file"])("quét lại lỗi khi %s: vẫn thành công, log không lộ user_id", async (step) => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const failure = Object.assign(new Error("EACCES: '/srv/recordings/u1/late.wav'"), { code: "EACCES" });
+    mock.listObjects.mockResolvedValueOnce([]);
+    if (step === "liệt kê") mock.listObjects.mockRejectedValueOnce(failure);
+    else {
+      mock.listObjects.mockResolvedValueOnce(["u1/late.wav"]);
+      mock.deleteObject.mockImplementation(async (_bucket: string, path: string) => {
+        if (path === "u1/late.wav") throw failure;
+      });
+    }
+    expect(await deleteUserAccount(user)).toEqual({ deletedFiles: 2 });
+    expect(log).toHaveBeenCalledOnce();
+    expect(String(log.mock.calls[0])).toContain("EACCES");
+    expect(String(log.mock.calls[0])).not.toContain("u1");
   });
 
   it.each([["xóa file", "deleteObject"], ["liệt kê kho", "listObjects"]] as const)(

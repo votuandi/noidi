@@ -1,6 +1,7 @@
 import { system } from "../db";
 import { deleteObject } from "../storage/objects";
 import { settleInBatches } from "./batch";
+import { errorCode } from "./errors";
 
 export interface CleanupResult {
   ok: boolean;
@@ -8,17 +9,6 @@ export interface CleanupResult {
   deletedFiles: number;
   clearedRows: number;
   errors: string[];
-}
-
-/** Mã lỗi ngắn để ghi nhật ký. Không dùng nguyên message: lỗi của fs chứa đường dẫn có user_id. */
-function errorCode(error: unknown): string {
-  if (error && typeof error === "object") {
-    const { code, message } = error as { code?: unknown; message?: unknown };
-    if (typeof code === "string") return code;
-    const http = typeof message === "string" ? /HTTP \d{3}/.exec(message) : null;
-    if (http) return http[0];
-  }
-  return "unknown";
 }
 
 function summarizeErrors(errors: readonly unknown[]): string[] {
@@ -47,8 +37,19 @@ async function finishRun(result: CleanupResult): Promise<void> {
   );
 }
 
+/** Mã đăng nhập cũ còn giữ email (kể cả của tài khoản đã xóa). Giới hạn gửi thư chỉ nhìn 1 giờ gần nhất. */
+async function purgeOldEmailTokens(): Promise<string[]> {
+  try {
+    await system((db) => db.query("delete from auth.email_tokens where created_at < now() - interval '1 day'"));
+    return [];
+  } catch (error) {
+    return [`Không dọn được mã đăng nhập cũ (${errorCode(error)})`];
+  }
+}
+
 /**
  * Xóa mọi bản ghi quá hạn của tất cả người học và ghi một dòng recording_cleanup_run.
+ * Dọn kèm mã đăng nhập cũ hơn 1 ngày; lỗi ở bước này không chặn việc xóa bản ghi.
  * Chỉ bỏ audio_path của dòng đã xóa được file; file lỗi giữ nguyên để lần chạy sau thử lại.
  * Không giữ transaction trong lúc gọi kho file.
  */
@@ -58,7 +59,7 @@ export async function cleanupExpiredRecordings(): Promise<CleanupResult> {
   );
   if (!run) throw new Error("Không tạo được nhật ký dọn bản ghi");
 
-  const result: CleanupResult = { ok: true, runId: run.id, deletedFiles: 0, clearedRows: 0, errors: [] };
+  const result: CleanupResult = { ok: true, runId: run.id, deletedFiles: 0, clearedRows: 0, errors: await purgeOldEmailTokens() };
   try {
     const expired = await system((db) =>
       db.query<{ id: string; audio_path: string }>(
@@ -70,7 +71,7 @@ export async function cleanupExpiredRecordings(): Promise<CleanupResult> {
     const outcomes = await settleInBatches(expired, (row) => deleteObject("recordings", row.audio_path));
     const deletedIds = expired.filter((_, i) => outcomes[i].status === "fulfilled").map((row) => row.id);
     result.deletedFiles = deletedIds.length;
-    result.errors = summarizeErrors(outcomes.flatMap((o) => (o.status === "rejected" ? [o.reason] : [])));
+    result.errors.push(...summarizeErrors(outcomes.flatMap((o) => (o.status === "rejected" ? [o.reason] : []))));
     result.ok = result.errors.length === 0;
 
     if (deletedIds.length > 0) {

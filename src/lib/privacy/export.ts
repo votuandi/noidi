@@ -1,6 +1,6 @@
 import { withUser } from "../db";
 import { readObjectBytes } from "../storage/objects";
-import { createZip, type ZipEntry } from "./zip";
+import { createZipStream, type ZipEntry } from "./zip";
 
 export const EXPORT_MAX_RECORDINGS = 50;
 export const EXPORT_MAX_RECORDING_BYTES = 50 * 1024 * 1024;
@@ -22,40 +22,53 @@ const TABLES = [
 
 type Row = Record<string, unknown>;
 
-async function readRecordings(rows: readonly Row[]) {
-  const paths = rows
+/**
+ * Lần lượt đọc từng bản ghi khi tới lượt (mới nhất trước, trong giới hạn), rồi kết thúc bằng data.json
+ * vì phần tóm tắt bản ghi chỉ biết được sau khi đọc xong. File lỗi/mất được đếm, không làm hỏng cả file ZIP.
+ */
+async function* exportEntries(base: Record<string, unknown>, tables: Record<string, Row[]>): AsyncGenerator<ZipEntry> {
+  const paths = tables.speech_attempt
     .filter((row) => typeof row.audio_path === "string")
     .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
     .map((row) => row.audio_path as string);
 
-  const entries: ZipEntry[] = [];
+  const recordings = { included: 0, missing: 0, failed: 0, omittedByLimit: 0 };
   let bytes = 0;
-  let missing = 0;
-  let omitted = 0;
   for (const [index, path] of paths.entries()) {
-    if (entries.length >= EXPORT_MAX_RECORDINGS) {
-      omitted = paths.length - index;
+    if (recordings.included >= EXPORT_MAX_RECORDINGS) {
+      recordings.omittedByLimit = paths.length - index;
       break;
     }
-    const data = await readObjectBytes("recordings", path);
+    let data: Uint8Array | null;
+    try {
+      data = await readObjectBytes("recordings", path);
+    } catch {
+      recordings.failed += 1;
+      continue;
+    }
     if (!data) {
-      missing += 1;
-    } else if (bytes + data.byteLength > EXPORT_MAX_RECORDING_BYTES) {
-      omitted = paths.length - index;
-      break;
-    } else {
-      bytes += data.byteLength;
-      entries.push({ name: `recordings/${path.slice(path.lastIndexOf("/") + 1)}`, data });
+      recordings.missing += 1;
+      continue;
     }
+    if (bytes + data.byteLength > EXPORT_MAX_RECORDING_BYTES) {
+      recordings.omittedByLimit = paths.length - index;
+      break;
+    }
+    bytes += data.byteLength;
+    recordings.included += 1;
+    yield { name: `recordings/${path.slice(path.lastIndexOf("/") + 1)}`, data };
   }
-  return { entries, summary: { included: entries.length, missing, omittedByLimit: omitted } };
+  yield { name: "data.json", data: new TextEncoder().encode(JSON.stringify({ ...base, recordings, tables }, null, 2)) };
 }
 
-/** Gói dữ liệu của người học: data.json + recordings/*.wav (mới nhất trước, trong giới hạn). */
+/**
+ * Gói dữ liệu của người học: recordings/*.wav + data.json, trả dạng luồng để không gom cả file vào bộ nhớ.
+ * Truy vấn DB xong mới trả về, nên lỗi DB vẫn throw trước khi gửi byte nào.
+ */
 export async function buildUserDataExportZip(
   user: { id: string; email: string },
   now = new Date(),
-): Promise<{ filename: string; bytes: Uint8Array }> {
+): Promise<{ filename: string; stream: ReadableStream<Uint8Array> }> {
   const tables = await withUser(user, async (db) => {
     const result: Record<string, Row[]> = {};
     for (const table of TABLES) {
@@ -69,19 +82,7 @@ export async function buildUserDataExportZip(
     return result;
   });
 
-  const recordings = await readRecordings(tables.speech_attempt);
-  const data = {
-    exportedAt: now.toISOString(),
-    account: { id: user.id, email: user.email },
-    recordings: recordings.summary,
-    tables,
-  };
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(now);
-  return {
-    filename: `noidi-data-${day}.zip`,
-    bytes: createZip(
-      [{ name: "data.json", data: new TextEncoder().encode(JSON.stringify(data, null, 2)) }, ...recordings.entries],
-      now,
-    ),
-  };
+  const base = { exportedAt: now.toISOString(), account: { id: user.id, email: user.email } };
+  return { filename: `noidi-data-${day}.zip`, stream: createZipStream(exportEntries(base, tables), now) };
 }

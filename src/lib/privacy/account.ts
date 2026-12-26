@@ -1,6 +1,7 @@
 import { system, withUser } from "../db";
 import { deleteObject, listObjects } from "../storage/objects";
 import { settleInBatches } from "./batch";
+import { errorCode } from "./errors";
 
 type UserRef = { id: string };
 
@@ -40,10 +41,29 @@ export async function deleteAllUserRecordings(user: UserRef): Promise<{ deletedF
   return { deletedFiles: paths.length, clearedRows: cleared.length };
 }
 
-/** Xóa vĩnh viễn tài khoản: file trước, rồi auth.users (mọi bảng của người học cascade theo). */
+/**
+ * Quét lại sau khi auth.users đã mất: lượt chấm chạy xen giữa có thể đã lưu thêm file mà cron không thể thấy (dòng DB
+ * đã cascade). Từ lúc này insert mới lỗi khóa ngoại nên speech-assess tự dọn. Tài khoản đã xóa xong nên không throw.
+ */
+async function sweepLeftoverRecordings(user: UserRef): Promise<number> {
+  try {
+    const outcomes = await settleInBatches(await listObjects("recordings", `${user.id}/`), (path) =>
+      deleteObject("recordings", path));
+    const failed = outcomes.flatMap((outcome) => (outcome.status === "rejected" ? [errorCode(outcome.reason)] : []));
+    if (failed.length > 0) {
+      console.error(`Xóa tài khoản: còn ${failed.length} bản ghi chưa xóa được (${[...new Set(failed)].join(", ")})`);
+    }
+    return outcomes.length - failed.length;
+  } catch (error) {
+    console.error(`Xóa tài khoản: không quét lại được kho bản ghi (${errorCode(error)})`);
+    return 0;
+  }
+}
+
+/** Xóa vĩnh viễn tài khoản: file trước, rồi auth.users (mọi bảng của người học cascade theo), rồi quét file sót. */
 export async function deleteUserAccount(user: UserRef): Promise<{ deletedFiles: number }> {
   const paths = await collectRecordingPaths(user);
   await deleteRecordingFiles(paths);
   await system((db) => db.query("delete from auth.users where id = $1", [user.id]));
-  return { deletedFiles: paths.length };
+  return { deletedFiles: paths.length + (await sweepLeftoverRecordings(user)) };
 }

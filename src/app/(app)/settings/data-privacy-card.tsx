@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CircleCheck, Download, TriangleAlert } from "lucide-react";
@@ -31,14 +31,36 @@ export function DataPrivacyCard({ initialRetentionDays, initialRecordingCount }:
   initialRecordingCount: number;
 }) {
   const router = useRouter();
+  const [refreshing, startRefresh] = useTransition();
   const [days, setDays] = useState(initialRetentionDays);
-  const [deletedAll, setDeletedAll] = useState(false);
+  const [syncedDays, setSyncedDays] = useState(initialRetentionDays);
   const [confirming, setConfirming] = useState<"recordings" | "account" | null>(null);
   const [confirmText, setConfirmText] = useState("");
   const [pending, setPending] = useState<Action | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
-  const recordingCount = deletedAll ? 0 : initialRecordingCount;
-  const busy = pending !== null;
+  const busy = pending !== null || refreshing;
+
+  // Thời hạn có thể vừa đổi ở hộp chọn trong bài học: giá trị mới từ server thay cho lựa chọn cũ trên thẻ.
+  if (syncedDays !== initialRetentionDays) {
+    setSyncedDays(initialRetentionDays);
+    setDays(initialRetentionDays);
+  }
+
+  const refresh = () => startRefresh(() => router.refresh());
+
+  // Next giữ state khi rời trang (<Activity>): quay lại thì lấy số liệu mới, vì nút Back có thể dùng bản đã lưu.
+  const shownBefore = useRef(false);
+  useEffect(() => {
+    if (shownBefore.current) startRefresh(() => router.refresh());
+    shownBefore.current = true;
+  }, [router]);
+
+  // Rời trang thì đóng mọi bước xác nhận đang mở.
+  useLayoutEffect(() => () => {
+    setConfirming(null);
+    setConfirmText("");
+    setFeedback(null);
+  }, []);
 
   const run = async (action: Action, request: () => Promise<boolean>, okText: string, errorText: string) => {
     setPending(action);
@@ -50,14 +72,13 @@ export function DataPrivacyCard({ initialRetentionDays, initialRecordingCount }:
   };
 
   const saveRetention = async () => {
-    // Rút ngắn thời hạn có thể làm bản ghi cũ hết hạn: tải lại số đếm từ server.
-    if (await run("retention", () => saveRetentionDays(days), copy.saved, copy.saveError)) router.refresh();
+    if (await run("retention", () => saveRetentionDays(days), copy.saved, copy.saveError)) refresh();
   };
 
   const deleteRecordings = async () => {
     if (await run("recordings", () => postPrivacy("/api/account/recordings/delete"), copy.deletedAll, copy.deleteAllError)) {
-      setDeletedAll(true);
       setConfirming(null);
+      refresh();
     }
   };
 
@@ -90,7 +111,7 @@ export function DataPrivacyCard({ initialRetentionDays, initialRecordingCount }:
       <div className="flex flex-col gap-3 border-t border-ink/10 pt-6">
         <h3 className="text-base font-semibold text-ink">{copy.recordingsTitle}</h3>
         <p className="text-sm text-ink-soft tabular-nums">
-          {recordingCount > 0 ? copy.recordingsCount(recordingCount) : copy.recordingsEmpty}
+          {initialRecordingCount > 0 ? copy.recordingsCount(initialRecordingCount) : copy.recordingsEmpty}
         </p>
         {confirming === "recordings" ? (
           <div className="flex flex-col gap-4 rounded-2xl border border-ink/10 bg-white p-5">
@@ -104,7 +125,7 @@ export function DataPrivacyCard({ initialRetentionDays, initialRecordingCount }:
           </div>
         ) : (
           <div>
-            <Button tone="outlineInk" disabled={busy || recordingCount === 0} onClick={() => setConfirming("recordings")} className="w-full sm:w-auto">
+            <Button tone="outlineInk" disabled={busy || initialRecordingCount === 0} onClick={() => setConfirming("recordings")} className="w-full sm:w-auto">
               {copy.deleteAll}
             </Button>
           </div>

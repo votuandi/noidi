@@ -233,6 +233,7 @@ export const adminCopy = {
     deletedFiles: "Số file đã xóa",
     status: "Trạng thái",
     statuses: { ok: "Thành công", error: "Có lỗi", running: "Đang chạy", never: "Chưa chạy" },
+    interrupted: "Job bị ngắt giữa chừng, chưa chạy xong.",
   },
   system: "Trên hệ thống",
   statuses: { draft: "Nháp", published: "Đã xuất bản", archived: "Đã gỡ" },

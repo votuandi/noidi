@@ -51,6 +51,7 @@ it.each([7, 30, 90])("lưu %d ngày, giữ thời điểm xác nhận đầu ti�
     ["user-id", retentionDays],
   );
   expect(mock.query).toHaveBeenCalledWith(expect.stringContaining("make_interval(days => $2)"), ["user-id", retentionDays]);
+  expect(mock.query.mock.calls[0][0]).toContain("(audio_expires_at is null or audio_expires_at > now())");
 });
 
 it("0 ngày không đổi hạn của bản ghi đã có", async () => {

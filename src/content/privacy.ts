@@ -10,7 +10,7 @@ export const privacyCopy = {
     metaDescription: "NóiĐi thu thập dữ liệu gì, lưu bản ghi giọng nói bao lâu, gửi cho ai và cách bạn xóa.",
     logoLabel: "NóiĐi, về trang chủ",
     login: "Đăng nhập",
-    back: "Quay lại",
+    back: "Về trang chủ",
     title: "Chính sách riêng tư",
     updated: "Cập nhật: 26/12/2026",
     intro:

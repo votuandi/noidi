@@ -47,3 +47,38 @@ Kiểm tra trực quan và tự động bằng Playwright Chromium trên bản p
 | `/privacy` | Đạt (0 tràn ngang) | Đạt | Đạt | 0 | Đủ 4 mục, nêu rõ Azure/LLM/PostHog/Sentry và Luật 91/2025 + NĐ 356/2025; Footer có link "Chính sách riêng tư" |
 | `/settings` | Đạt (0 tràn ngang) | Đạt | Đạt | 0 | Thẻ "Dữ liệu & quyền riêng tư" đồng nhất hệ token `mist`/`ink`/`azure`/`bad`, nút xóa bản ghi disable khi chưa có file |
 | `/admin/dashboard` | Đạt (0 tràn ngang) | Đạt | Đạt | 0 | Khối "Quyền riêng tư & dọn bản ghi" hiển thị 3 ô: Lần chạy gần nhất, Số file đã xóa, Trạng thái (kèm icon) |
+
+## Sửa theo review vòng 1 · 2026-12-26
+
+| # | Đã sửa |
+| --- | --- |
+| 1 | `account.ts`: sau khi xóa `auth.users` thì liệt kê lại và xóa file sót; lỗi chỉ `console.error` số file + mã lỗi, không làm hỏng việc xóa tài khoản. Có test file xuất hiện giữa hai lần liệt kê. |
+| 2 | `data-privacy-card.tsx`: bỏ `deletedAll`, số đếm lấy từ props; `days` đồng bộ khi props đổi; `router.refresh()` sau khi lưu/xóa và khi thẻ hiện lại; rời trang thì đóng bước xác nhận. Test: `tests/e2e/e07-us04-privacy.spec.ts`. |
+| 3 | `zip.ts` → `createZipStream`, `export.ts` đọc từng WAV khi tới lượt, route trả `ReadableStream`. |
+| 5, 6 | Đếm mọi dòng có `audio_path`; đổi thời hạn không gia hạn bản ghi đã hết hạn. |
+| 7 | Cron xóa `auth.email_tokens` cũ hơn 1 ngày; lỗi bước này không chặn việc xóa bản ghi. |
+| 9 | `recording-cleanup.ts`: `running` quá 10 phút hiển thị là lỗi, kèm lý do. |
+| 11, 12 | Link Footer cao tối thiểu 44 px; nút ở `/privacy` là "Về trang chủ". |
+
+Chưa làm (giao điều phối viên): #4, #8, #10.
+
+### Xác minh
+- `verify.mjs lint types test schema build` — ĐẠT; `verify.mjs db` — ĐẠT (database tạm).
+- Playwright trên bản build ở cổng 8051, database tạm: 2/2 đạt, gồm tình huống rời trang → có bản ghi mới + đổi thời hạn → Back.
+- Export 27 MB trên bản build: `Transfer-Encoding: chunked`, giải nén đạt CRC. **Chưa thử trên Vercel preview.**
+
+### Ruling
+- **Ruling: test tương tác viết bằng Playwright, không phải vitest** — repo không có jsdom/testing-library và cooking cấm thêm thư viện — test này không nằm trong `npm run check`, phải chạy riêng (`npm run e2e`, cần `STORAGE_DRIVER=local`).
+- **Ruling: `data.json` nằm cuối ZIP; bản ghi đọc lỗi được đếm ở `recordings.failed`** — header đã gửi nên không trả 500 được nữa — người học có thể nhận ZIP thiếu bản ghi, xem số đếm mới biết.
+
+
+## Kiểm tra UI (đã chụp lại đúng viewport thật) · 2026-12-26
+
+Kiểm tra lại bằng Playwright Chromium với `browser.newContext({ viewport })` thật ở **375 px**, **768 px**, **1280 px** (đã xác minh `window.innerWidth` và kích thước PNG thực tế bằng `file docs/work/E07-US04/screens/*.png`):
+
+| Màn hình | 375 px | 768 px | 1280 px | Console / Page errors | Ghi chú |
+| --- | --- | --- | --- | --- | --- |
+| `/privacy` | Đạt (`375×2654`, 0 tràn ngang) | Đạt (`768×1846`) | Đạt (`1280×1690`) | 0 | Nút "Về trang chủ", đủ 4 mục, Footer link `min-h-11` |
+| `/settings` | Đạt (`375×2051`, 0 tràn ngang) | Đạt (`768×1976`) | Đạt (`1280×1976`) | 0 | Đã kiểm cả trạng thái có 1 bản ghi (`Xóa toàn bộ bản ghi` bật) và ảnh `settings-delete-confirm-375.png` mở form xác nhận xóa tài khoản |
+| `/admin/dashboard` | Đạt (`375×2520`, 0 tràn ngang) | Đạt (`768×1522`) | Đạt (`1280×1421`) | 0 | Đã kiểm cả trạng thái "Chưa chạy" lẫn trạng thái `Thành công` (4 file đã xóa) |
+| `/lesson/repeat-on-call-b1/learn` (Shadowing) | Đạt (`375×...`, 0 tràn ngang) | Đạt (`768×...`) | Đạt (`1280×...`) | 0 | Hiển thị thẻ "Lưu bản ghi để so sánh tiến bộ" với 4 lựa chọn và link `/privacy` |

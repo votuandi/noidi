@@ -40,6 +40,15 @@ it("thiếu file trên kho không gây 500", async () => {
   expect(Buffer.from(await response.arrayBuffer()).includes("recordings/a.wav")).toBe(false);
 });
 
+it("trả luồng: chưa đọc bản ghi nào trước khi người nhận đọc body", async () => {
+  mock.readObjectBytes.mockResolvedValue(new Uint8Array([1]));
+  const response = await GET();
+  expect(response.headers.has("content-length")).toBe(false);
+  expect(mock.readObjectBytes).not.toHaveBeenCalled();
+  await response.arrayBuffer();
+  expect(mock.readObjectBytes).toHaveBeenCalledOnce();
+});
+
 it("ẩn lỗi DB", async () => {
   mock.withUser.mockRejectedValue(new Error("secret"));
   const response = await GET();
