@@ -16,6 +16,7 @@ import { listeningErrorGroupLabels, progressCopy } from "../../../content/progre
 import type { LearnerProgressData } from "../data";
 import { WEAK_PHONEME_MIN_ATTEMPTS, type PhonemeWeeklyPoint } from "../metrics";
 import { PhonemePracticePanel } from "./phoneme-practice-panel";
+import { DailyGoalCard } from "./daily-goal-card";
 import { WeeklyCharts } from "./weekly-charts";
 
 function TrendBadge({ delta, unit }: { delta: number | null; unit: string }) {
@@ -119,15 +120,18 @@ export function ProgressDashboard({
 
   if (!summary.hasAnyActivity) {
     return (
-      <section className="rounded-3xl bg-mist p-6 sm:p-8">
-        <h2 className="font-display text-2xl font-bold text-ink">{progressCopy.empty.title}</h2>
-        <p className="mt-2 max-w-xl text-base text-ink-soft">{progressCopy.empty.description}</p>
-        <div className="mt-6">
-          <ButtonLink href="/library" tone="blue">
-            {progressCopy.empty.cta}
-          </ButtonLink>
-        </div>
-      </section>
+      <div className="space-y-8">
+        <DailyGoalCard {...summary.overview} />
+        <section className="rounded-3xl bg-mist p-6 sm:p-8">
+          <h2 className="font-display text-2xl font-bold text-ink">{progressCopy.empty.title}</h2>
+          <p className="mt-2 max-w-xl text-base text-ink-soft">{progressCopy.empty.description}</p>
+          <div className="mt-6">
+            <ButtonLink href="/library" tone="blue">
+              {progressCopy.empty.cta}
+            </ButtonLink>
+          </div>
+        </section>
+      </div>
     );
   }
 
@@ -136,6 +140,7 @@ export function ProgressDashboard({
 
   return (
     <div className="space-y-8">
+      <DailyGoalCard {...summary.overview} />
       {/* Hàng 1: 4 thẻ tổng quan tuần */}
       <section aria-label={progressCopy.overview.sectionLabel}>
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">

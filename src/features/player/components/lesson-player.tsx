@@ -8,6 +8,7 @@ import { keyAction, loopRange, nextSpeed, parseSpeed, pressAB, segmentIndexAt, S
 
 import { captionStorageKey, MARKS_STORAGE_KEY, nextCaptionMode, parseCaptionMode, type CaptionMode } from "../captions";
 import { PlayerContext } from "./player-context";
+import { ActivePlaybackTracker } from "../../habits/activity";
 import { Captions } from "./captions";
 
 export const HIDE_VIDEO_STORAGE_KEY = "noidi.player.hideVideo";
@@ -15,12 +16,13 @@ export function parseHideVideo(raw: string | null): boolean {
   return raw === "1";
 }
 
-export function LessonPlayer({ lesson, initialMs = 0, onPosition, captionScope = "listen", defaultCaptionMode = "en", persistCaptions = true, showLoops = true, initialVideoHidden = false, onReachedEnd, onCaptionsChange, children }: {
+export function LessonPlayer({ lesson, onActivePlaySeconds, initialMs = 0, onPosition, captionScope = "listen", defaultCaptionMode = "en", persistCaptions = true, showLoops = true, initialVideoHidden = false, onReachedEnd, onCaptionsChange, children }: {
   lesson: Pick<PlayerLesson, "audioUrl" | "videoUrl" | "durationMs" | "segments" | "annotated">;
   initialMs?: number;
   persistCaptions?: boolean; showLoops?: boolean; initialVideoHidden?: boolean; onReachedEnd?: () => void; onCaptionsChange?: (mode: CaptionMode) => void;
   captionScope?: string; defaultCaptionMode?: CaptionMode; children?: ReactNode;
   /** flush = true khi rời trang/ẩn tab/unmount: người nhận phải gửi ngay. */
+  onActivePlaySeconds?: (seconds: number, flush: boolean) => void;
   onPosition?: (ms: number, flush: boolean) => void;
 }) {
   const hasVideo = Boolean(lesson.videoUrl);
@@ -171,6 +173,37 @@ export function LessonPlayer({ lesson, initialMs = 0, onPosition, captionScope =
     node.addEventListener("timeupdate", onTime);
     return () => node.removeEventListener("timeupdate", onTime);
   }, [hasVideo]);
+  const playback = useRef(new ActivePlaybackTracker());
+  useEffect(() => {
+    const node = media.current;
+    if (!playing || !node || !onActivePlaySeconds) return;
+    const tracker = playback.current;
+    function flush() {
+      const seconds = tracker.flush(performance.now());
+      if (seconds) onActivePlaySeconds?.(seconds, true);
+    }
+    function sample() {
+      if (!node || node.paused || node.ended || node.seeking || node.readyState < 3) return;
+      const seconds = tracker.onPlayingTick(performance.now());
+      if (seconds) onActivePlaySeconds?.(seconds, false);
+    }
+    const hidden = () => { if (document.hidden) flush(); };
+    sample();
+    const timer = setInterval(sample, 1000);
+    const stops = ["pause", "ended", "waiting", "seeking"];
+    for (const event of stops) node.addEventListener(event, flush);
+    node.addEventListener("playing", sample);
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      clearInterval(timer);
+      for (const event of stops) node.removeEventListener(event, flush);
+      node.removeEventListener("playing", sample);
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", hidden);
+      flush();
+    };
+  }, [playing, onActivePlaySeconds, hasVideo]);
   const reportPosition = useEffectEvent(notify);
   const flushPosition = useEffectEvent(() => { if (touched.current) onPosition?.(Math.round(current.current), true); });
   useEffect(() => {

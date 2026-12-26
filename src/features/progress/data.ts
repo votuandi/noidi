@@ -162,7 +162,7 @@ async function fetchProgressBundleWithDb(
     db.query<ProgressDailyActivityRow>(
       `select date::text as date, minutes, sentences_shadowed, lessons_done, commute_minutes
        from public.daily_activity
-       where user_id = $1 and date >= current_date - 90
+       where user_id = $1 and date >= current_date - 400
        order by date desc`,
       [userId],
     ),

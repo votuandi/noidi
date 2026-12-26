@@ -1,4 +1,14 @@
 export const adminCopy = {
+  reminders: {
+    heading: "Nhắc học hôm nay",
+    count: "Nhắc đã gửi hôm nay",
+    breakdown: (push: number, email: number) => `Đẩy: ${push} · Email: ${email}`,
+    test: "Kiểm tra kênh nhắc",
+    description: (email: string) => `Chỉ gửi tới tài khoản admin đang đăng nhập (${email}) để kiểm tra đẩy PWA và email.`,
+    send: "Gửi nhắc thử", sending: "Đang gửi…", error: "Gửi nhắc thử thất bại. Vui lòng thử lại.",
+    push: "Đẩy", email: "Email", lesson: "Bài gợi ý", none: "Chưa có bài",
+    labels: { sent: "Đã gửi", failed: "Gửi thất bại", no_subscription: "Chưa đăng ký thiết bị", not_configured: "Chưa cấu hình" },
+  },
   review: {
     metadataTitle: "Kiểm duyệt bài · Quản trị · NóiĐi",
     groupLabel: "Nhóm bài", filterLabel: "Lọc theo trạng thái", all: "Tất cả",

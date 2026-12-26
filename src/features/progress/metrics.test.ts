@@ -18,16 +18,21 @@ describe("getMondayDateString", () => {
 describe("computeStreakDays", () => {
   it("đếm chuỗi liên tiếp kết thúc ở hôm nay", () => {
     expect(
-      computeStreakDays(["2026-12-26", "2026-12-25", "2026-12-24", "2026-12-22"], "2026-12-26"),
-    ).toBe(3);
+      computeStreakDays(
+        ["2026-12-26", "2026-12-25", "2026-12-24", "2026-12-22"],
+        "2026-12-26",
+      ),
+    ).toBe(4);
   });
 
   it("giữ nguyên chuỗi nếu hôm nay chưa học nhưng hôm qua có học", () => {
-    expect(computeStreakDays(["2026-12-25", "2026-12-24"], "2026-12-26")).toBe(2);
+    expect(computeStreakDays(["2026-12-25", "2026-12-24"], "2026-12-26")).toBe(
+      2,
+    );
   });
 
   it("trả về 0 khi nghỉ từ 2 ngày trở lên hoặc dữ liệu rỗng", () => {
-    expect(computeStreakDays(["2026-12-24"], "2026-12-26")).toBe(0);
+    expect(computeStreakDays(["2026-12-23"], "2026-12-26")).toBe(0);
     expect(computeStreakDays([], "2026-12-26")).toBe(0);
   });
 });
@@ -229,5 +234,34 @@ describe("computeProgressSummary", () => {
     ]);
     expect(summary.topListeningErrors[0].totalErrors).toBe(4);
     expect(summary.topListeningErrors[0].accuracyRate).toBe(50);
+  });
+});
+
+it("nghỉ Chủ nhật và thứ Hai thuộc hai tuần", () => {
+  expect(computeStreakDays(["2026-12-26", "2026-12-29"], "2026-12-29")).toBe(2);
+});
+it.each([14, 15])("chỉ tăng chuỗi khi đủ phút (%i)", (minutes) => {
+  const { overview } = computeProgressSummary({
+    now: new Date("2026-12-26T05:00Z"),
+    lessonsDoneTotal: 0,
+    dailyActivities: [
+      {
+        date: "2026-12-24",
+        minutes: 15,
+        sentences_shadowed: 0,
+        lessons_done: 0,
+      },
+      { date: "2026-12-26", minutes, sentences_shadowed: 2, lessons_done: 0 },
+    ],
+    listeningResults: [],
+    speechAttempts: [],
+    testAttempts: [],
+    phonemeStats: [],
+  });
+  expect(overview).toMatchObject({
+    todayMinutes: minutes,
+    todayGoalMet: minutes === 15,
+    streakDays: minutes === 15 ? 2 : 1,
+    restDayUsedThisWeek: true,
   });
 });
