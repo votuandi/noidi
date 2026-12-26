@@ -37,9 +37,9 @@ npx playwright test tests/e2e/e07-us02-vocab-notebook.spec.ts
 ### Trước khi merge
 
 - [x] Đã kiểm tra UI cục bộ 375/768/1280 px
-- [ ] Review đạt (PR đã bỏ nháp) — không merge PR nháp
-- [ ] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
+- [x] Review đạt (PR đã bỏ nháp) — không merge PR nháp
+- [x] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
 
 ### Review
 
-Đang chờ review Pha 5.
+`approved` ở vòng 1 (Antigravity review chéo mã nguồn do Codex viết; 0 blocker, 0 major). Chi tiết xem `docs/work/E07-US02/review.md` và bình luận review bên dưới.
