@@ -2,12 +2,16 @@ import { playerCopy } from "@/content/player";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { adminCopy, formatAdminDate } from "@/content/admin";
+import { placementCopy } from "@/content/placement";
+import { requireAdmin } from "@/lib/auth/session";
 import { getSystemLesson } from "@/features/admin/data";
+import { listAdminPlacementItems } from "@/features/placement/data";
 import { LICENSES, SOURCES, formatDurationMs, parseStatusFilter, publishBlockers } from "@/features/admin/review";
 import { AdminPage } from "@/features/admin/components/admin-page";
 import { ButtonLink } from "@/features/admin/components/button-link";
 import { LessonSection } from "@/features/admin/components/lesson-header";
 import { LessonStatusBadge } from "@/features/admin/components/lesson-status-badge";
+import { PlacementMarker } from "@/features/admin/components/placement-marker";
 import { ReviewForm } from "@/features/admin/components/review-form";
 import { StateNotice } from "@/features/admin/components/state-notice";
 import { StatusActions } from "@/features/admin/components/status-actions";
@@ -17,7 +21,11 @@ export const metadata = { title: copy.metadataTitle };
 
 async function SystemLesson({ params }: Pick<PageProps<"/admin/lessons/system/[slug]">, "params">) {
   const { slug } = await params;
-  const result = await getSystemLesson(slug);
+  const admin = await requireAdmin(`/admin/lessons/system/${slug}`);
+  const [result, placementItems] = await Promise.all([
+    getSystemLesson(slug),
+    listAdminPlacementItems(admin).catch(() => []),
+  ]);
   if (result.kind === "not-found") notFound();
   if (result.kind === "error") return <AdminPage title={slug} breadcrumb={[{ label: adminCopy.admin, href: "/admin/dashboard" }, { label: adminCopy.lessons, href: "/admin/lessons?group=system" }]}>
     <StateNotice tone="error" action={<ButtonLink tone="mist" href={`/admin/lessons/system/${slug}`}>{adminCopy.reload}</ButtonLink>}>{adminCopy.databaseError}</StateNotice>
@@ -101,6 +109,17 @@ async function SystemLesson({ params }: Pick<PageProps<"/admin/lessons/system/[s
         </div>
         <StatusActions lessonId={lesson.id} version={lesson.version} slug={lesson.slug} status={lesson.status} blockers={blockers} publishedVersion={publishedVersion} />
       </div>
+    </LessonSection>
+    <LessonSection title={placementCopy.admin.markerTitle}>
+      <PlacementMarker
+        lessonId={lesson.id}
+        segments={(transcript ?? []).map((line) => ({
+          id: line.id,
+          speaker: line.speaker,
+          text: line.text,
+        }))}
+        allPlacementItems={placementItems}
+      />
     </LessonSection>
     <LessonSection title={copy.transcript}>
       {transcript ? <ol className="flex flex-col gap-4">{transcript.map((line) => <li key={line.id}>
