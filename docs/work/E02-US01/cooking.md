@@ -1,6 +1,6 @@
 ---
 id: E02-US01
-status: approved
+status: implemented
 implementer: codex
 updated: 2026-12-26
 ---
@@ -236,7 +236,7 @@ Wireframe 375 px:
 
 ### Bước 1 — Migration DB, pgTAP và kiểu DB
 
-- [ ] Xong
+- [x] Xong
 - **File:** `db/migrations/20261226190000_placement_onboarding.sql` (tạo), `db/tests/25_placement_onboarding.test.sql` (tạo), `src/lib/db/types.ts` (sửa)
 - **Làm gì:** Tạo migration đúng mục 4. Viết pgTAP test kiểm: (1) admin tạo/sửa/xóa được `placement_item`, learner không INSERT/UPDATE/DELETE được `placement_item`, learner chỉ SELECT được `placement_item` thuộc bài `published`; (2) learner A không đọc/sửa/xóa được `placement_attempt` của learner B, admin đọc được `placement_attempt`; (3) `profile.onboarding_completed_at` và `profile.onboarding_fit_feedback` nhận giá trị hợp lệ và từ chối giá trị ngoài enum. Cập nhật `src/lib/db/types.ts` cho `profile`, `placement_item`, `placement_attempt`.
 - **Kiểm tra xong bước:** `node scripts/agents/verify.mjs types` → 0 lỗi.
@@ -244,7 +244,7 @@ Wireframe 375 px:
 
 ### Bước 2 — Copy và logic thuần `src/features/placement/`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/content/placement.ts` (tạo), `src/features/placement/config.ts` (tạo), `src/features/placement/scoring.ts` (tạo), `src/features/placement/scoring.test.ts` (tạo)
 - **Tạo ra:**
   - `PLACEMENT_BANDS = ["A2", "A2+", "B1", "B1+", "B2", "B2+"] as const`
@@ -261,7 +261,7 @@ Wireframe 375 px:
 
 ### Bước 3 — DAL `src/features/placement/data.ts`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/placement/data.ts` (tạo), `src/features/placement/data.test.ts` (tạo)
 - **Làm gì:** Các hàm `server-only` dùng `withUser`:
   - `listAdminPlacementItems(admin)`: lấy đủ 6 band ghép với `lesson` (`title`, `slug`, `status`, `version`) và trích đoạn text từ `lesson_content`.
@@ -273,7 +273,7 @@ Wireframe 375 px:
 
 ### Bước 4 — Admin CMS (`/admin/placement` và `/admin/lessons/system/[slug]`)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/content/admin.ts` (sửa), `src/features/admin/nav.ts` (sửa), `src/app/admin/placement/actions.ts` (tạo), `src/app/admin/placement/actions.test.ts` (tạo), `src/features/admin/components/placement-overview.tsx` (tạo), `src/app/admin/placement/page.tsx` (tạo), `src/features/admin/components/placement-marker.tsx` (tạo), `src/app/admin/lessons/system/[slug]/page.tsx` (sửa)
 - **Skill:** `vercel-react-best-practices`: `async-parallel`, `server-auth-actions`
 - **Làm gì:**
@@ -285,7 +285,7 @@ Wireframe 375 px:
 
 ### Bước 5 — Learner API routes (`/api/placement/*`)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/api/placement/start/route.ts`, `answer/route.ts`, `speak/route.ts`, `complete/route.ts`, `feedback/route.ts`, `routes.test.ts` (tạo)
 - **Làm gì:**
   - Mọi route kiểm Origin (`resolveAppOrigin`), `getCurrentUser()`, trả header `Cache-Control: no-store`.
@@ -298,7 +298,7 @@ Wireframe 375 px:
 
 ### Bước 6 — Learner UI (`/onboarding` và thẻ mời trên `/library`)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/placement/components/clip-player.tsx` (tạo), `src/features/placement/components/onboarding-flow.tsx` (tạo), `src/app/(app)/onboarding/page.tsx` (tạo), `src/app/(app)/library/page.tsx` (sửa)
 - **Skill:** `vercel-react-best-practices`: `async-parallel`, `rerender-functional-setstate`; `apple-design`: phản hồi tức thì, tôn trọng `useReducedMotion`
 - **Làm gì:**
@@ -310,7 +310,7 @@ Wireframe 375 px:
 
 ### Bước 7 — Cài đặt trình độ & mục tiêu (`/settings`)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/(app)/settings/actions.ts` (sửa), `src/app/(app)/settings/actions.test.ts` (sửa), `src/app/(app)/settings/profile-settings-card.tsx` (tạo), `src/app/(app)/settings/page.tsx` (sửa)
 - **Làm gì:**
   - Thêm `updateLearningProfileAction(input: { listenLevel, speakLevel, goal })`: kiểm `requireUser("/settings")`, validate `listenLevel` & `speakLevel` thuộc `A2|B1|B2`, `goal` thuộc 4 mục tiêu hoặc `null`, upsert `public.profile`, `revalidatePath("/settings")` và `revalidatePath("/library")`.
