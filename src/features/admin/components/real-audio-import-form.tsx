@@ -33,6 +33,7 @@ export function RealAudioImportForm({
   const [speakerName, setSpeakerName] = useState("");
   const [provider, setProvider] = useState<"whisperx" | "fake">("whisperx");
   const [audioFile, setAudioFile] = useState<File | null>(null);
+  const [videoFile, setVideoFile] = useState<File | null>(null);
   const [consentFile, setConsentFile] = useState<File | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,8 +45,8 @@ export function RealAudioImportForm({
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
-    if (!audioFile) {
-      setError("Vui lòng chọn file audio WAV.");
+    if (!audioFile && !videoFile) {
+      setError("Vui lòng chọn ít nhất file audio WAV hoặc file video.");
       return;
     }
     if (!consentFile) {
@@ -56,7 +57,8 @@ export function RealAudioImportForm({
     formData.set("mode", mode);
     formData.set("speakerName", speakerName.trim());
     formData.set("provider", provider);
-    formData.set("audio", audioFile);
+    if (audioFile) formData.set("audio", audioFile);
+    if (videoFile) formData.set("video", videoFile);
     formData.set("consent", consentFile);
     if (mode === "script") {
       formData.set("existingSlug", existingSlug);
@@ -267,16 +269,34 @@ export function RealAudioImportForm({
       <div className="flex flex-col gap-4 rounded-2xl bg-mist p-5">
         <div>
           <label htmlFor="recorded-wav" className="text-sm font-semibold text-ink">
-            {copy.wavLabel}*
+            {copy.wavLabel}
+            {videoFile ? (
+              <span className="ml-1 font-normal text-ink-soft">{copy.wavOptionalHint}</span>
+            ) : (
+              "*"
+            )}
           </label>
           <input
             id="recorded-wav"
             type="file"
             accept=".wav,audio/wav"
-            required
+            required={!videoFile}
             onChange={(e) => setAudioFile(e.target.files?.[0] ?? null)}
             className="mt-1.5 block min-h-11 w-full rounded-xl border border-ink/20 bg-white px-3 py-2 text-sm text-ink"
           />
+        </div>
+        <div>
+          <label htmlFor="recorded-video" className="text-sm font-semibold text-ink">
+            {copy.videoLabel}
+          </label>
+          <input
+            id="recorded-video"
+            type="file"
+            accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm,.mkv"
+            onChange={(e) => setVideoFile(e.target.files?.[0] ?? null)}
+            className="mt-1.5 block min-h-11 w-full rounded-xl border border-ink/20 bg-white px-3 py-2 text-sm text-ink"
+          />
+          <p className="mt-1 text-xs text-ink-soft">{copy.videoHint}</p>
         </div>
         <div>
           <label htmlFor="recorded-consent" className="text-sm font-semibold text-ink">

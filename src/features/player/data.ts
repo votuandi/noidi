@@ -137,7 +137,7 @@ export async function getLearnLesson(userId: string, slug: string): Promise<Lear
       getActiveSpeechThresholds(),
       withUser({ id: userId }, async db => {
         const [lesson, progress, profile] = await Promise.all([
-          db.one<{ id: string; version: number; slug: string; title: string; duration_ms: number; media: { audio?: unknown } }>(
+          db.one<{ id: string; version: number; slug: string; title: string; duration_ms: number; media: { audio?: unknown; video?: unknown } }>(
             "select id, coalesce(published_version, version) as version, slug, title, duration_ms, media from public.lesson where slug = $1 and status = 'published'",
             [slug],
           ),
@@ -183,7 +183,7 @@ export async function getLearnLesson(userId: string, slug: string): Promise<Lear
           shadowTextPassedRow,
           shadowFullRows,
         ] = await Promise.all([
-          db.one<{ payload: unknown; media: { audio?: unknown } }>(
+          db.one<{ payload: unknown; media: { audio?: unknown; video?: unknown } }>(
             "select c.payload, coalesce(c.media, l.media) as media from public.lesson_content c join public.lesson l on l.id = c.lesson_id where c.lesson_id = $1 and c.version = $2",
             [lesson.id, version],
           ),
@@ -263,6 +263,14 @@ export async function getLearnLesson(userId: string, slug: string): Promise<Lear
           audioUrl = lessonMediaUrl(content!.media.audio as string);
         } catch {
           return { kind: "not-found" as const };
+        }
+        let videoUrl: string | null = null;
+        if (typeof content?.media?.video === "string" && content.media.video.trim()) {
+          try {
+            videoUrl = lessonMediaUrl(content.media.video);
+          } catch {
+            videoUrl = null;
+          }
         }
 
         const previousSpeechScores: Record<string, number> = {};
@@ -350,6 +358,7 @@ export async function getLearnLesson(userId: string, slug: string): Promise<Lear
             title: lesson.title,
             durationMs: lesson.duration_ms,
             audioUrl,
+            videoUrl,
             ...segments,
           },
           positionMs: progress?.position_ms ?? 0,
