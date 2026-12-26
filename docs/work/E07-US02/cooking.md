@@ -3,6 +3,7 @@ id: E07-US02
 status: implemented
 implementer: codex
 updated: 2026-12-26
+pr: https://github.com/votuandi/noidi/pull/52
 ---
 
 # Cooking · E07-US02 · Sổ từ và ôn tập ngắt quãng
