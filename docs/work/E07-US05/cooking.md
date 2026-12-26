@@ -1,6 +1,6 @@
 ---
 id: E07-US05
-status: approved
+status: implemented
 implementer: codex
 updated: 2026-12-26
 ---
@@ -193,7 +193,7 @@ Wireframe (375 px):
 
 ### Bước 1 — Migration và pgTAP cho `admin_account_deletion_log`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `db/migrations/20261226163000_admin_account_deletion_log.sql` (tạo), `db/tests/23_admin_account_deletion_log.test.sql` (tạo)
 - **Làm gì:**
   - Tạo migration đúng SQL ở mục 4.
@@ -203,7 +203,7 @@ Wireframe (375 px):
 
 ### Bước 2 — Hàm thuần tính chỉ số beta, lọc và sắp xếp người học
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/admin/learners-metrics.ts` (tạo), `src/features/admin/learners-metrics.test.ts` (tạo)
 - **Tạo ra:** `maskEmailForAudit`, `normalizeEmailConfirm`, `isInactiveForDays`, `computeBetaMetrics`, `filterAndSortLearners`, `formatVnDateString`, cùng các type ở mục 4.
 - **Làm gì:**
@@ -219,7 +219,7 @@ Wireframe (375 px):
 
 ### Bước 3 — DAL server-only cho người học và chỉ số beta
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/admin/learners.ts` (tạo), `src/features/admin/learners.test.ts` (tạo)
 - **Dùng:** `requireAdmin` (`src/lib/auth/session.ts`), `system`, `withUser` (`src/lib/db`), `fetchProgressSummaryWithDb` (`src/features/progress/data.ts`), `isUuid` (`src/lib/scoring/score-reports.ts`), hàm từ Bước 2.
 - **Tạo ra:**
@@ -240,7 +240,7 @@ Wireframe (375 px):
 
 ### Bước 4 — Cập nhật copy admin và menu trái
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/content/admin.ts` (sửa), `src/features/admin/nav.ts` (sửa)
 - **Làm gì:**
   - Trong `src/content/admin.ts`: thêm `learnersNav` (hoặc tái dùng `learners: "Người học"` đã có sẵn ở `adminCopy.learners` — kiểm tra trước khi sửa để không trùng khóa!), thêm khối `betaMetrics` và `learnersPage` chứa toàn bộ chuỗi tiếng Việt ở mục 6.
@@ -249,7 +249,7 @@ Wireframe (375 px):
 
 ### Bước 5 — Bổ sung 3 ô chỉ số beta lên `/admin/dashboard`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/admin/dashboard/page.tsx` (sửa)
 - **Dùng:** `getAdminBetaMetrics` từ `src/features/admin/learners.ts`.
 - **Làm gì:**
@@ -261,7 +261,7 @@ Wireframe (375 px):
 
 ### Bước 6 — Trang danh sách người học `/admin/learners`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/admin/components/learners-table-client.tsx` (tạo), `src/app/admin/learners/page.tsx` (tạo)
 - **Dùng:** `listAdminLearners`, `listAdminAccountDeletionLogs` (`src/features/admin/learners.ts`), `filterAndSortLearners` (`src/features/admin/learners-metrics.ts`), `AdminPage`, `StateNotice`, `formatAdminDate`.
 - **Làm gì:**
@@ -273,7 +273,7 @@ Wireframe (375 px):
 
 ### Bước 7 — Server action xóa tài khoản từ admin + unit test
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/admin/learners/[id]/actions.ts` (tạo), `src/app/admin/learners/[id]/actions.test.ts` (tạo)
 - **Dùng:** `requireAdmin`, `system`, `deleteUserAccount` (`src/lib/privacy/account.ts`), `isUuid`, `maskEmailForAudit`, `normalizeEmailConfirm`, `revalidatePath`.
 - **Làm gì:**
@@ -294,7 +294,7 @@ Wireframe (375 px):
 
 ### Bước 8 — Trang chi tiết người học `/admin/learners/[id]` và `DeleteLearnerCard`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/admin/components/delete-learner-card.tsx` (tạo), `src/app/admin/learners/[id]/page.tsx` (tạo)
 - **Dùng:** `getAdminLearnerDetail`, `WeeklyCharts` (`src/features/progress/components/weekly-charts.tsx`), `listeningErrorGroupLabels` (`src/content/progress.ts`), `deleteLearnerAccountAction`, `AdminPage`, `StateNotice`, `Button`, `formatAdminDate`.
 - **Làm gì:**
