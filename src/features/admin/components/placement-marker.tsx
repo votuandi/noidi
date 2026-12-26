@@ -129,7 +129,7 @@ export function PlacementMarker({
             {lessonItems.map((item) => (
               <li
                 key={item.band}
-                className="inline-flex items-center gap-2 rounded-full bg-mist px-3.5 py-1.5 text-sm font-semibold text-ink"
+                className="inline-flex items-center gap-1 rounded-full bg-mist py-0.5 pr-1 pl-3.5 text-sm font-semibold text-ink"
               >
                 <span>
                   {item.band} · {item.segmentId}
@@ -139,9 +139,9 @@ export function PlacementMarker({
                   onClick={() => handleRemoveBand(item.band)}
                   disabled={isPending}
                   aria-label={`${copy.removeButton} ${item.band}`}
-                  className="inline-flex size-6 items-center justify-center rounded-full text-ink-soft hover:bg-ink/10 hover:text-ink disabled:opacity-50"
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-ink-soft hover:bg-ink/10 hover:text-ink disabled:opacity-50"
                 >
-                  <X className="size-3.5" aria-hidden />
+                  <X className="size-4" aria-hidden />
                 </button>
               </li>
             ))}

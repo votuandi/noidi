@@ -224,14 +224,17 @@ export async function POST(request: Request): Promise<Response> {
   };
 
   const completedCount = await withUser(user, async (db) => {
-    const row = await db.one<{ speaking_results: unknown }>(
-      `select speaking_results
+    const row = await db.one<{ speaking_results: unknown; completed_at: string | null }>(
+      `select speaking_results, completed_at
        from public.placement_attempt
        where id = $1 and user_id = $2
        for update`,
       [attempt.id, user.id],
     );
     const existing = parseSpeakingResults(row?.speaking_results);
+    if (!row || row.completed_at) {
+      return existing.length;
+    }
     const next = [
       ...existing.filter((item) => item.sentenceIndex !== sentenceIndex),
       entry,
@@ -240,7 +243,7 @@ export async function POST(request: Request): Promise<Response> {
     await db.query(
       `update public.placement_attempt
        set speaking_results = $1::jsonb
-       where id = $2 and user_id = $3`,
+       where id = $2 and user_id = $3 and completed_at is null`,
       [JSON.stringify(next), attempt.id, user.id],
     );
 

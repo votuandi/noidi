@@ -64,3 +64,14 @@
   - `/onboarding` Bước 3 (kiểm tra nghe thích ứng + dừng sớm sau 2 đoạn sai liên tiếp): ĐẠT 375 / 768 / 1280 px.
   - `/onboarding` Bước 5 (kết quả trình độ nghe/nói + bài gợi ý + phản hồi "Vừa sức"): ĐẠT 375 / 768 / 1280 px.
   - `/settings` (thẻ **Trình độ và mục tiêu**, sửa sang B2 + Thuyết trình và giữ sau reload): ĐẠT 375 / 768 / 1280 px.
+
+
+## Sửa sau review vòng 1 (`ab881bd`)
+
+- **#1 (major, đã sửa):** `ClipPlayer` bổ sung `onLoadedMetadata` seek về `startSec` và kiểm tra lại sau `await audio.play()` + trong `handleTimeUpdate` khi `audio.currentTime < startSec - 0.1`.
+- **#2 (major, đã sửa):** `OnboardingFlow` khóa nút bằng `startingRef` + `busy` trong lúc `await rec.start()`, và kiểm `mountedRef` sau `await` để gọi `rec.cancel()` nếu component đã unmount.
+- **#3 (minor, phản biện giữ nguyên):** Không thêm `profile_goal_check` trên `public.profile.goal` vì test nền sẵn có `db/tests/02_user_data.test.sql` ghi giá trị `goal` cũ và fail nếu thêm constraint này; `placement_attempt.goal` và các server action/route của E02-US01 vẫn kiểm tra chặt 4 mục tiêu hợp lệ.
+- **#4 (minor, đã sửa):** `/api/placement/complete` từ chối 400 nếu `completed_at` đã khác `null` và kèm `and completed_at is null` khi update; `/api/placement/speak` kiểm `completed_at` trong `for update` và kèm `and completed_at is null`.
+- **#5 (minor, đã sửa):** Nút cuối thẻ band trên `/admin/placement` đổi thành `"Sửa đoạn"` để không lặp lại tiêu đề bài học.
+- **#6 (minor, đã sửa):** Nút gỡ chip band trên `PlacementMarker` tăng lên `min-h-11 min-w-11` (44×44 px).
+- **#7 (nit, đã sửa):** Bỏ cột `onboarding_completed_at` không dùng khỏi câu `select` ở `src/app/(app)/settings/page.tsx`.

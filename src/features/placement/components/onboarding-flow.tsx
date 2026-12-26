@@ -96,6 +96,8 @@ export function OnboardingFlow({
   const [speakingScores, setSpeakingScores] = useState<Record<number, number>>({});
   const [micSupported, setMicSupported] = useState(true);
   const recorderRef = useRef<WavRecorder | null>(null);
+  const mountedRef = useRef(true);
+  const startingRef = useRef(false);
 
   // Step 5 state
   const [result, setResult] = useState<CompleteResult | null>(null);
@@ -106,6 +108,7 @@ export function OnboardingFlow({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    mountedRef.current = true;
     const id = window.setTimeout(() => {
       try {
         const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -122,6 +125,7 @@ export function OnboardingFlow({
       }
     }, 0);
     return () => {
+      mountedRef.current = false;
       window.clearTimeout(id);
       recorderRef.current?.cancel();
     };
@@ -259,14 +263,29 @@ export function OnboardingFlow({
       return;
     }
 
+    if (startingRef.current || busy) return;
+    startingRef.current = true;
+    setBusy(true);
     try {
       const rec = createWavRecorder();
       recorderRef.current = rec;
       await rec.start();
+      if (!mountedRef.current) {
+        rec.cancel();
+        return;
+      }
       setIsRecording(true);
     } catch {
-      setIsRecording(false);
-      setError(copy.micUnsupported);
+      recorderRef.current = null;
+      if (mountedRef.current) {
+        setIsRecording(false);
+        setError(copy.micUnsupported);
+      }
+    } finally {
+      startingRef.current = false;
+      if (mountedRef.current) {
+        setBusy(false);
+      }
     }
   }
 

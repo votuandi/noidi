@@ -110,9 +110,10 @@ export async function POST(request: Request): Promise<Response> {
       listening_results: unknown;
       speaking_results: unknown;
       stopped_early: boolean;
+      completed_at: string | null;
     }>(
       `select id, goal, daily_minutes, reminder_time, reminder_enabled, timezone,
-              listening_results, speaking_results, stopped_early
+              listening_results, speaking_results, stopped_early, completed_at
        from public.placement_attempt
        where id = $1 and user_id = $2`,
       [body.attemptId, user.id],
@@ -123,6 +124,13 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json(
       { error: "Không tìm thấy phiên xếp trình độ." },
       { status: 404, headers: HEADERS },
+    );
+  }
+
+  if (attempt.completed_at) {
+    return Response.json(
+      { error: "Phiên xếp trình độ đã hoàn tất." },
+      { status: 400, headers: HEADERS },
     );
   }
 
@@ -160,7 +168,7 @@ export async function POST(request: Request): Promise<Response> {
            skipped_speaking = $4,
            recommended_lesson_slug = $5,
            completed_at = now()
-       where id = $6 and user_id = $7`,
+       where id = $6 and user_id = $7 and completed_at is null`,
       [
         highestBand,
         listenLevel,

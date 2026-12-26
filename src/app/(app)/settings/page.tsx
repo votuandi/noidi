@@ -27,7 +27,6 @@ async function SettingsContent() {
           | "listen_level"
           | "speak_level"
           | "goal"
-          | "onboarding_completed_at"
           | "daily_minutes"
           | "timezone"
           | "reminder_enabled"
@@ -36,7 +35,7 @@ async function SettingsContent() {
           | "recording_retention_days"
         >
       >(
-        `select listen_level, speak_level, goal, onboarding_completed_at,
+        `select listen_level, speak_level, goal,
                 daily_minutes, timezone, reminder_time, reminder_enabled,
                 shadow_blind_require_pass, recording_retention_days
          from public.profile

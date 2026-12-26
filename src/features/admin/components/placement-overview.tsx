@@ -150,7 +150,7 @@ export function PlacementOverview({
                       tone="mist"
                       href={`/admin/lessons/system/${item.lessonSlug}`}
                     >
-                      {item.lessonTitle}
+                      Sửa đoạn
                     </ButtonLink>
                     <Button
                       tone="outlineInk"

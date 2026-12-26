@@ -295,7 +295,7 @@ describe("placement API routes", () => {
       )
       .mockImplementationOnce(async (_u, fn: (db: Db) => Promise<unknown>) =>
         fn({
-          one: vi.fn().mockResolvedValue({ speaking_results: [] }),
+          one: vi.fn().mockResolvedValue({ speaking_results: [], completed_at: null }),
           query: vi.fn().mockResolvedValue([]),
         } as unknown as Db),
       );

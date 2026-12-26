@@ -40,9 +40,23 @@ export function ClipPlayer({
     };
   }, []);
 
+  function handleLoadedMetadata() {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (audio.currentTime < startSec - 0.1 || audio.currentTime >= endSec) {
+      audio.currentTime = startSec;
+      setElapsedMs(0);
+    }
+  }
+
   function handleTimeUpdate() {
     const audio = audioRef.current;
     if (!audio) return;
+    if (audio.currentTime < startSec - 0.1) {
+      audio.currentTime = startSec;
+      setElapsedMs(0);
+      return;
+    }
     if (audio.currentTime >= endSec) {
       audio.pause();
       audio.currentTime = startSec;
@@ -65,11 +79,16 @@ export function ClipPlayer({
     }
 
     try {
-      if (audio.currentTime < startSec || audio.currentTime >= endSec - 0.05) {
+      const shouldSeek = audio.currentTime < startSec || audio.currentTime >= endSec - 0.05;
+      if (shouldSeek) {
         audio.currentTime = startSec;
         setElapsedMs(0);
       }
       await audio.play();
+      if (audio.currentTime < startSec - 0.1) {
+        audio.currentTime = startSec;
+        setElapsedMs(0);
+      }
       setPlaying(true);
       setHasPlayed(true);
     } catch {
@@ -86,6 +105,10 @@ export function ClipPlayer({
       audio.currentTime = startSec;
       setElapsedMs(0);
       await audio.play();
+      if (audio.currentTime < startSec - 0.1) {
+        audio.currentTime = startSec;
+        setElapsedMs(0);
+      }
       setPlaying(true);
       setHasPlayed(true);
     } catch {
@@ -100,6 +123,7 @@ export function ClipPlayer({
         ref={audioRef}
         src={audioUrl}
         preload="metadata"
+        onLoadedMetadata={handleLoadedMetadata}
         onTimeUpdate={handleTimeUpdate}
         onEnded={() => setPlaying(false)}
         onError={() => {
