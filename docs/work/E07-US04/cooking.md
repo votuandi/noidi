@@ -3,6 +3,7 @@ id: E07-US04
 status: implemented
 implementer: worker
 updated: 2026-12-26
+pr: https://github.com/votuandi/noidi/pull/49
 ---
 
 # Cooking · E07-US04 · Quyền riêng tư bản ghi và xóa dữ liệu
