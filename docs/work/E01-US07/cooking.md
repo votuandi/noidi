@@ -1,6 +1,6 @@
 ---
 id: E01-US07
-status: approved
+status: implemented
 implementer: herdr-worker
 updated: 2026-12-26
 ---
@@ -146,7 +146,7 @@ Wireframe (375 px, khi bài có `videoUrl` và đang hiện video):
 
 ### Bước 1 — Pipeline Python (ffmpeg, import_workflow, cli, package, pytest)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `.gitignore`, `pipeline/src/noidi_pipeline/lesson/ffmpeg.py`, `import_workflow.py`, `cli.py`, `package.py`, `pipeline/tests/test_video_import.py`
 - **Làm gì:**
   1. `.gitignore`: thêm `content/lessons/*/audio/source-video.*`.
@@ -178,7 +178,7 @@ Wireframe (375 px, khi bài có `videoUrl` và đang hiện video):
 
 ### Bước 2 — Server, Validation, Storage & Publish (Next.js + CLI publish)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/admin/consent.ts`, `src/features/admin/consent.test.ts`, `src/app/api/admin/lessons/import/route.ts`, `src/app/api/admin/lessons/import/route.test.ts`, `src/features/admin/audio-files.ts`, `src/features/admin/audio-files.test.ts`, `src/features/admin/audio-state.ts`, `src/features/admin/audio-state.test.ts`, `src/features/admin/publish.ts`, `src/features/admin/publish.test.ts`, `src/app/admin/lessons/actions.ts`, `db/scripts/lesson-publish.mjs`
 - **Làm gì:**
   1. `consent.ts`: thêm `MAX_VIDEO_BYTES = 50 * 1024 * 1024`, `validateVideoFile(fileName, bytes)` kiểm không có path traversal (`/` `\` `..`), đuôi `.mp4`/`.mov`/`.webm`/`.mkv`, `0 < size <= MAX_VIDEO_BYTES`, và magic bytes (`ftyp` tại byte 4..7 cho `.mp4`/`.mov`; `0x1A 0x45 0xDF 0xA3` tại byte 0..3 cho `.webm`/`.mkv`).
@@ -194,7 +194,7 @@ Wireframe (375 px, khi bài có `videoUrl` và đang hiện video):
 
 ### Bước 3 — Data loaders & Copy tiếng Việt
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/player/controls.ts`, `src/features/player/data.ts`, `src/features/admin/data.ts`, `src/content/admin.ts`, `src/content/player.ts`
 - **Làm gì:**
   1. `controls.ts`: thêm `videoUrl?: string | null` vào `PlayerLesson`.
@@ -209,7 +209,7 @@ Wireframe (375 px, khi bài có `videoUrl` và đang hiện video):
 
 ### Bước 4 — Giao diện Admin & `LessonPlayer` hỗ trợ video
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/admin/components/real-audio-import-form.tsx`, `src/features/admin/components/audio-report.tsx`, `src/app/admin/lessons/[slug]/audio/page.tsx`, `src/features/player/components/lesson-player.tsx`, `src/features/player/components/lesson-player.test.tsx`
 - **Skill:** `react-best-practices`: `rerender-memo` (tránh re-render không cần thiết cho Captions), `client-localstorage-schema` (bọc `try/catch` đọc/ghi `noidi.player.hideVideo`).
 - **Làm gì:**
