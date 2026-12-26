@@ -1,3 +1,4 @@
+import { EventEmitter } from "node:events";
 import {
   createECDH,
   createDecipheriv,
@@ -118,7 +119,16 @@ const net = vi.hoisted(() => ({ request: vi.fn(), lookup: vi.fn() }));
 vi.mock("node:https", () => ({ request: net.request }));
 vi.mock("node:dns", () => ({ lookup: net.lookup }));
 
-it.each([302, 410, 503, "timeout", "mixed DNS"])(
+it.each([
+  302,
+  410,
+  503,
+  "timeout",
+  "connected timeout",
+  "mixed DNS",
+  "ENOTFOUND",
+  "ECONNREFUSED",
+])(
   "phản hồi %s không theo redirect, phân biệt mất phản hồi",
   async (outcome) => {
     vi.stubEnv("NOIDI_PUSH_FAKE", "0")
@@ -129,34 +139,48 @@ it.each([302, 410, 503, "timeout", "mixed DNS"])(
       )
       .stubEnv("VAPID_SUBJECT", "mailto:test@example.com");
     net.lookup.mockImplementation((_, opts, cb) =>
-      cb(null, [
-        { address: "8.8.8.8", family: 4 },
-        { address: "127.0.0.1", family: 4 },
-      ]),
+      outcome === "ENOTFOUND"
+        ? cb(new Error("ENOTFOUND"))
+        : cb(null, [
+            { address: "8.8.8.8", family: 4 },
+            { address: "127.0.0.1", family: 4 },
+          ]),
     );
     net.request.mockReset().mockImplementation((_, options, respond) => {
-      let reject: (error: Error) => void;
-      return {
-        on: (_: string, handler: typeof reject) => {
-          reject = handler;
-        },
+      const req = new EventEmitter();
+      const socket = Object.assign(new EventEmitter(), {
+        connecting: outcome !== "connected timeout",
+      });
+      return Object.assign(req, {
         end() {
-          if (outcome === "timeout") reject(new Error("timeout"));
-          else if (outcome === "mixed DNS")
-            options.lookup("push.example.com", { all: true }, (error: Error) =>
-              error
-                ? reject(error)
-                : respond({ statusCode: 200, resume: vi.fn() }),
+          req.emit("socket", socket);
+          if (outcome === "mixed DNS" || outcome === "ENOTFOUND") {
+            options.lookup(
+              "push.example.com",
+              { all: true },
+              (error: Error) => {
+                if (error) req.emit("error", error);
+                else respond({ statusCode: 200, resume: vi.fn() });
+              },
             );
+            return;
+          }
+          if (outcome === "ECONNREFUSED") {
+            req.emit("error", new Error(outcome));
+            return;
+          }
+          if (socket.connecting) socket.emit("connect");
+          if (typeof outcome === "string")
+            req.emit("error", new Error("timeout"));
           else respond({ statusCode: outcome, resume: vi.fn() });
         },
-      };
+      });
     });
     const result = await sendWebPush(sub, { title: "A" });
     expect(net.request).toHaveBeenCalledTimes(1);
     expect(result).toMatchObject({ ok: false, gone: outcome === 410 });
-    if (outcome === "timeout")
-      expect(result).toMatchObject({ ambiguous: true });
+    if (typeof outcome === "string")
+      expect(result).toMatchObject({ ambiguous: outcome.endsWith("timeout") });
     if (typeof outcome === "number")
       expect(result).toMatchObject({ status: outcome });
   },

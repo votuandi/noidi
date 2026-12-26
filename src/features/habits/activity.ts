@@ -23,20 +23,33 @@ export class ActivePlaybackTracker {
   }
 }
 
-// Phần dung sai đã dùng được trừ vào lần sau, kể cả khi hai tab gửi cùng lúc.
+export type PlaybackClock = {
+  nowMs: number;
+  midnightMs: number;
+  lastActivityMs: number | null;
+};
+
 export function creditPlayback(
   seconds: number,
-  elapsed: number | null,
-  sinceMidnight: number,
+  { nowMs, midnightMs, lastActivityMs }: PlaybackClock,
+  endedAtMs?: number,
 ) {
-  const credited = Math.min(
-    seconds,
-    elapsed === null ? 120 : Math.max(0, Math.floor(elapsed) + 5),
+  const endMs = endedAtMs
+    ? Math.min(nowMs, Math.max(nowMs - 60_000, endedAtMs))
+    : nowMs;
+  const startMs = endMs - seconds * 1000;
+  const effectiveStartMs = Math.max(startMs, lastActivityMs ?? startMs);
+  const creditedSeconds = Math.max(
+    0,
+    Math.floor((endMs - effectiveStartMs) / 1000),
   );
-  const todaySeconds = Math.min(credited, Math.floor(sinceMidnight));
+  const todaySeconds = Math.min(
+    creditedSeconds,
+    Math.max(0, Math.floor((endMs - midnightMs) / 1000)),
+  );
   return {
+    endMs,
     todaySeconds,
-    prevDaySeconds: credited - todaySeconds,
-    advance: elapsed === null ? 0 : Math.max(0, credited - elapsed),
+    prevDaySeconds: creditedSeconds - todaySeconds,
   };
 }

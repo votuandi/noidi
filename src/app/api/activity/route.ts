@@ -7,7 +7,10 @@ import {
   computeStreakDays,
   DEFAULT_DAILY_GOAL_MINUTES,
 } from "../../../features/progress/metrics";
-import { creditPlayback } from "../../../features/habits/activity";
+import {
+  creditPlayback,
+  type PlaybackClock,
+} from "../../../features/habits/activity";
 import { addActiveSeconds } from "../../../features/progress/record";
 
 const fail = (status: number) => Response.json({ ok: false }, { status });
@@ -32,6 +35,7 @@ export async function POST(request: Request) {
       !Number.isInteger(data?.seconds) ||
       data.seconds < 1 ||
       data.seconds > 120 ||
+      (data.endedAtMs !== undefined && !Number.isSafeInteger(data.endedAtMs)) ||
       data.source !== "audio"
     )
       return fail(400);
@@ -48,35 +52,33 @@ export async function POST(request: Request) {
       await db.query("select pg_advisory_xact_lock(hashtextextended($1, 2))", [
         user.id,
       ]);
-      const clock = await db.one<{
-        date: string;
-        yesterday: string;
-        elapsed: number | null;
-        midnight: number;
-      }>(
-        `
-        with local_day as (select (now() at time zone $2)::date as day)
-        select day::text as date,(day-1)::text as yesterday,
-          extract(epoch from (now() - (select max(last_activity_at) from public.daily_activity
-            where user_id=$1 and date between day-1 and day)))::float8 as elapsed,
-          extract(epoch from (now() - (day::timestamp at time zone $2)))::float8 as midnight
-        from local_day`,
+      const clock = await db.one<
+        PlaybackClock & { date: string; yesterday: string }
+      >(
+        `with local_day as (select (now() at time zone $2)::date as day)
+         select day::text as date, (day-1)::text as yesterday,
+           floor(extract(epoch from now()) * 1000)::float8 as "nowMs",
+           extract(epoch from (day::timestamp at time zone $2))::float8 * 1000 as "midnightMs",
+           extract(epoch from (select max(last_activity_at) from public.daily_activity
+             where user_id=$1 and date between day-1 and day))::float8 * 1000 as "lastActivityMs"
+         from local_day`,
         [user.id, profile?.timezone || DEFAULT_TIMEZONE],
       );
       if (!clock) throw new Error("Missing server clock");
-      const { date, yesterday, elapsed, midnight } = clock;
-      const { prevDaySeconds, todaySeconds, advance } = creditPlayback(
+      const { date, yesterday } = clock;
+      const { prevDaySeconds, todaySeconds, endMs } = creditPlayback(
         data.seconds,
-        elapsed,
-        midnight,
+        clock,
+        data.endedAtMs,
       );
       if (prevDaySeconds)
         await addActiveSeconds(db, user.id, yesterday, prevDaySeconds);
       await addActiveSeconds(db, user.id, date, todaySeconds);
       await db.query(
-        `update public.daily_activity set last_activity_at=now()+$3::float8 * interval '1 second'
+        `update public.daily_activity set last_activity_at=greatest(
+          coalesce(last_activity_at, '-infinity'::timestamptz), to_timestamp($3::float8 / 1000.0))
         where user_id=$1 and date=$2`,
-        [user.id, date, advance],
+        [user.id, date, endMs],
       );
       const rows = await db.query<{
         date: string;

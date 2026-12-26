@@ -13,7 +13,7 @@ const EMPTY_VOCAB: VocabCard[] = [];
 const EMPTY_SAVED: ReadonlySet<string> = new Set();
 
 function sendActivity(seconds: number, flush: boolean) {
-  const body = JSON.stringify({ seconds, source: "audio" });
+  const body = JSON.stringify({ seconds, source: "audio", endedAtMs: Date.now() });
   if (flush && navigator.sendBeacon?.("/api/activity", body)) return;
   void fetch("/api/activity", { method: "POST", body, keepalive: true }).catch(() => {});
 }

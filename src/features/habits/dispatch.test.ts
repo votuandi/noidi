@@ -47,9 +47,12 @@ beforeEach(() => {
   );
   mock.one.mockImplementation((sql: string, values: string[]) => {
     if (sql.includes("on conflict do nothing returning id")) {
-      const key = values.join("/");
-      if (mock.claims.has(key)) return null;
+      const [id, sent, target] = values;
+      const key = id + "/" + sent;
+      const slot = id + "/target/" + target;
+      if (mock.claims.has(key) || mock.claims.has(slot)) return null;
       mock.claims.add(key);
+      mock.claims.add(slot);
       return { id: key };
     }
     if (sql.includes("from public.lesson l")) return { slug: "a", title: "A" };
@@ -101,7 +104,7 @@ it("hai cron đồng thời chỉ một lượt được gửi", async () => {
     mock.push.mock.invocationCallOrder[0],
   );
 });
-it("mất phản hồi push giữ pending và không chuyển email", async () => {
+it("timeout sau khi kết nối push giữ pending và không chuyển email", async () => {
   mock.push.mockResolvedValue({ ok: false, gone: false, ambiguous: true });
   await run();
   expect(mock.query).toHaveBeenCalledWith(
@@ -160,5 +163,46 @@ it("admin thử cả hai kênh", async () => {
   expect(mock.query).toHaveBeenCalledWith(
     expect.stringContaining("insert into public.reminder_log"),
     ["u", expect.any(String), "email", "sent", true, "a", null],
+  );
+});
+
+it("đổi từ 23:59 sang 00:05 sau khi đã gửi lúc 00:00 không gửi lần hai", async () => {
+  const profile = {
+    ...user,
+    timezone: "Asia/Ho_Chi_Minh",
+    reminder_time: "23:59",
+  };
+  mock.query.mockResolvedValueOnce([profile]);
+  expect(
+    (await runScheduledReminders({ now: new Date("2026-12-25T17:00Z") }))
+      .sentPush,
+  ).toBe(1);
+  expect(mock.one.mock.calls[0][1][1]).toBe("2026-12-25");
+  expect(mock.one.mock.calls[1][1]).toEqual(["u", "2026-12-26", "2026-12-25"]);
+  mock.query.mockResolvedValueOnce([{ ...profile, reminder_time: "00:05" }]);
+  expect(
+    (await runScheduledReminders({ now: new Date("2026-12-25T17:05Z") }))
+      .skipped,
+  ).toBe(1);
+  expect(mock.one.mock.lastCall?.[1]).toEqual([
+    "u",
+    "2026-12-26",
+    "2026-12-26",
+  ]);
+  expect(mock.push).toHaveBeenCalledTimes(1);
+  expect(mock.mail).not.toHaveBeenCalled();
+});
+it("lỗi DNS trước kết nối chuyển sang email và ghi sent", async () => {
+  mock.push.mockResolvedValue({
+    ok: false,
+    gone: false,
+    ambiguous: false,
+    error: "ENOTFOUND",
+  });
+  expect((await run()).sentEmail).toBe(1);
+  expect(mock.mail).toHaveBeenCalledTimes(1);
+  expect(mock.query).toHaveBeenCalledWith(
+    expect.stringContaining("update public.reminder_log"),
+    ["u/2026-12-26", "email", "sent", "a", null],
   );
 });

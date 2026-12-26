@@ -28,3 +28,11 @@
 - m1 — RPC dùng lại múi giờ Việt Nam cho cả phép lọc khi múi giờ đầu vào sai.
 - Đạt cả 7 mục của `node scripts/agents/verify.mjs lint types test schema seed skills pipeline`. Trên bản sao schema Postgres tạm, 21/21 pgTAP và 19/19 test API/Push đã đạt, gồm 5 yêu cầu audio đồng thời và đổi tài khoản admin A → B. Đã dọn DB tạm. Chưa thử Push/SMTP thật trong vòng này.
 - Lưu ý triển khai — Migration được sửa tại chỗ theo yêu cầu. DB đã áp bản cũ cần cập nhật schema trước khi chạy mã mới. DB local hiện tại được giữ nguyên.
+
+## Sửa sau review vòng 2
+
+- B4, M1 — Trình phát gửi `endedAtMs`. API giới hạn mốc kết thúc trong 60 giây gần nhất, bỏ dung sai 5 giây và chỉ cộng phần sau mốc đã ghi. Test xác nhận gói gửi lại cộng 0 giây, hai tab cộng tổng 20 giây, năm gói đồng thời cộng đúng 120 giây. Gói qua nửa đêm trễ 10 giây đưa ngày 25 lên 600 giây và ghi 5 giây cho ngày 26.
+- B5 — Xét mục tiêu theo `target_date`, giữ chỗ duy nhất theo cả ngày hẹn và ngày gửi `local_date`. Đổi lịch 23:59 sang 00:05 sau lượt gửi lúc 00:00 chỉ phát sinh một lần gửi.
+- M4 — Lỗi DNS hoặc từ chối kết nối cho phép gửi email dự phòng. Timeout sau kết nối TCP giữ `pending` để tránh gửi trùng.
+- Đạt 7/7 mục của `node scripts/agents/verify.mjs lint types test schema seed skills pipeline`, 23/23 pgTAP và 40/40 test liên quan khi bật kiểm thử DB. Đã dọn DB tạm. Push/SMTP dùng mô phỏng. DB đã áp migration cũ cần cập nhật schema trước triển khai.
+- Giới hạn của một mốc cuối duy nhất — gói đến sai thứ tự có thể mất phần phát chưa ghi trước mốc mới nhất.

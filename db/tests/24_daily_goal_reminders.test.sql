@@ -16,15 +16,20 @@ select current_setting('test.a')::uuid,current_date,'push',s,t
 from (values ('sent',false),('sent',true),('sent',true),('failed',false),('failed',false)) v(s,t);
 select throws_ok($$insert into public.reminder_log(user_id,local_date,channel,status)
  values(current_setting('test.a')::uuid,current_date,'email','sent')$$,'23505',null,'one real reminder');
-insert into public.reminder_log(user_id,local_date,channel,status)
- values(current_setting('test.b')::uuid,current_date,'email','sent');
+-- Hẹn 23:59 hôm qua, gửi lúc 00:00 hôm nay.
+insert into public.reminder_log(user_id,local_date,target_date,channel,status)
+ values(current_setting('test.b')::uuid,current_date,current_date-1,'email','sent');
+select throws_ok($$insert into public.reminder_log(user_id,local_date,target_date,channel,status)
+ values(current_setting('test.b')::uuid,current_date,current_date,'push','pending')$$,'23505',null,'same send date, new target at 00:05');
+select throws_ok($$insert into public.reminder_log(user_id,local_date,target_date,channel,status)
+ values(current_setting('test.b')::uuid,current_date-1,current_date-1,'push','pending')$$,'23505',null,'same target on another send date');
 
-insert into public.reminder_log(user_id,local_date,channel,status)
- values(current_setting('test.b')::uuid,current_date-1,'push','pending');
-select throws_ok($$insert into public.reminder_log(user_id,local_date,channel,status)
- values(current_setting('test.b')::uuid,current_date-1,'email','pending')$$,'23505',null,'pending blocks second claim');
-select throws_ok($$insert into public.reminder_log(user_id,local_date,channel,status)
- values(current_setting('test.b')::uuid,current_date-1,'email','sent')$$,'23505',null,'pending blocks second delivery');
+insert into public.reminder_log(user_id,local_date,target_date,channel,status)
+ values(current_setting('test.b')::uuid,current_date-2,current_date-2,'push','pending');
+select throws_ok($$insert into public.reminder_log(user_id,local_date,target_date,channel,status)
+ values(current_setting('test.b')::uuid,current_date-2,current_date-3,'email','pending')$$,'23505',null,'pending blocks second claim');
+select throws_ok($$insert into public.reminder_log(user_id,local_date,target_date,channel,status)
+ values(current_setting('test.b')::uuid,current_date-1,current_date-2,'email','sent')$$,'23505',null,'pending blocks second delivery for same target');
 
 create function pg_temp.as_user(u text) returns void language plpgsql as $$
 begin

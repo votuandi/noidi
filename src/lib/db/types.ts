@@ -186,6 +186,7 @@ export type Database = {
       id: string;
       user_id: string;
       local_date: string;
+      target_date: string;
       channel: string;
       status: string;
       is_test: boolean;

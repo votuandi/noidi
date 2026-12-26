@@ -37,6 +37,7 @@ create table public.reminder_log (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users (id) on delete cascade,
   local_date date not null,
+  target_date date not null default current_date,
   channel text not null check (channel in ('push', 'email')),
   status text not null check (status in ('pending', 'sent', 'failed')),
   is_test boolean not null default false,
@@ -51,6 +52,11 @@ create index reminder_log_created_idx on public.reminder_log (created_at desc);
 -- Đảm bảo ở mức DB: mỗi người dùng tối đa 1 nhắc thật đang xử lý hoặc thành công mỗi ngày địa phương.
 create unique index reminder_log_once_per_day_idx
   on public.reminder_log (user_id, local_date)
+  where is_test = false and status in ('pending', 'sent');
+
+-- Lịch qua nửa đêm vẫn chỉ được gửi một lần cho ngày mục tiêu.
+create unique index reminder_log_once_per_target_date_idx
+  on public.reminder_log (user_id, target_date)
   where is_test = false and status in ('pending', 'sent');
 
 alter table public.reminder_log enable row level security;

@@ -1,73 +1,71 @@
 ---
 id: E07-US03
-round: 1
+round: 2
 verdict: changes-requested
 reviewer: codex
 updated: 2026-12-26
 ---
 
-# Review · E07-US03 · Vòng 1
+# Review · E07-US03 · Vòng 2
 
-**Cần sửa trước khi duyệt.** Có 4 blocker, 3 major và 1 minor. Rủi ro chính là bỏ lịch nhắc cuối ngày, gửi trùng sau lỗi, dùng chung đăng ký Push giữa các tài khoản và cộng phút khi chưa học.
+**Cần sửa trước khi duyệt.** Còn 2 blocker và 2 major. Bốn lỗi ảnh hưởng đến số phút thực học, ngày ghi nhận, hạn mức nhắc trong ngày và email dự phòng.
 
-## Đối chiếu tiêu chí chấp nhận
+## Đối chiếu vòng 1
 
-| AC | Kết quả | Bằng chứng trong diff |
+| Mã | Trạng thái | Bằng chứng và kết luận |
 | --- | --- | --- |
-| AC1 · Phút phát và ghi âm thực, loại thời gian treo | Chưa đạt | `src/features/player/components/lesson-player.tsx:176-206` xử lý pause, seek, waiting và dọn timer. `src/features/habits/activity.test.ts:3-18` kiểm tra khoảng treo và phần lẻ. `src/features/progress/record.ts:91-119` cộng giây ghi âm theo ngưỡng 60. API vẫn chấp nhận thời gian khai trùng (B4) và ghi sai ngày ở nửa đêm (M1). |
-| AC2 · Nghỉ một ngày mỗi tuần | Đạt quy tắc tuần, còn sai lệch API | `src/features/progress/metrics.ts:243-269,335-336` bỏ qua hôm nay nếu chưa đạt, dừng khi có ngày nghỉ thứ hai cùng tuần. `src/features/progress/metrics.test.ts:18-38,240-267` kiểm tra khoảng nghỉ, Chủ nhật sang thứ Hai và ngưỡng phút. Xem M2 về chuỗi dài. |
-| AC3 · Push PWA Android/iOS, dự phòng email | Chưa đạt | `src/app/manifest.ts:2-16`, `public/sw.js:10-40`, `src/features/habits/dispatch.test.ts:50-65` có manifest, xử lý thông báo, kiểm tra 410 và email. B1 và B3 ảnh hưởng nhận nhắc. Chưa có bằng chứng nhận Push thật trên hai nền tảng. |
-| AC4 · Tối đa một nhắc mỗi ngày, tắt hoàn toàn | Chưa đạt | `src/app/(app)/settings/actions.ts:47-71` lưu công tắc. `src/features/habits/dispatch.ts:187-205` đọc lại trạng thái sau khóa. `db/tests/24_daily_goal_reminders.test.sql:13-19` chứng minh tính duy nhất của dòng thành công. B2 vẫn cho phép gửi trùng. |
-| AC5 · Ngày theo múi giờ người học | Chưa đạt ở biên ngày | `src/features/habits/config.test.ts:21-39` kiểm tra hai múi giờ cùng thời điểm. Chưa bao phủ lịch cuối ngày và khoảng nghe qua nửa đêm (B1, M1). |
-| Hành trình admin · Chỉ gửi thử cho mình, đếm nhắc thật | Đạt ở route và RPC, còn rủi ro thiết bị dùng chung | `src/app/api/admin/reminders/test/route.test.ts:10-29` thử giả mạo người nhận và kiểm tra phiên. `db/tests/24_daily_goal_reminders.test.sql:37-50` kiểm quyền và số liệu loại bản thử. B3 ảnh hưởng đích Push thực tế. |
+| B1 | đã sửa | `vercel.json:3`, `src/features/habits/config.ts:61-70` tính độ trễ qua nửa đêm và giữ ngày hẹn. `src/features/habits/config.test.ts:41-62` kiểm tra 20:02, 23:46, 23:59 và 00:00. `src/features/habits/dispatch.test.ts:79-91` bỏ qua ngày đã đủ phút. Lịch chạy mỗi 5 phút nên hẹn 20:02 được xét lúc 20:05. |
+| B2 | đã sửa | `db/migrations/20261226180000_daily_goal_reminders.sql:51-54`, `src/features/habits/dispatch.ts:162-179,209-236,272-277` giữ chỗ trước khi gửi, chặn trùng theo ngày hẹn và giữ `pending` khi chưa rõ kết quả. `src/features/habits/dispatch.test.ts:92-135` kiểm tra cron song song, mất phản hồi và lỗi ghi log sau SMTP. Xem B5 về hai ngày hẹn khác nhau. |
+| B3 | đã sửa | `db/migrations/20261226180000_daily_goal_reminders.sql:19`, `src/app/api/push/subscribe/route.ts:61-89` bảo đảm một chủ và giới hạn sửa/xóa theo phiên. `src/app/(app)/settings/habit-settings-card.tsx:13-38,61-67` kiểm tra đúng máy, thay đăng ký cũ khi bật cho B. `src/app/(app)/settings/habit-settings-card.test.tsx:34-71` và `src/app/api/push/subscribe/route.test.ts:106-145` bao phủ hai giá trị count và admin A → B. |
+| B4 | chưa sửa | `src/app/api/activity/route.ts:32-38,47-80` từ chối recording và khóa theo người dùng. `src/features/habits/activity.ts:32-40` vẫn cấp lại giây cho gói cũ. `src/features/habits/activity.test.ts:20-30` còn kỳ vọng 125 giây cho các gói 120 giây gửi cùng lúc. |
+| M1 | chưa sửa | `src/app/api/activity/route.ts:58-75`, `src/features/habits/activity.ts:36-40` chia theo lúc DB nhận gói. `src/app/api/activity/route.test.ts:70-93` chỉ chứng minh trường hợp đến đúng lúc 00:00:05. |
+| M2 | đã sửa | `src/app/api/activity/route.ts:86-87`, `src/features/habits/dispatch.ts:118-119`, `src/features/progress/data.ts:162-167` cùng lấy từ `current_date - 400`. `src/app/api/activity/route.test.ts:94-113` kiểm tra chuỗi 61 ngày. Vẫn có giới hạn lịch sử chung. |
+| M3 | đã sửa | `src/app/api/push/subscribe/route.ts:49-53,74-78`, `src/features/habits/dispatch.ts:62-66,101-104,249-259,285-286` giới hạn 10 thiết bị, 3 yêu cầu đồng thời và 200 người mỗi lô. `src/features/habits/dispatch.test.ts:136-151` kiểm tra người kế tiếp. Con trỏ chỉ tồn tại trong lượt chạy, chưa chứng minh khả năng tiếp tục sau timeout. |
+| m1 | đã sửa | `db/migrations/20261226180000_daily_goal_reminders.sql:85-90` gán lại cả múi giờ và ngày. `db/tests/24_daily_goal_reminders.test.sql:59-62` so kết quả khi có log với Asia/Ho_Chi_Minh. |
 
-## Phát hiện
+## Tiêu chí chấp nhận
 
-### Blocker
+| AC | Kết quả | Căn cứ |
+| --- | --- | --- |
+| AC1 · Phút phát và ghi âm thực, loại thời gian treo | Chưa đạt | B4 còn cộng trùng audio. API đã từ chối nguồn recording tại `src/app/api/activity/route.ts:35-37`. |
+| AC2 · Nghỉ một ngày mỗi tuần | Đạt trong phạm vi lịch sử chung | Giữ kết luận vòng 1 về quy tắc tuần. M2 đã đồng nhất khoảng truy vấn và kiểm tra chuỗi 61 ngày. |
+| AC3 · Push PWA Android/iOS, dự phòng email | Chưa đạt | B3 đã xử lý quyền sở hữu endpoint. M4 làm mất email dự phòng. Chưa có bằng chứng nhận Push thật trên hai nền tảng. |
+| AC4 · Tối đa một nhắc mỗi ngày, tắt hoàn toàn | Chưa đạt | `src/features/habits/dispatch.ts:215-225` kiểm tra lại công tắc và giữ chỗ theo ngày hẹn. B5 cho phép hai lần gửi trong cùng ngày địa phương. |
+| AC5 · Ngày theo múi giờ người học | Chưa đạt | B1 đã giữ ngày hẹn. M1 vẫn ghi sai ngày khi gói nghe tới trễ. |
+| Admin · Chỉ gửi thử cho mình, đếm nhắc thật | Đạt trong phạm vi kiểm tra | `src/features/habits/dispatch.ts:141-160,184-206` tách lần thử theo người dùng truyền vào. `db/tests/24_daily_goal_reminders.test.sql:59-62` chỉ đếm lần gửi thật thành công. |
 
-**B1 · Một số giờ nhắc hợp lệ không bao giờ được gửi** — `vercel.json:3`, `src/features/habits/config.ts:61-65`, `src/features/habits/dispatch.ts:177-184`.
+## Blocker
 
-Ở Asia/Ho_Chi_Minh, đặt 23:50. Lượt 23:45 còn sớm, lượt 00:00 đã có `localMinutes = 0` nên không thỏa điều kiện. Lỗi lặp mỗi ngày, cả email và Push đều bị bỏ qua. Giờ 20:02 cũng phải đợi đến 20:15 dù story yêu cầu thử sau hai phút. Cần lập lịch đủ mịn cho giờ chọn theo phút hoặc xử lý lịch đến hạn giữa hai lượt chạy với quy tắc rõ về ngày gửi, ngày kiểm tra tiến độ và hạn mức. Kiểm thử chuỗi lượt chạy thực cho 20:02, 23:46, 23:59 và 00:00, gồm cả trường hợp đã đạt mục tiêu.
+### B4 · Gửi lại cùng gói vẫn tăng phút học
 
-**B2 · Gửi ra ngoài trước khi có bản ghi bền vững chống gửi trùng** — `src/features/habits/dispatch.ts:105-135,187-221`, `src/lib/push/web-push.ts:223-232`, `db/migrations/20261226180000_daily_goal_reminders.sql:50-53`.
+Tại `src/features/habits/activity.ts:32-40`, nếu gói đầu được cộng 15 giây và gửi lại sau 10 giây, lần hai được cộng thêm `min(15, 10 + 5) = 15` giây. Khi có sẵn 570 giây, chỉ nghe thêm 15 giây đã có thể chạm mục tiêu 600 giây. Khóa tại `src/app/api/activity/route.ts:47-63` tuần tự hóa thao tác nhưng không nhận diện khoảng phát đã ghi. Test Postgres tại `src/app/api/activity/route.test.ts:135-148` chỉ kiểm tra gửi sát nhau và chấp nhận tổng lớn hơn 120.
 
-Nếu SMTP nhận thư lúc 20:00 rồi ghi log hoặc commit lỗi, lượt 20:15 không thấy dòng `sent` nên gửi lại. Khóa giao dịch đã được giải phóng. Tương tự, nếu Push đã nhận nhưng phản hồi bị mất, timeout được quy về thất bại và kích hoạt email ngay. Cần lưu quyền gửi duy nhất theo người/ngày trước I/O, phân biệt kết quả chưa rõ với từ chối chắc chắn và chỉ chuyển kênh khi xác định chưa gửi. Giữ luồng thử riêng. Kiểm thử hai cron đồng thời, lỗi sau khi nhà cung cấp nhận và mất phản hồi, đếm số lần gọi dịch vụ. `src/features/habits/dispatch.test.ts:80-83` hiện ném 23505 ở lần gọi `one` đầu tiên, trước bước gửi.
+Cần nhận diện gói gửi lại và loại phần giao nhau giữa các khoảng phát của cùng người dùng trong giao dịch, có đối soát với đồng hồ server. Kiểm thử một gói gửi lại sau 10 giây và hai tab phát chồng nhau một phần. Tổng phải bằng thời lượng hợp các khoảng phát.
 
-**B3 · Đăng ký Push của trình duyệt có thể gắn với hai tài khoản** — `src/app/(app)/settings/habit-settings-card.tsx:33-35,67-85`, `src/app/api/push/subscribe/route.ts:46-62`, `db/migrations/20261226180000_daily_goal_reminders.sql:9-18`.
+### B5 · Hồi quy mới, hai nhắc thật trong cùng ngày địa phương
 
-A bật Push, sau đó B đăng nhập trên cùng trình duyệt khi subscription còn hiệu lực. Nếu B chưa có thiết bị, thao tác bật có thể nhận lại endpoint của A với cùng khóa ứng dụng. Khóa duy nhất theo cặp cho phép lưu cả A và B. Nếu B đã có thiết bị khác, chỉ cần `count > 0` là UI báo máy này đã bật. B bấm tắt có thể hủy subscription của A ở trình duyệt dù DELETE của B không xóa dòng A. RLS cách ly dòng DB nhưng thiết bị vẫn có thể nhận bài gợi ý của tài khoản khác. Cần xác minh endpoint hiện tại thuộc phiên, đảm bảo mỗi endpoint có một chủ và xử lý đổi tài khoản bằng quy trình hủy/đăng ký lại an toàn. Kiểm thử A → B với cả hai giá trị count, kể cả A là admin, và xác nhận B không thể vô hiệu hóa đăng ký của A qua UI.
+Đặt lịch 23:59 ngày 25. Lượt 00:00 ngày 26 gửi thành công và ghi ngày 25 theo `src/features/habits/config.ts:63-68`. Lúc 00:01 đổi giờ nhắc sang 00:05 và vẫn chưa đủ phút. Lượt 00:05 giữ chỗ cho ngày 26 tại `src/features/habits/dispatch.ts:215-225`. Cả hai dòng đều hợp lệ theo chỉ mục tại `db/migrations/20261226180000_daily_goal_reminders.sql:51-54`. Người học nhận hai nhắc cách nhau năm phút.
 
-**B4 · API cho cộng đủ mục tiêu trong vài giây** — `src/app/api/activity/route.ts:33-53`, `src/features/progress/record.ts:111-118`.
+Tách ngày dùng để xét mục tiêu khỏi ngày địa phương dùng để giới hạn gửi. Giữ chống trùng cho cùng lịch hẹn qua nửa đêm và bảo đảm hạn mức ngày gửi một cách nguyên tử. Kiểm thử hai lượt trên với thay đổi giờ ở giữa, kỳ vọng đúng một lần gọi nhà cung cấp cho một thiết bị.
 
-Năm yêu cầu hợp lệ liên tiếp, mỗi yêu cầu 120 giây, đủ ghi 10 phút cho chính phiên đó dù chưa phát audio. Hai tab gửi cùng khoảng thời gian cũng cộng hai lần. Nguồn `recording` được chấp nhận độc lập với đường ghi âm phía server. Trần bốn giờ không bảo vệ ngưỡng 10–20 phút. Cần đối soát khoảng thời gian bằng mốc phía server, loại lặp/chồng lấn nguyên tử theo người dùng và chọn một nguồn tin cậy cho mỗi bản ghi âm. Thêm kiểm thử gửi lại và gửi đồng thời trên DB thật. `src/app/api/activity/route.test.ts:33-52` trả sẵn 14.400 giây từ mock, chưa thực thi phép cộng.
+## Major
 
-### Major
+### M1 · Gói đến trễ vẫn chuyển phút sang ngày mới
 
-**M1 · Dồn thời gian trước nửa đêm sang ngày mới** — `src/features/player/components/learner-player.tsx:15-18`, `src/app/api/activity/route.ts:47-53`.
+Với 590 giây ngày 25, nghe từ 23:59:50 đến 00:00:05 rồi gói đến lúc 00:00:15. `src/app/api/activity/route.ts:58-75` truyền 15 giây kể từ nửa đêm vào `src/features/habits/activity.ts:36-40`. Toàn bộ 15 giây vào ngày 26. Ngày 25 chỉ có 590 thay vì 600 giây, làm sai cả chuỗi và quyết định gửi nhắc.
 
-Người học có 590 giây rồi nghe từ 23:59:50 đến 00:00:05. Gói 15 giây chỉ mang số giây và nguồn. Server ghi cả 15 vào ngày mới, khiến ngày cũ thiếu 10 giây để đạt mục tiêu. Cần tách khoảng nghe tại nửa đêm của múi giờ hồ sơ, kiểm tra giới hạn thời gian phía server và giữ ngày gốc khi gói tới trễ. Kiểm thử kỳ vọng 600 giây ngày cũ, 5 giây ngày mới và streak tương ứng.
+Dùng mốc kết thúc phát có kiểm tra độ trễ và giới hạn phía server, chia khoảng thực phát tại nửa đêm theo hồ sơ. Mở rộng test tại `src/app/api/activity/route.test.ts:70-93` với độ trễ 10 giây, kiểm tra 600/5 giây và chuỗi tương ứng.
 
-**M2 · API cắt chuỗi ở 60 ngày** — `src/app/api/activity/route.ts:59-72`, `src/features/habits/dispatch.ts:115-128`, `src/features/progress/metrics.ts:255-264`.
+### M4 · Hồi quy mới, lỗi DNS trước khi kết nối chặn email dự phòng
 
-Với 61 ngày đạt liên tiếp tính cả hôm nay, API trả 60 còn email tính 61. Đây là chênh lệch giữa các cửa sổ truy vấn ngay trong cooking. Dùng cùng phạm vi lịch sử cho các nơi tính chuỗi hoặc trả rõ dữ liệu bị giới hạn. Kiểm thử 61 ngày và một ngày nghỉ sát biên truy vấn.
+`src/lib/push/web-push.ts:227-244` đặt `attempted = true` trước `req.end(data)`. Khi tra DNS thất bại hoặc bị bộ lọc từ chối, chưa có kết nối tới nhà cung cấp nhưng lỗi vẫn mang `ambiguous: true`. Nếu đây là thiết bị duy nhất, `src/features/habits/dispatch.ts:67-70,113-115,162-178` bỏ email và giữ `pending`, chặn cả các lượt sau. Mock DNS hỗn hợp tại `src/lib/push/web-push.test.ts:143-161` đã mô phỏng đường lỗi này nhưng chỉ kiểm tra cờ bất định cho timeout.
 
-**M3 · Không giới hạn số đích Push hay số kết nối đồng thời của một tài khoản** — `src/app/api/push/subscribe/route.ts:46-58`, `src/features/habits/dispatch.ts:49-72,176-187`, `src/app/api/cron/send-reminders/route.ts:4`.
+Phân biệt lỗi chắc chắn xảy ra trước khi gửi với mất phản hồi sau khi có thể đã gửi. Kiểm thử DNS bị từ chối với SMTP đã cấu hình, kỳ vọng gửi đúng một email và ghi `sent`. Giữ kiểm thử timeout sau khi gửi, kỳ vọng không chuyển kênh.
 
-Mỗi endpoint khác nhau tạo thêm một dòng. Cron đọc toàn bộ rồi gọi `Promise.all` cho mọi thiết bị trong khi xử lý từng người tuần tự. Một tài khoản có nhiều đăng ký có thể làm cạn kết nối hoặc kéo dài lượt chạy quá 300 giây, khiến người sau bị bỏ qua. Cần giới hạn thiết bị theo tài khoản khi ghi, giới hạn đồng thời khi gửi và chia lô có thể tiếp tục. Kiểm thử nhiều endpoint chậm cùng một người dùng khác đến hạn.
+## Minor
 
-### Minor
+Không còn phát hiện minor.
 
-**m1 · RPC dùng lại múi giờ sai sau khi bắt lỗi** — `db/migrations/20261226180000_daily_goal_reminders.sql:84-96`.
+## Phạm vi xác minh
 
-Khi `p_tz` không hợp lệ, nhánh ngoại lệ chỉ sửa `v_today`. Với dữ liệu log, điều kiện lọc tiếp tục dùng `v_tz` sai và có thể ném lại lỗi. Gán lại `v_tz` trước khi tính ngày dự phòng. Thêm pgTAP so kết quả với Asia/Ho_Chi_Minh khi có dòng log. Dashboard hiện truyền hằng hợp lệ tại `src/features/admin/data.ts:755-758`.
-
-### Nit
-
-Không có.
-
-## Bảo mật, Next.js 16 và React 19
-
-- **Phiên và dữ liệu.** Các route ghi kiểm Origin và phiên tại `src/app/api/activity/route.ts:18-25`, `src/app/api/push/subscribe/route.ts:14-25` và `src/app/api/admin/reminders/test/route.ts:7-12`. Admin lấy người nhận từ phiên. RLS và quyền ghi tại `db/migrations/20261226180000_daily_goal_reminders.sql:26-33,55-61` có kiểm thử A/B tại `db/tests/24_daily_goal_reminders.test.sql:27-45`. Export lọc theo phiên và bỏ lỗi nội bộ tại `src/lib/privacy/export.ts:82-85`. Chính sách cũ của daily_activity nằm ngoài diff.
-- **SSRF và cấu hình.** `src/lib/push/web-push.ts:13-54,174-205` lọc HTTPS, IP trực tiếp và toàn bộ địa chỉ DNS ngay trong kết nối, không tự theo redirect. `src/lib/push/web-push.test.ts:88-115` kiểm địa chỉ tĩnh và thiếu khóa. Cần bổ sung mock DNS trả hỗn hợp địa chỉ công khai/nội bộ và phản hồi 3xx. `src/app/api/cron/send-reminders/route.ts:11-27` từ chối secret thiếu/ngắn, so sánh an toàn và tắt cache. `src/lib/push/web-push.ts:57-79` kiểm cặp khóa, chỉ bật giả lập với chuỗi `1`. Không thấy khóa thật trong phần cấu hình thay đổi.
-- **Server/client và UI.** `src/app/(app)/settings/page.tsx:14-33` đọc song song sau xác thực. `src/app/(app)/settings/actions.ts:47-71` xác thực lại và làm mới cả hai đường dẫn. `src/features/admin/components/test-reminder-card.tsx:1-6` chỉ nhập kiểu từ bộ gửi. `src/app/admin/dashboard/page.tsx:250-253` có Suspense. Tracker dùng ref và dọn listener. `src/features/progress/components/daily-goal-card.tsx:43-55` giới hạn giá trị ARIA, giữ số phút thật và hỗ trợ giảm chuyển động. Không thấy lỗi API framework rõ ràng trong các đoạn thay đổi.
-- **Giới hạn xác minh.** Review tĩnh theo danh sách nguồn được phép. Không chạy lại test, build, DB hay UI. Kết quả Chromium 375/768/1280, Mailpit và build lấy từ `docs/work/E07-US03/implement-report.md:15-21`. Cần xác nhận cài PWA, bật/tắt, nhận và mở bài trên Android/iOS, cùng đường dự phòng khi không có subscription. Test render tĩnh tại `src/app/(app)/settings/habit-settings-card.test.tsx:14-32` chưa thực hiện các thao tác này.
+Review tĩnh chỉ dựa trên review vòng 1, implement-report và diff đã lọc từ `55ab0da` đến HEAD. Không chạy lại test, DB, build hay UI. Theo `docs/work/E07-US03/implement-report.md:29-30`, kiểm thử vòng sửa dùng schema tạm, chưa thử Push/SMTP thật và migration được sửa tại chỗ. DB đã áp bản cũ cần cập nhật schema trước khi chạy mã mới.

@@ -225,7 +225,14 @@ export async function sendWebPush(
         },
       );
       req.on("error", reject);
-      attempted = true;
+      req.on("socket", (socket) => {
+        if (socket.destroyed) return;
+        if (!socket.connecting) attempted = true;
+        else
+          socket.once("connect", () => {
+            attempted = true;
+          });
+      });
       req.end(data);
     });
     return status >= 200 && status < 300

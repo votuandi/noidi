@@ -144,8 +144,8 @@ async function sendReminderToUser(params: Params) {
         ["email", email],
       ] as const) {
         await db.query(
-          `insert into public.reminder_log(user_id,local_date,channel,status,is_test,lesson_slug,error_message)
-          values($1,$2,$3,$4,$5,$6,$7)`,
+          `insert into public.reminder_log(user_id,local_date,target_date,channel,status,is_test,lesson_slug,error_message)
+          values($1,$2,$2,$3,$4,$5,$6,$7)`,
           [
             id,
             localDate,
@@ -206,7 +206,11 @@ export async function sendAdminTestReminder(user: User) {
   return sendReminderToUser(params);
 }
 
-async function reserve(user: Profile, localDate: string) {
+async function reserve(
+  user: Profile,
+  sentLocalDate: string,
+  targetLocalDate: string,
+) {
   return system(async (db) => {
     const state = await db.one<{
       minutes: number;
@@ -215,20 +219,20 @@ async function reserve(user: Profile, localDate: string) {
       `select p.daily_minutes,coalesce(a.minutes,0) minutes
       from public.profile p left join public.daily_activity a on a.user_id=p.user_id and a.date=$2
       where p.user_id=$1 and p.reminder_enabled and p.reminder_time=$3 and p.timezone=$4`,
-      [user.id, localDate, user.reminder_time, user.timezone],
+      [user.id, targetLocalDate, user.reminder_time, user.timezone],
     );
     const dailyGoalMinutes = state?.daily_minutes ?? DEFAULT_DAILY_GOAL_MINUTES;
     if (!state || state.minutes >= dailyGoalMinutes) return null;
     const claim = await db.one<{ id: string }>(
-      `insert into public.reminder_log(user_id,local_date,channel,status,is_test)
-      values($1,$2,'push','pending',false) on conflict do nothing returning id`,
-      [user.id, localDate],
+      `insert into public.reminder_log(user_id,local_date,target_date,channel,status,is_test)
+      values($1,$2,$3,'push','pending',false) on conflict do nothing returning id`,
+      [user.id, sentLocalDate, targetLocalDate],
     );
     return (
       claim && {
         ...user,
         claimId: claim.id,
-        localDate,
+        localDate: targetLocalDate,
         dailyGoalMinutes,
         todayMinutes: state.minutes,
       }
@@ -259,7 +263,7 @@ export async function runScheduledReminders({
     );
     counts.scanned += users.length;
     for (const user of users) {
-      const { due, localDate } = isReminderDueNow({
+      const { due, localDate: targetLocalDate } = isReminderDueNow({
         timezone: user.timezone,
         reminderTime: user.reminder_time,
         now,
@@ -269,7 +273,8 @@ export async function runScheduledReminders({
         continue;
       }
       try {
-        const params = await reserve(user, localDate);
+        const sentLocalDate = getLocalDateString(user.timezone, now);
+        const params = await reserve(user, sentLocalDate, targetLocalDate);
         if (!params) {
           counts.skipped++;
           continue;
