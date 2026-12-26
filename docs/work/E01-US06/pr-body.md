@@ -46,9 +46,9 @@ node scripts/agents/verify.mjs
 ### Trước khi merge
 
 - [ ] Đã xem link preview
-- [ ] Review đạt (PR đã bỏ nháp) — không merge PR nháp
+- [x] Review đạt (PR đã bỏ nháp) — không merge PR nháp
 - [ ] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
 
 ### Review
 
-Đang chờ review (Pha 5).
+`approved` (vòng 1, reviewer: `antigravity`, 0 blocker · 0 major · 4 minor + 1 nit đã xử lý xong). Chi tiết: [review.md](https://github.com/votuandi/noidi/blob/story/e01-us06-nhap-bai-tu-audio-thu-that/docs/work/E01-US06/review.md).
