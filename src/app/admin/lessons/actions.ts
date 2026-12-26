@@ -274,7 +274,18 @@ export async function uploadDraft(_prev: ActionState, form: FormData): Promise<A
     if (!packaged.ok) return { status: "error", error: packaged.error, issues: packaged.issues };
     const file = path.join(contentRoot(), slug, "audio", "audio.m4a");
     if (!(await lstat(file).catch(() => null))?.isFile()) return errorState("File audio không hợp lệ.");
-    const result = await uploadLessonDraft(slug, packaged.lesson, new Uint8Array(await readFile(file)), { id: user.id, email: user.email ?? "" });
+    const media = packaged.lesson && typeof packaged.lesson === "object"
+      ? (packaged.lesson as { media?: { video?: unknown } }).media
+      : undefined;
+    const videoFile = typeof media?.video === "string" ? media.video : null;
+    let videoBytes: Uint8Array | null = null;
+    if (videoFile) {
+      if (!/^[a-z0-9._-]+\.mp4$/.test(videoFile)) return errorState("File video không hợp lệ.");
+      const videoPath = path.join(contentRoot(), slug, "audio", videoFile);
+      if (!(await lstat(videoPath).catch(() => null))?.isFile()) return errorState("Thiếu file video để đưa lên.");
+      videoBytes = new Uint8Array(await readFile(videoPath));
+    }
+    const result = await uploadLessonDraft(slug, packaged.lesson, new Uint8Array(await readFile(file)), { id: user.id, email: user.email ?? "" }, videoBytes);
     if (!result.ok) return errorState(result.error);
     revalidatePath("/admin/lessons");
     refresh();

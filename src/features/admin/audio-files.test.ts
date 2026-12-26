@@ -13,6 +13,7 @@ it("chỉ ánh xạ các tên được phép", () => {
   }
   expect(resolveAudioFile("root", "A..b", "audio.m4a")).toBeNull();
   expect(resolveAudioFile("root", "lesson", "audio.m4a")).toEqual({ file: path.join("root", "lesson", "audio/audio.m4a"), type: "audio/mp4" });
+  expect(resolveAudioFile("root", "lesson", "video.mp4")).toEqual({ file: path.join("root", "lesson", "audio/video.mp4"), type: "video/mp4" });
   expect(resolveAudioFile("root", "lesson", "preview-0123456789abcdef.wav")?.file).toBe(path.join("root", "lesson", ".pipeline/previews/0123456789abcdef.wav"));
 });
 it("đọc đúng Range đơn, kể cả byte đầu và suffix", () => {

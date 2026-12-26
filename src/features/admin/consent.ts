@@ -3,6 +3,7 @@ import { lstat, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 export const MAX_WAV_BYTES = 60 * 1024 * 1024;
+export const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 export const MAX_CONSENT_BYTES = 10 * 1024 * 1024;
 
 export type ConsentRecord = {
@@ -47,6 +48,51 @@ export function validateWavFile(bytes: Uint8Array): { ok: true } | { ok: false; 
     return { ok: false, error: "File audio không đúng định dạng WAV (thiếu header RIFF/WAVE)." };
   }
   return { ok: true };
+}
+
+const ALLOWED_VIDEO_EXTS = [".mp4", ".mov", ".webm", ".mkv"] as const;
+export type AllowedVideoExt = (typeof ALLOWED_VIDEO_EXTS)[number];
+
+const VIDEO_MIME_BY_EXT: Record<AllowedVideoExt, string> = {
+  ".mp4": "video/mp4",
+  ".mov": "video/quicktime",
+  ".webm": "video/webm",
+  ".mkv": "video/x-matroska",
+};
+
+function matchesVideoMagic(ext: AllowedVideoExt, bytes: Uint8Array): boolean {
+  if (ext === ".mp4" || ext === ".mov") {
+    return bytes.length >= 8 && hasAscii(bytes, 4, "ftyp");
+  }
+  if (ext === ".webm" || ext === ".mkv") {
+    return (
+      bytes.length >= 4 &&
+      bytes[0] === 0x1a &&
+      bytes[1] === 0x45 &&
+      bytes[2] === 0xdf &&
+      bytes[3] === 0xa3
+    );
+  }
+  return false;
+}
+
+export function validateVideoFile(
+  fileName: string,
+  bytes: Uint8Array,
+): { ok: true; ext: AllowedVideoExt; mimeType: string } | { ok: false; error: string } {
+  if (!fileName || fileName.includes("/") || fileName.includes("\\") || fileName.includes("..")) {
+    return { ok: false, error: "Tên file video không hợp lệ." };
+  }
+  if (bytes.length === 0) return { ok: false, error: "File video bị rỗng." };
+  if (bytes.length > MAX_VIDEO_BYTES) return { ok: false, error: "File video vượt quá giới hạn 50 MB." };
+  const ext = path.extname(fileName).toLowerCase() as AllowedVideoExt;
+  if (!ALLOWED_VIDEO_EXTS.includes(ext)) {
+    return { ok: false, error: "File video chỉ nhận định dạng MP4, MOV, WebM hoặc MKV." };
+  }
+  if (!matchesVideoMagic(ext, bytes)) {
+    return { ok: false, error: "Nội dung file video không khớp định dạng (magic bytes không hợp lệ)." };
+  }
+  return { ok: true, ext, mimeType: VIDEO_MIME_BY_EXT[ext] };
 }
 
 function matchesMagic(ext: AllowedExt, bytes: Uint8Array): boolean {
