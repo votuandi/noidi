@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { Settings, ShieldCheck } from "lucide-react";
+import { Settings, ShieldCheck, TrendingUp } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useId, useRef, useState } from "react";
 import { authCopy } from "@/content/auth";
+import { appNavCopy } from "@/content/progress";
 
 const linkClass = "flex min-h-11 items-center gap-3 rounded-xl px-3 text-base text-ink hover:bg-mist";
 
@@ -45,6 +46,7 @@ export function AccountMenu({ email, isAdmin }: { email: string; isAdmin: boolea
             <p className="truncate px-3 py-2 text-sm text-ink-soft">{email}</p>
             <nav aria-label={authCopy.app.account}>
               <ul>
+                <li><Link href="/progress" className={linkClass} onClick={() => setOpen(false)}><TrendingUp className="size-5 text-ink-soft" aria-hidden />{appNavCopy.progress}</Link></li>
                 <li><Link href="/settings" className={linkClass} onClick={() => setOpen(false)}><Settings className="size-5 text-ink-soft" aria-hidden />{authCopy.app.settings}</Link></li>
                 {isAdmin ? <li><Link href="/admin" className={linkClass} onClick={() => setOpen(false)}><ShieldCheck className="size-5 text-ink-soft" aria-hidden />{authCopy.app.admin}</Link></li> : null}
               </ul>
