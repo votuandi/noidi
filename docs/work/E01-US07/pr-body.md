@@ -39,9 +39,9 @@ npx vitest run src/features/player/components/lesson-player.test.tsx
 ### Trước khi merge
 
 - [x] `node scripts/agents/verify.mjs` đạt toàn bộ (`lint`, `types`, `test`, `schema`, `seed`, `skills`, `pipeline`, `build`)
-- [ ] Review đạt (PR đã bỏ nháp) — không merge PR nháp
-- [ ] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
+- [x] Review đạt (PR đã bỏ nháp) — `verdict: approved` (vòng 1, 0 blocker, 0 major)
+- [x] CI xanh (`web`, `pipeline`, `db`)
 
 ### Review
 
-Đang chờ review vòng 1.
+`verdict: approved` (vòng 1 — 0 blocker, 0 major, 3 minor/nit). Chi tiết tại `docs/work/E01-US07/review.md`.
