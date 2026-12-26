@@ -6,17 +6,40 @@ import { signOut } from "@/lib/auth/actions";
 import { requireUser } from "@/lib/auth/session";
 import { HabitSettingsCard } from "./habit-settings-card";
 import { parseDailyMinutes, parseReminderTime } from "@/features/habits/config";
+import {
+  DEFAULT_LEVEL,
+  parseCefrLevel,
+  parseLearningGoal,
+} from "@/features/placement/config";
 import { withUser, type Tables } from "@/lib/db";
 import { parseRetentionDays } from "@/lib/privacy/retention";
 import { DataPrivacyCard } from "./data-privacy-card";
+import { LearningProfileCard } from "./profile-settings-card";
 import { ShadowSettingsCard } from "./shadow-settings-card";
 
 async function SettingsContent() {
   const user = await requireUser("/settings");
   const [profile, recordings, subscriptions] = await Promise.all([
     withUser(user, (db) =>
-      db.one<Pick<Tables<"profile">, "daily_minutes" | "timezone" | "reminder_enabled" | "reminder_time" | "shadow_blind_require_pass" | "recording_retention_days">>(
-        "select daily_minutes, timezone, reminder_time, reminder_enabled, shadow_blind_require_pass, recording_retention_days from public.profile where user_id = $1",
+      db.one<
+        Pick<
+          Tables<"profile">,
+          | "listen_level"
+          | "speak_level"
+          | "goal"
+          | "daily_minutes"
+          | "timezone"
+          | "reminder_enabled"
+          | "reminder_time"
+          | "shadow_blind_require_pass"
+          | "recording_retention_days"
+        >
+      >(
+        `select listen_level, speak_level, goal,
+                daily_minutes, timezone, reminder_time, reminder_enabled,
+                shadow_blind_require_pass, recording_retention_days
+         from public.profile
+         where user_id = $1`,
         [user.id],
       ),
     ),
@@ -48,6 +71,13 @@ async function SettingsContent() {
           </SubmitButton>
         </form>
       </section>
+      <LearningProfileCard
+        initial={{
+          listenLevel: parseCefrLevel(profile?.listen_level) ?? DEFAULT_LEVEL,
+          speakLevel: parseCefrLevel(profile?.speak_level) ?? DEFAULT_LEVEL,
+          goal: parseLearningGoal(profile?.goal),
+        }}
+      />
       <HabitSettingsCard
         initial={{
           dailyMinutes: parseDailyMinutes(profile?.daily_minutes) ?? 15,
