@@ -41,9 +41,9 @@ npx playwright test tests/e2e/e02-us03-today.spec.ts
 ### Trước khi merge
 
 - [x] Đã kiểm tra UI 375/768/1280 px
-- [ ] Review đạt (PR đã bỏ nháp) — không merge PR nháp
+- [x] Review đạt (PR đã bỏ nháp) — không merge PR nháp
 - [ ] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
 
 ### Review
 
-Đang chờ vòng review độc lập.
+`approved` sau 2 vòng review chéo (`claude` Opus vòng 1 → sửa đủ 11/11 phát hiện → `claude` Sonnet vòng 2 xác nhận đạt, 0 blocker, 0 major). Chi tiết: `docs/work/E02-US03/review.md`.
