@@ -104,6 +104,13 @@ export type Database = {
       updated_by: string | null;
       updated_at: string;
     };
+    lesson_session_start: {
+      id: string;
+      user_id: string;
+      lesson_id: string;
+      source: string;
+      started_at: string;
+    };
     lesson_status_event: {
       id: number;
       lesson_id: string;
