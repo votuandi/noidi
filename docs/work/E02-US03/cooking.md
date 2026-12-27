@@ -1,6 +1,6 @@
 ---
 id: E02-US03
-status: approved
+status: implemented
 implementer: herdr-worker
 updated: 2026-12-27
 ---
@@ -211,7 +211,7 @@ Trong section `Người học` (`ListenPassCount` trong `src/app/admin/dashboard
 
 ### Bước 1 — Migration `lesson_session_start`, RPC `admin_today_session_stats` và test pgTAP
 
-- [ ] Xong
+- [x] Xong
 - **File:** `db/migrations/20261227100000_today_session_start.sql` (tạo), `db/tests/26_today_session_start.test.sql` (tạo), `src/lib/db/types.ts` (sinh lại bằng `npm run db:types` nếu có Docker; nếu không thì bổ sung bảng `lesson_session_start` đúng thứ tự chữ cái và ghi chú cho điều phối viên chạy `npm run db:check`).
 - **Làm gì:**
   - Tạo migration đúng SQL ở Mục 4.
@@ -221,7 +221,7 @@ Trong section `Người học` (`ListenPassCount` trong `src/app/admin/dashboard
 
 ### Bước 2 — Logic thuần `src/features/today/` và copy `src/content/today.ts`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/content/today.ts` (tạo), `src/features/today/recommend.ts` (tạo), `src/features/today/recommend.test.ts` (tạo), `src/features/today/lowest-sentences.ts` (tạo), `src/features/today/lowest-sentences.test.ts` (tạo), `src/features/today/stats.ts` (tạo), `src/features/today/stats.test.ts` (tạo).
 - **Tạo ra:**
   - `src/features/today/recommend.ts`:
@@ -258,7 +258,7 @@ Trong section `Người học` (`ListenPassCount` trong `src/app/admin/dashboard
 
 ### Bước 3 — Server DAL `src/features/today/data.ts` và route `POST /api/lesson-session`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/today/data.ts` (tạo), `src/features/today/data.test.ts` (tạo), `src/app/api/lesson-session/route.ts` (tạo), `src/app/api/lesson-session/route.test.ts` (tạo).
 - **Skill:** `react-best-practices`: `async-parallel`, `server-parallel-fetching`.
 - **Dùng:** `pickTodayLessons`, `pickLowestSentencesThisWeek`, `parseLessonSessionBody`, `withUser`, `segmentsFromPayload`, `getLocalDateString` (từ `src/lib/scoring/quota.ts` hoặc `src/features/progress/metrics.ts`), `DEFAULT_DAILY_GOAL_MINUTES`, `DEFAULT_TIMEZONE`, `resolveAppOrigin`, `getCurrentUser`, `readLimited`.
@@ -280,7 +280,7 @@ Trong section `Người học` (`ListenPassCount` trong `src/app/admin/dashboard
 
 ### Bước 4 — UI trang `/today` (`src/app/(app)/today/page.tsx` + `TodayDashboard`)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/features/today/components/today-dashboard.tsx` (tạo), `src/features/today/components/today-dashboard.test.tsx` (tạo), `src/app/(app)/today/page.tsx` (tạo).
 - **Skill:** `react-best-practices`: `async-suspense-boundaries`; `composition-patterns`: Server Component mặc định (`today-dashboard.tsx` không cần `"use client"` vì toàn bộ tương tác là `<Link>` / `<ButtonLink>`!).
 - **Làm gì:**
@@ -297,7 +297,7 @@ Trong section `Người học` (`ListenPassCount` trong `src/app/admin/dashboard
 
 ### Bước 5 — Chuyển trang đích đăng nhập sang `/today`, cập nhật điều hướng & kết nối `LessonFlow`
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/lib/auth/next-path.ts` (sửa), `src/proxy.ts` (sửa), `src/content/progress.ts` (sửa), `src/components/app/app-nav.tsx` (sửa), `src/app/(app)/layout.tsx` (sửa), `src/app/(app)/settings/actions.ts` (sửa), `src/app/(app)/settings/actions.test.ts` (sửa), `src/app/(app)/lesson/[slug]/page.tsx` (sửa), `src/features/listening/passes.ts` (sửa), `src/features/listening/components/lesson-flow.tsx` (sửa), `src/app/(app)/lesson/[slug]/learn/page.tsx` (sửa).
 - **Làm gì:**
   - `src/lib/auth/next-path.ts`: đổi `export const DEFAULT_NEXT_PATH = "/today";`.
@@ -315,7 +315,7 @@ Trong section `Người học` (`ListenPassCount` trong `src/app/admin/dashboard
 
 ### Bước 6 — Ô KPI Admin Dashboard và cập nhật E2E auth
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/content/admin.ts` (sửa), `src/features/admin/data.ts` (sửa), `src/app/admin/dashboard/page.tsx` (sửa), `tests/e2e/e00-us02-auth.spec.ts` (sửa).
 - **Làm gì:**
   - `src/content/admin.ts`: thêm `todaySessionStats`:
