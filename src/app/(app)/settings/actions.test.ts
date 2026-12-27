@@ -42,7 +42,7 @@ it("lọc đầu vào và lưu cài đặt cho phiên hiện tại", async () =>
   expect(mock.query).not.toHaveBeenCalled();
   expect((await updateHabitSettingsAction(input)).ok).toBe(true);
   expect(mock.query.mock.calls[0][1]).toEqual(["u", 15, "UTC", true, "20:00"]);
-  expect(mock.refresh.mock.calls).toEqual([["/settings"], ["/progress"]]);
+  expect(mock.refresh.mock.calls).toEqual([["/settings"], ["/progress"], ["/today"]]);
   expect(
     (
       await updateHabitSettingsAction({
@@ -93,7 +93,7 @@ it("mặc định trình độ là B1 và kiểm tra đầu vào khi cập nhậ
   });
   expect(saved.ok).toBe(true);
   expect(mock.query.mock.calls[0][1]).toEqual(["u", "B2", "B1", "presentations"]);
-  expect(mock.refresh.mock.calls).toEqual([["/settings"], ["/library"]]);
+  expect(mock.refresh.mock.calls).toEqual([["/settings"], ["/library"], ["/today"]]);
 
   const clearedGoal = await updateLearningProfileAction({
     listenLevel: "A2",

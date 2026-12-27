@@ -29,7 +29,7 @@ async function LessonIntroduction({ params }: { params: Promise<{ slug: string }
     {lesson.situation !== null ? <p className="text-lg leading-relaxed text-ink-soft">{lesson.situation}</p> : null}
     <ul className="flex flex-wrap gap-2">{meta.map(label => <li key={label} className="rounded-full bg-mist px-3 py-1 text-sm font-semibold text-ink">{label}</li>)}</ul>
     <PreviewPlayer src={lesson.audioUrl} previewMs={lesson.previewMs} />
-    <div><StartLink tone="orange" href={`/lesson/${slug}/learn`} className="w-full sm:w-auto">{libraryCopy.start}</StartLink></div>
+    <div><StartLink tone="orange" href={`/lesson/${slug}/learn?from=library`} className="w-full sm:w-auto">{libraryCopy.start}</StartLink></div>
   </div>;
 }
 export default function LessonPage({ params }: { params: Promise<{ slug: string }> }) {

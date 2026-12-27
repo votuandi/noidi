@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { appNavCopy } from "@/content/progress";
 
 const NAV_ITEMS = [
+  { href: "/today", label: appNavCopy.today, shortLabel: appNavCopy.today },
   { href: "/library", label: appNavCopy.library, shortLabel: appNavCopy.library },
   { href: "/vocab", label: appNavCopy.vocab, shortLabel: appNavCopy.vocab },
   { href: "/progress", label: appNavCopy.progress, shortLabel: appNavCopy.progress },

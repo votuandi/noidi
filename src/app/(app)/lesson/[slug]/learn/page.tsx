@@ -7,6 +7,7 @@ import { playerCopy } from "@/content/player";
 import { libraryCopy } from "@/content/library";
 import { requireUser } from "@/lib/auth/session";
 import { getLearnLesson } from "@/features/player/data";
+import { parseSessionSource } from "@/features/today/stats";
 import { StateNotice } from "@/features/admin/components/state-notice";
 import { ButtonLink } from "@/features/admin/components/button-link";
 
@@ -17,10 +18,13 @@ async function LearnLesson({ params, searchParams }: PageProps<"/lesson/[slug]/l
   const result = await getLearnLesson(user.id, slug);
   if (result.kind === "not-found") notFound();
   if (result.kind === "error") return <StateNotice tone="error" action={<ButtonLink tone="mist" href={`/lesson/${slug}/learn`}>{libraryCopy.reload}</ButtonLink>}>{libraryCopy.loadError}</StateNotice>;
+  const fromRaw = Array.isArray(query.from) ? query.from[0] : query.from;
+  const sessionSource = parseSessionSource(fromRaw);
+  const stepRaw = Array.isArray(query.step) ? query.step[0] : query.step;
   return <div className="flex max-w-3xl flex-col gap-6">
     <Link href={`/lesson/${slug}`} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-azure"><ArrowLeft className="size-4" aria-hidden />{playerCopy.backToIntro}</Link>
     <h1 className="font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">{result.lesson.title}</h1>
-    <LessonFlow mode="learner" lesson={result.lesson} version={result.version} progress={result.progress} hasProgress={result.hasProgress} wantsVocab={query.step === "vocab"} positionMs={result.positionMs} mainIdea={result.mainIdea} mcq={result.mcq} gaps={result.gaps} dictation={result.dictation} summary={result.summary} summaryRemainingToday={result.summaryRemainingToday} firstRating={result.firstRating} initialListeningResult={result.listeningResult} shadowSegmentIds={result.shadowSegmentIds} shadowPassages={result.shadowPassages} learnerLevel={result.learnerLevel} speechThresholds={result.speechThresholds} initialPreviousScores={result.previousSpeechScores} initialSavedRecordings={result.savedSpeechRecordings} hasPassedShadowText={result.hasPassedShadowText} shadowBlindRequirePass={result.shadowBlindRequirePass} recordingRetentionDays={result.recordingRetentionDays} needsRecordingConsent={result.needsRecordingConsent} shadowFullHistory={result.shadowFullHistory} vocab={{ slug, version: result.version, audioUrl: result.lesson.audioUrl, durationMs: result.lesson.durationMs, cards: result.vocab, segments: result.lesson.segments, savedTerms: result.savedTerms }} />
+    <LessonFlow mode="learner" lesson={result.lesson} version={result.version} progress={result.progress} hasProgress={result.hasProgress} wantsVocab={stepRaw === "vocab"} wantsShadowing={stepRaw === "shadowing"} sessionSource={sessionSource} positionMs={result.positionMs} mainIdea={result.mainIdea} mcq={result.mcq} gaps={result.gaps} dictation={result.dictation} summary={result.summary} summaryRemainingToday={result.summaryRemainingToday} firstRating={result.firstRating} initialListeningResult={result.listeningResult} shadowSegmentIds={result.shadowSegmentIds} shadowPassages={result.shadowPassages} learnerLevel={result.learnerLevel} speechThresholds={result.speechThresholds} initialPreviousScores={result.previousSpeechScores} initialSavedRecordings={result.savedSpeechRecordings} hasPassedShadowText={result.hasPassedShadowText} shadowBlindRequirePass={result.shadowBlindRequirePass} recordingRetentionDays={result.recordingRetentionDays} needsRecordingConsent={result.needsRecordingConsent} shadowFullHistory={result.shadowFullHistory} vocab={{ slug, version: result.version, audioUrl: result.lesson.audioUrl, durationMs: result.lesson.durationMs, cards: result.vocab, segments: result.lesson.segments, savedTerms: result.savedTerms }} />
   </div>;
 }
 export default function LearnPage(props: PageProps<"/lesson/[slug]/learn">) {
