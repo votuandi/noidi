@@ -9,6 +9,7 @@ export const EXPORT_MAX_RECORDING_BYTES = 50 * 1024 * 1024;
 const TABLES = [
   "profile",
   "lesson_progress",
+  "lesson_session_start",
   "listen_pass",
   "test_attempt",
   "listening_test_result",

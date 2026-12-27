@@ -75,6 +75,7 @@ export async function updateHabitSettingsAction(input: HabitInput) {
   }
   revalidatePath("/settings");
   revalidatePath("/progress");
+  revalidatePath("/today");
   return { ok: true, message: habitsCopy.saved };
 }
 
@@ -132,6 +133,7 @@ export async function updateLearningProfileAction(
 
   revalidatePath("/settings");
   revalidatePath("/library");
+  revalidatePath("/today");
   return {
     ok: true,
     listenLevel,

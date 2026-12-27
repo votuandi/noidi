@@ -32,7 +32,7 @@ test("điều khiển, phím tắt, vùng chạm và tiếp tục đúng câu", 
   const segments = await timings();
   await page.goto(`/lesson/${slug}`);
   await page.getByRole("link", { name: "Bắt đầu", exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/lesson/${slug}/learn$`));
+  await expect(page).toHaveURL(new RegExp(`/lesson/${slug}/learn(\\?from=library)?$`));
   await page.getByRole("button", { name: "Bỏ qua", exact: true }).click();
   // Các điều khiển lặp thuộc lượt nghe chi tiết.
   await seekToEnd(page);

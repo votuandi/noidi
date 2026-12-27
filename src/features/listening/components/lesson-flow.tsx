@@ -58,9 +58,11 @@ import { createActiveTimer } from "@/lib/analytics/active-timer";
 import type { CefrLevel, SpeechColorThresholds } from "@/lib/scoring/thresholds";
 import type { RetentionDays } from "@/lib/privacy/retention";
 import type { SavedRecordingPair, ShadowFullHistory } from "@/lib/scoring/types";
+import type { SessionSource } from "@/features/today/stats";
 import {
   currentPass,
   initialView,
+  shouldRecordLessonSession,
   type LessonStepId,
   type ListenProgress,
   type MainIdeaQuestion,
@@ -90,6 +92,8 @@ export function LessonFlow({
   progress: initialProgress,
   hasProgress,
   wantsVocab,
+  wantsShadowing = false,
+  sessionSource,
   positionMs,
   mainIdea,
   previewAnswer = null,
@@ -124,6 +128,8 @@ export function LessonFlow({
   progress: ListenProgress;
   hasProgress: boolean;
   wantsVocab: boolean;
+  wantsShadowing?: boolean;
+  sessionSource?: SessionSource;
   positionMs: number;
   mainIdea: MainIdeaQuestion | null;
   previewAnswer?: number | null;
@@ -154,13 +160,26 @@ export function LessonFlow({
   const hasVocab = vocab !== null && vocab.cards.length > 0;
   const [progress, setProgress] = useState(initialProgress);
   const [view, setView] = useState<LessonStepId>(() => {
-    const v = initialView(initialProgress, { hasProgress, wantsVocab });
+    const v = initialView(initialProgress, { hasProgress, wantsVocab, wantsShadowing });
     return v === "vocab" && !hasVocab
       ? initialProgress.step === "test"
         ? "test"
         : `listen-${currentPass(initialProgress) ?? 1}`
       : v;
   });
+  const sessionRecordedRef = useRef(false);
+  useEffect(() => {
+    if (!shouldRecordLessonSession(mode, sessionRecordedRef.current)) return;
+    sessionRecordedRef.current = true;
+    void fetch("/api/lesson-session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        slug: lesson.slug,
+        source: sessionSource ?? "other",
+      }),
+    }).catch(() => {});
+  }, [lesson.slug, mode, sessionSource]);
   const [firstRating, setFirstRating] = useState(initialRating);
   // Giữ ở đây vì ShadowingStep unmount khi người học đổi bước.
   const [consentSaved, setConsentSaved] = useState(false);

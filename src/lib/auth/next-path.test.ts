@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_NEXT_PATH, safeNextPath } from "./next-path";
 
 describe("safeNextPath", () => {
+  it("mặc định chuyển về /today", () => {
+    expect(DEFAULT_NEXT_PATH).toBe("/today");
+  });
   it.each([
     ["/settings", "/settings"],
     ["/admin?x=1", "/admin?x=1"],

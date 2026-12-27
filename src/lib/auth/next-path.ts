@@ -1,4 +1,4 @@
-export const DEFAULT_NEXT_PATH = "/library";
+export const DEFAULT_NEXT_PATH = "/today";
 
 export function safeNextPath(raw: unknown): string {
   if (typeof raw !== "string" || !raw || raw.length > 512) return DEFAULT_NEXT_PATH;

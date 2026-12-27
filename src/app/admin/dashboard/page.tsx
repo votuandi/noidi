@@ -5,8 +5,9 @@ import { ButtonLink } from "@/components/button-link";
 import { buttonBase, buttonTones } from "@/components/ui/button-tones";
 import { adminCopy } from "@/content/admin";
 import { TestReminderCard } from "@/features/admin/components/test-reminder-card";
-import { getAdminReminderStatsToday, getAdminCommuteStats, getAdminRecordingCleanupStatus, getAdminSpeechStats, getListenPassCount, getLessonStatusCounts, getMonitoringLinks, listProductionLessons } from "@/features/admin/data";
+import { getAdminReminderStatsToday, getAdminCommuteStats, getAdminRecordingCleanupStatus, getAdminSpeechStats, getAdminTodaySessionStats, getListenPassCount, getLessonStatusCounts, getMonitoringLinks, listProductionLessons } from "@/features/admin/data";
 import { computeCommuteSharePercent } from "@/features/commute/engine";
+import { computeTodaySessionSharePercent } from "@/features/today/stats";
 import { getAdminBetaMetrics } from "@/features/admin/learners";
 import { AdminPage } from "@/features/admin/components/admin-page";
 import { StateNotice } from "@/features/admin/components/state-notice";
@@ -39,12 +40,18 @@ async function SystemCounts() {
 }
 
 async function ListenPassCount() {
-  const [beta, passes, commute] = await Promise.all([
+  const [beta, passes, commute, todaySessions] = await Promise.all([
     getAdminBetaMetrics(),
     getListenPassCount(),
     getAdminCommuteStats(),
+    getAdminTodaySessionStats(),
   ]);
-  if (beta.kind === "error" || passes.kind === "error" || commute.kind === "error") {
+  if (
+    beta.kind === "error" ||
+    passes.kind === "error" ||
+    commute.kind === "error" ||
+    todaySessions.kind === "error"
+  ) {
     return (
       <StateNotice
         tone="error"
@@ -58,6 +65,12 @@ async function ListenPassCount() {
     commute.data.commuteMinutes,
     commute.data.totalMinutes,
   );
+  const todaySharePercent = computeTodaySessionSharePercent(
+    todaySessions.data.todaySessions,
+    todaySessions.data.totalSessions,
+  );
+  const todayMet = todaySharePercent !== null && todaySharePercent >= 70;
+  const TodayIcon = todayMet ? CircleCheck : TriangleAlert;
   const { activeLearners7d, day7RetentionPercent, day7RetainedCount, day7EligibleCount, avgMinutes7d } = beta.data;
   const copy = adminCopy.betaMetrics;
   const met = day7RetentionPercent !== null && day7RetentionPercent >= 30;
@@ -91,7 +104,7 @@ async function ListenPassCount() {
           <p className="mt-1 text-sm text-ink-soft">{copy.averageHint}</p>
         </li>
       </ul>
-      <ul className="mt-4 grid gap-4 sm:grid-cols-2">
+      <ul className="mt-4 grid gap-4 sm:grid-cols-3">
         <li className="rounded-2xl bg-mist p-5">
           <p className="text-sm text-ink-soft">{adminCopy.listenPasses7d}</p>
           <p className="mt-1 font-display text-4xl font-extrabold tabular-nums text-ink">
@@ -106,6 +119,28 @@ async function ListenPassCount() {
           </p>
           <p className="mt-1 text-sm font-medium text-ink-soft">
             {adminCopy.commuteStats.shareLabel(sharePercent)}
+          </p>
+        </li>
+        <li className="rounded-2xl bg-mist p-5">
+          <p className="text-sm text-ink-soft">{adminCopy.todaySessionStats.label}</p>
+          {todaySharePercent === null ? (
+            <p className="mt-1 font-display text-2xl font-bold text-ink">
+              {adminCopy.todaySessionStats.insufficient}
+            </p>
+          ) : (
+            <>
+              <p className={value}>{todaySharePercent}%</p>
+              <p className={`flex items-center gap-1 text-sm font-semibold ${todayMet ? "text-good" : "text-warn"}`}>
+                <TodayIcon aria-hidden className="size-4" />
+                {todayMet ? adminCopy.todaySessionStats.met : adminCopy.todaySessionStats.below}
+              </p>
+            </>
+          )}
+          <p className="mt-1 text-sm text-ink-soft tabular-nums">
+            {adminCopy.todaySessionStats.ratioHint(
+              todaySessions.data.todaySessions,
+              todaySessions.data.totalSessions,
+            )}
           </p>
         </li>
       </ul>

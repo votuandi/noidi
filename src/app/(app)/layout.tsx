@@ -15,7 +15,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     <>
       <header className="border-b border-ink/10 bg-white">
         <div className="shell flex h-16 items-center justify-between gap-2 sm:gap-4">
-          <Logo href="/library" label={authCopy.app.logoLabel} />
+          <Logo href="/today" label={authCopy.app.logoLabel} />
           <Suspense fallback={<div className="h-11 w-48 rounded-full bg-mist/60" aria-hidden />}>
             <AppNav />
           </Suspense>

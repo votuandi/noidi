@@ -57,8 +57,8 @@ test("GET link hai lần vẫn đăng nhập được", async ({ page, context, 
 
 test("mã 6 số đăng nhập và next độc hại không chuyển ra ngoài", async ({ page }) => {
   await loginWithCode(page, uniqueEmail("code"), "/login?next=%2F%2Fevil.com");
-  await expect(page).toHaveURL("http://localhost:8050/library");
-  await expect(page.getByRole("heading", { level: 1, name: "Thư viện", exact: true })).toBeVisible();
+  await expect(page).toHaveURL("http://localhost:8050/today");
+  await expect(page.getByRole("heading", { level: 1, name: "Hôm nay", exact: true })).toBeVisible();
 });
 
 test("mã sai hiện hướng dẫn nhận mã mới", async ({ page }) => {

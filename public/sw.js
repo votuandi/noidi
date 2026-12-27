@@ -5,7 +5,7 @@ function localUrl(path) {
       if (url.origin === self.location.origin) return url.href;
     } catch {}
   }
-  return self.location.origin + "/library";
+  return self.location.origin + "/today";
 }
 self.addEventListener("push", (event) => {
   let data;

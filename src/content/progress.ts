@@ -2,6 +2,7 @@ import type { ListeningErrorGroup } from "../features/tests/results";
 
 export const appNavCopy = {
   ariaLabel: "Điều hướng chính",
+  today: "Hôm nay",
   library: "Thư viện",
   vocab: "Sổ từ",
   progress: "Tiến độ",
