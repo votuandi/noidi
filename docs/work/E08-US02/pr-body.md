@@ -40,9 +40,9 @@ Không có màn hình UI mới (story thuần vận hành/hạ tầng, API healt
 ### Trước khi merge
 
 - [x] Đã xem link preview (không đổi UI)
-- [ ] Review đạt (PR đã bỏ nháp) — không merge PR nháp
-- [ ] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
+- [x] Review đạt (PR đã bỏ nháp) — không merge PR nháp
+- [x] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
 
 ### Review
 
-Đang chờ review vòng 1.
+`approved` vòng 1 (0 blocker, 0 major; đã xử lý toàn bộ 4 minor + 2 nit trong commit bổ sung). Xem chi tiết trong [review.md](https://github.com/votuandi/noidi/blob/story/e08-us02-trien-khai-production-va-quay-ve-ban/docs/work/E08-US02/review.md) và comment review trên PR.
