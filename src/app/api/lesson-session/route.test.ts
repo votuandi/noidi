@@ -82,17 +82,41 @@ describe("POST /api/lesson-session", () => {
     expect(mock.query).not.toHaveBeenCalled();
   });
 
-  it("ghi nhận phiên mới và trả 204 với Cache-Control: no-store", async () => {
+  it("khóa advisory lock trước khi kiểm tra 30 phút, ghi nhận phiên mới và trả 204 với Cache-Control: no-store", async () => {
+    const order: string[] = [];
+    mock.one.mockReset();
+    mock.one
+      .mockImplementationOnce(async () => {
+        order.push("select_lesson");
+        return { id: "lesson-id" };
+      })
+      .mockImplementationOnce(async () => {
+        order.push("select_recent");
+        return null;
+      });
+    mock.query.mockImplementation(async (sql: string) => {
+      if (sql.includes("pg_advisory_xact_lock")) order.push("lock");
+      if (sql.includes("insert into public.lesson_session_start")) order.push("insert");
+      return [];
+    });
+
     const res = await POST(makeRequest());
     expect(res.status).toBe(204);
     expect(res.headers.get("cache-control")).toBe("no-store");
-    expect(mock.query).toHaveBeenCalledWith(
+    expect(order).toEqual(["select_lesson", "lock", "select_recent", "insert"]);
+    expect(mock.query).toHaveBeenNthCalledWith(
+      1,
+      "select pg_advisory_xact_lock(hashtext($1), hashtext($2))",
+      [user.id, "lesson-id"],
+    );
+    expect(mock.query).toHaveBeenNthCalledWith(
+      2,
       "insert into public.lesson_session_start (user_id, lesson_id, source) values ($1, $2, $3)",
       [user.id, "lesson-id", "today"],
     );
   });
 
-  it("dedup trong 30 phút: không chèn thêm nhưng vẫn trả 204", async () => {
+  it("dedup trong 30 phút: vẫn khóa advisory lock, không chèn thêm và trả 204", async () => {
     mock.one.mockReset();
     mock.one
       .mockResolvedValueOnce({ id: "lesson-id" })
@@ -100,7 +124,11 @@ describe("POST /api/lesson-session", () => {
 
     const res = await POST(makeRequest());
     expect(res.status).toBe(204);
-    expect(mock.query).not.toHaveBeenCalled();
+    expect(mock.query).toHaveBeenCalledTimes(1);
+    expect(mock.query).toHaveBeenCalledWith(
+      "select pg_advisory_xact_lock(hashtext($1), hashtext($2))",
+      [user.id, "lesson-id"],
+    );
   });
 
   it("ẩn lỗi DB và trả 500", async () => {

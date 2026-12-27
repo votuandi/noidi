@@ -3,7 +3,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "NóiĐi – Luyện nghe và nói tiếng Anh",
     short_name: "NóiĐi",
-    start_url: "/library",
+    start_url: "/today",
     display: "standalone",
     background_color: "#ffffff",
     theme_color: "#1857f0",

@@ -57,6 +57,11 @@ export async function POST(request: Request): Promise<Response> {
         return reply(404);
       }
 
+      await db.query(
+        "select pg_advisory_xact_lock(hashtext($1), hashtext($2))",
+        [user.id, lesson.id],
+      );
+
       const recent = await db.one(
         "select 1 from public.lesson_session_start where user_id = $1 and lesson_id = $2 and started_at >= now() - interval '30 minutes' limit 1",
         [user.id, lesson.id],

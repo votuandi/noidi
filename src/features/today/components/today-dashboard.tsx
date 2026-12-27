@@ -90,7 +90,7 @@ export function TodayDashboard({ data }: { data: TodayPageData }) {
       ) : null}
 
       <section
-        aria-label={todayCopy.goal.label}
+        aria-label={todayCopy.summaryAriaLabel}
         className="grid gap-4 md:grid-cols-2"
       >
         <div className="flex flex-col justify-between gap-4 rounded-2xl border border-ink/10 bg-white p-5">
@@ -228,7 +228,7 @@ export function TodayDashboard({ data }: { data: TodayPageData }) {
                 <ArrowRight className="size-5" aria-hidden />
               </ButtonLink>
               <a
-                href={`/lesson/${primary.lesson.slug}`}
+                href={`/lesson/${primary.lesson.slug}?from=today`}
                 className="inline-flex min-h-11 items-center justify-center rounded-full px-3 text-sm font-medium text-ink-soft underline-offset-4 hover:text-ink hover:underline"
               >
                 {todayCopy.primary.viewOverview}
@@ -255,13 +255,18 @@ export function TodayDashboard({ data }: { data: TodayPageData }) {
             {todayCopy.alternatives.heading}
           </h2>
           <div className="grid gap-4 md:grid-cols-2">
-            {recommendation.alternatives.map((lesson) => (
+            {recommendation.alternatives.map(({ lesson, action }) => (
               <article
                 key={lesson.id}
                 className="flex flex-col justify-between gap-4 rounded-2xl border border-ink/10 bg-white p-5"
               >
                 <div>
                   <div className="flex flex-wrap items-center gap-2 text-xs text-ink-soft">
+                    {action === "continue" ? (
+                      <span className="rounded-full border border-azure/20 bg-mist px-2.5 py-1 font-semibold text-azure">
+                        {todayCopy.alternatives.inProgressBadge}
+                      </span>
+                    ) : null}
                     <span className="rounded-full bg-mist px-2.5 py-1 font-medium text-ink">
                       {topicLabel(lesson.topic)}
                     </span>
@@ -291,7 +296,7 @@ export function TodayDashboard({ data }: { data: TodayPageData }) {
                     href={`/lesson/${lesson.slug}/learn?from=today`}
                     className="min-h-11 w-full sm:w-auto"
                   >
-                    <span>{todayCopy.alternatives.cta}</span>
+                    <span>{todayCopy.alternatives.cta[action]}</span>
                     <ArrowRight className="size-4" aria-hidden />
                   </ButtonLink>
                 </div>

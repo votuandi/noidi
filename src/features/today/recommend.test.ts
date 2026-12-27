@@ -70,7 +70,10 @@ describe("pickTodayLessons", () => {
       reason: "in_progress",
     });
     expect(result.lastAccent).toBe("en-GB");
-    expect(result.alternatives.map((l) => l.id)).toEqual(["l3", "l1"]);
+    expect(result.alternatives.map((a) => ({ id: a.lesson.id, action: a.action }))).toEqual([
+      { id: "l3", action: "start" },
+      { id: "l1", action: "continue" },
+    ]);
   });
 
   it("chọn bài mới đúng CEFR + khớp mục tiêu + khác giọng bài gần nhất", () => {
@@ -123,7 +126,10 @@ describe("pickTodayLessons", () => {
       reason: "matched",
     });
     expect(result.lastAccent).toBe("en-US");
-    expect(result.alternatives.map((l) => l.id)).toEqual(["same-accent", "other-topic"]);
+    expect(result.alternatives.map((a) => ({ id: a.lesson.id, action: a.action }))).toEqual([
+      { id: "same-accent", action: "start" },
+      { id: "other-topic", action: "start" },
+    ]);
   });
 
   it("fallback đúng thứ tự: cùng giọng -> khác mục tiêu -> CEFR gần nhất", () => {
@@ -140,12 +146,13 @@ describe("pickTodayLessons", () => {
     });
 
     // Cả A2 và B2 đều cách B1 1 bậc; B2 khớp topic meetings nên thắng
+    // Không có bài nào cùng trình độ B1 nên alternatives rỗng (không lấp bài khác trình độ)
     expect(result.primary).toEqual({
       lesson: lessons[1],
       action: "start",
       reason: "fallback",
     });
-    expect(result.alternatives.map((l) => l.id)).toEqual(["a2-news"]);
+    expect(result.alternatives).toEqual([]);
   });
 
   it("khi đã học hết mọi bài, chọn bài có completedAt cũ nhất để ôn lại", () => {
@@ -190,7 +197,10 @@ describe("pickTodayLessons", () => {
       action: "review",
       reason: "all_completed",
     });
-    expect(result.alternatives.map((l) => l.id)).toEqual(["l1", "l3"]);
+    // Chỉ giữ bài cùng trình độ B1 (l1), không lấy bài B2 (l3); action là "review"
+    expect(result.alternatives.map((a) => ({ id: a.lesson.id, action: a.action }))).toEqual([
+      { id: "l1", action: "review" },
+    ]);
   });
 
   it("mặc định targetLevel là B1 khi listenLevel rỗng hoặc không hợp lệ, và trả 0 bài thay thế khi chỉ có 1 bài", () => {
@@ -204,6 +214,24 @@ describe("pickTodayLessons", () => {
 
     expect(result.targetLevel).toBe("B1");
     expect(result.primary?.lesson.id).toBe("solo");
+    expect(result.alternatives).toEqual([]);
+  });
+
+  it("alternatives chỉ lọc đúng trình độ targetLevel, không lấp bằng bài khác trình độ", () => {
+    const lessons = [
+      makeLesson({ id: "b1-main", slug: "b1-main", cefr: "B1" }),
+      makeLesson({ id: "a2-other", slug: "a2-other", cefr: "A2" }),
+      makeLesson({ id: "b2-other", slug: "b2-other", cefr: "B2" }),
+    ];
+
+    const result = pickTodayLessons({
+      lessons,
+      progress: [],
+      listenLevel: "B1",
+      goal: null,
+    });
+
+    expect(result.primary?.lesson.id).toBe("b1-main");
     expect(result.alternatives).toEqual([]);
   });
 });

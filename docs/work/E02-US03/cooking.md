@@ -59,7 +59,9 @@ Không cần thêm gói npm hay biến môi trường mới. Migration và `npm 
 | `src/app/(app)/layout.tsx` | sửa | Đổi `<Logo href="/today" ... />` | 5 |
 | `src/app/(app)/settings/actions.ts` | sửa | Thêm `revalidatePath("/today")` trong 2 server action cập nhật thói quen & hồ sơ | 5 |
 | `src/app/(app)/settings/actions.test.ts` | sửa | Cập nhật assert `revalidatePath` bao gồm `"/today"` | 5 |
-| `src/app/(app)/lesson/[slug]/page.tsx` | sửa | Nút Bắt đầu trỏ `/lesson/${slug}/learn?from=library` | 5 |
+| `src/app/(app)/lesson/[slug]/page.tsx` | sửa | Đọc `searchParams.from` qua `parseSessionSource` (mặc định `"library"`) và gắn vào nút Bắt đầu `/lesson/${slug}/learn?from=${source}` | 5 |
+| `src/app/manifest.ts` | sửa | Đổi `start_url` PWA sang `"/today"` | 5 |
+| `public/sw.js` | sửa | Đổi URL dự phòng khi bấm thông báo sang `"/today"` | 5 |
 | `src/features/listening/passes.ts` | sửa | `initialView` nhận thêm `wantsShadowing?: boolean` → trả `"shadowing"` | 5 |
 | `src/features/listening/components/lesson-flow.tsx` | sửa | Nhận `sessionSource?: "today" \| "library" \| "other"` và `wantsShadowing?: boolean`; gọi `POST /api/lesson-session` 1 lần khi `mode === "learner"` | 5 |
 | `src/app/(app)/lesson/[slug]/learn/page.tsx` | sửa | Đọc `query.from` và `query.step === "shadowing"`, truyền vào `LessonFlow` | 5 |
@@ -242,7 +244,7 @@ Trong section `Người học` (`ListenPassCount` trong `src/app/admin/dashboard
          - `createdAt` mới hơn trước (giảm dần), cuối cùng `slug.localeCompare` tăng dần.
          Chọn phần tử đầu tiên làm `primary` (`action: "start"`, `reason: cefr === targetLevel ? "matched" : "fallback"`).
       5. Nếu mọi bài đều đã hoàn thành (`unlearned` rỗng) và `lessons.length > 0`: chọn bài có `completedAt` cũ nhất làm `primary` (`action: "review"`, `reason: "all_completed"`).
-      6. `alternatives` (tối đa 2 bài, loại trừ `primary.lesson.id`): ưu tiên bài cùng `targetLevel` (`cefrDistance === 0`), sau đó ưu tiên `unlearned`, rồi khớp `preferredTopics`, rồi khác `primary.lesson.accent` và khác `lastAccent`, rồi `createdAt` mới nhất.
+      6. `alternatives` (tối đa 2 bài, loại trừ `primary.lesson.id`): **chỉ lọc** bài cùng `targetLevel` (`lesson.cefr === targetLevel`), không lấp bằng bài khác trình độ (trả 0–1 bài nếu kho ít); ưu tiên `unlearned`, rồi khớp `preferredTopics`, rồi khác `primary.lesson.accent` và khác `lastAccent`, rồi `createdAt` mới nhất; mỗi bài thay thế kèm `action` (`"continue" | "start" | "review"`) theo tiến độ.
   - `src/features/today/lowest-sentences.ts`:
     - `export type SpeechAttemptRow = { lessonId: string; lessonSlug: string; lessonTitle: string; segmentId: string; text: string; vi: string | null; overall: number; createdAt: string };`
     - `export type LowestSentenceItem = { lessonSlug: string; lessonTitle: string; segmentId: string; text: string; vi: string | null; score: number; createdAt: string };`
@@ -270,7 +272,7 @@ Trong section `Người học` (`ListenPassCount` trong `src/app/admin/dashboard
       2. `select lesson_id, step, listen_passes, completed_at, updated_at from public.lesson_progress where user_id = $1`.
       3. `select listen_level, speak_level, goal, daily_minutes, timezone, onboarding_completed_at from public.profile where user_id = $1`.
       4. `select count(*)::int as count from public.vocab_item where user_id = $1 and due_at <= $2` (`now`).
-      5. `select sa.lesson_id, l.slug as lesson_slug, l.title as lesson_title, sa.segment_id, sa.overall, sa.created_at, lc.payload from public.speech_attempt sa join public.lesson l on l.id = sa.lesson_id and l.status = 'published' left join public.lesson_content lc on lc.lesson_id = l.id and lc.version = coalesce(l.published_version, l.version) where sa.user_id = $1 and sa.overall is not null and sa.created_at >= $2 order by sa.created_at desc limit 100` (`sevenDaysAgo = new Date(now.getTime() - 7 * 86_400_000)`).
+      5. Truy vấn 5 câu điểm thấp nhất tuần này bằng CTE SQL: lọc `sa.user_id = $1`, `sa.mode = 'repeat'`, `sa.overall is not null`, `sa.created_at >= $2` (`sevenDaysAgo = new Date(now.getTime() - 7 * 86_400_000)`), `l.status = 'published'`, gộp `distinct on (sa.lesson_id, sa.segment_id) ... order by sa.lesson_id, sa.segment_id, sa.created_at desc` (không `limit 100` trước khi gộp), rồi `order by overall asc, created_at desc, segment_id asc limit 5` và chỉ `left join public.lesson_content` cho tối đa 5 dòng đó.
     - Sau khi có `profile.timezone` (fallback `DEFAULT_TIMEZONE`), tính `todayDate = getLocalDateString(tz, now)` và truy vấn `select minutes from public.daily_activity where user_id = $1 and date = $2` (cùng trong `withUser`).
     - Giải mã văn bản câu (`text`, `vi`) từ `lc.payload` bằng `segmentsFromPayload(payload)` (cache theo `lesson_id` trong vòng lặp để tránh parse lặp), truyền sang `pickLowestSentencesThisWeek`.
     - `dailyGoalMinutes`: `profile?.daily_minutes && profile.daily_minutes > 0 ? profile.daily_minutes : DEFAULT_DAILY_GOAL_MINUTES`.
@@ -288,7 +290,7 @@ Trong section `Người học` (`ListenPassCount` trong `src/app/admin/dashboard
   - `TodayDashboard` nhận `data: TodayPageData`, render đúng wireframe & token Mục 6:
     - Lời mời onboarding (nếu `!data.onboardingCompleted`) giống mẫu `/library` (`placementCopy.libraryInvite`).
     - 2 thẻ tóm tắt (`Mục tiêu hôm nay` với thanh progress `role="progressbar"` + trạng thái đạt/chưa đạt; `Từ cần ôn` với `dueVocabCount` + nút `Ôn ngay` / `Mở sổ từ` trỏ `/vocab`).
-    - Thẻ bài chính (nếu `data.recommendation.primary`): badge trạng thái (`Đang học dở` / `Gợi ý cho bạn` / `Ôn lại bài cũ`), topic pill, tiêu đề, tình huống, chip CEFR / giọng / thời lượng / WPM, nút chính `ButtonLink` trỏ `/lesson/${slug}/learn?from=today` (chữ `Học tiếp` khi `action === "continue"`, `Bắt đầu` khi `start`, `Ôn lại` khi `review`), kèm link phụ `Xem giới thiệu bài` (`/lesson/${slug}`).
+    - Thẻ bài chính (nếu `data.recommendation.primary`): badge trạng thái (`Đang học dở` / `Gợi ý cho bạn` / `Ôn lại bài cũ`), topic pill, tiêu đề, tình huống, chip CEFR / giọng / thời lượng / WPM, nút chính `ButtonLink` trỏ `/lesson/${slug}/learn?from=today` (chữ `Học tiếp` khi `action === "continue"`, `Bắt đầu` khi `start`, `Ôn lại` khi `review`), kèm link phụ `Xem giới thiệu bài` (`/lesson/${slug}?from=today`).
     - Nếu `primary === null`: trạng thái rỗng + link `/library`.
     - Khối `Hoặc chọn bài khác cùng trình độ` (khi `alternatives.length > 0`): 2 cột trên `md:`, mỗi thẻ có tiêu đề, tình huống, CEFR/giọng/thời lượng, link `/lesson/${slug}/learn?from=today`.
     - Khối `5 câu điểm thấp nhất tuần này` (chỉ render khi `data.lowestSentences.length > 0`): danh sách tối đa 5 câu, câu tiếng Anh có `lang="en"`, tên bài, badge điểm kèm icon (`CircleCheck` ≥ 80 `text-good`, `TriangleAlert` 60–79 `text-warn`, `CircleAlert` < 60 `text-bad`), nút `Luyện lại` trỏ `/lesson/${item.lessonSlug}/learn?step=shadowing&from=today`.
@@ -307,7 +309,8 @@ Trong section `Người học` (`ListenPassCount` trong `src/app/admin/dashboard
   - `src/components/app/app-nav.tsx`: thêm `{ href: "/today", label: appNavCopy.today, shortLabel: appNavCopy.today }` làm phần tử đầu tiên của `NAV_ITEMS`.
   - `src/app/(app)/layout.tsx`: đổi `<Logo href="/today" label={authCopy.app.logoLabel} />`.
   - `src/app/(app)/settings/actions.ts`: thêm `revalidatePath("/today");` ở cả `updateHabitSettingsAction` (sau `revalidatePath("/progress")`) và `updateLearningProfileAction` (sau `revalidatePath("/library")`). Cập nhật `src/app/(app)/settings/actions.test.ts` khớp lời gọi mới.
-  - `src/app/(app)/lesson/[slug]/page.tsx`: đổi `href={`/lesson/${slug}/learn`}` → `href={`/lesson/${slug}/learn?from=library`}`.
+  - `src/app/(app)/lesson/[slug]/page.tsx`: đọc `searchParams.from` qua `parseSessionSource` (mặc định `"library"` nếu không có `from` hợp lệ) và đổi nút Bắt đầu thành `href={`/lesson/${slug}/learn?from=${source}`}`.
+  - `src/app/manifest.ts` và `public/sw.js`: đổi `start_url` của PWA và URL dự phòng khi bấm thông báo từ `"/library"` sang `"/today"`.
   - `src/features/listening/passes.ts`: mở rộng `initialView(p, { hasProgress, wantsVocab, wantsShadowing })`: nếu `wantsShadowing` là `true` → trả `"shadowing"`.
   - `src/app/(app)/lesson/[slug]/learn/page.tsx`: đọc `const fromRaw = Array.isArray(query.from) ? query.from[0] : query.from; const sessionSource = parseSessionSource(fromRaw);` và `wantsShadowing={query.step === "shadowing"}`, truyền vào `LessonFlow`.
   - `src/features/listening/components/lesson-flow.tsx`: thêm prop tùy chọn `wantsShadowing?: boolean` và `sessionSource?: SessionSource`; dùng `useRef` để gọi `fetch("/api/lesson-session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: lesson.slug, source: sessionSource ?? "other" }) }).catch(() => {})` đúng 1 lần khi `mode === "learner"` mount.

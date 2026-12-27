@@ -24,16 +24,19 @@ function makeData(overrides: Partial<TodayPageData> = {}): TodayPageData {
       },
       alternatives: [
         {
-          id: "l2",
-          slug: "client-call-b1",
-          title: "Client Status Call",
-          situation: "Gọi điện báo tiến độ cho khách hàng.",
-          topic: "clients",
-          cefr: "B1",
-          accent: "en-GB",
-          durationMs: 90_000,
-          wpm: 130,
-          createdAt: "2026-12-21T00:00:00.000Z",
+          lesson: {
+            id: "l2",
+            slug: "client-call-b1",
+            title: "Client Status Call",
+            situation: "Gọi điện báo tiến độ cho khách hàng.",
+            topic: "clients",
+            cefr: "B1",
+            accent: "en-GB",
+            durationMs: 90_000,
+            wpm: 130,
+            createdAt: "2026-12-21T00:00:00.000Z",
+          },
+          action: "start",
         },
       ],
       targetLevel: "B1",
@@ -62,6 +65,7 @@ describe("TodayDashboard", () => {
   it("render đầy đủ bài chính đang học dở, mục tiêu ngày, từ cần ôn, bài thay thế và 5 câu điểm thấp", () => {
     const html = renderToStaticMarkup(<TodayDashboard data={makeData()} />);
 
+    expect(html).toContain('aria-label="Tổng quan hôm nay"');
     expect(html).toContain("Mục tiêu hôm nay");
     expect(html).toContain("5 / 15 phút");
     expect(html).toContain('role="progressbar"');
@@ -73,8 +77,10 @@ describe("TodayDashboard", () => {
     expect(html).toContain("Daily Standup Update");
     expect(html).toContain("Học tiếp");
     expect(html).toContain("/lesson/standup-b1/learn?from=today");
+    expect(html).toContain("/lesson/standup-b1?from=today");
     expect(html).toContain("Hoặc chọn bài khác cùng trình độ");
     expect(html).toContain("/lesson/client-call-b1/learn?from=today");
+    expect(html).toContain("Bắt đầu");
     expect(html).toContain("5 câu điểm thấp nhất tuần này");
     expect(html).toContain('lang="en"');
     expect(html).toContain("48đ");
@@ -100,6 +106,48 @@ describe("TodayDashboard", () => {
     expect(html).toContain("Mở sổ từ");
     expect(html).toContain("/onboarding");
     expect(html).not.toContain("5 câu điểm thấp nhất tuần này");
+  });
+
+  it("hiện đúng nhãn nút và badge cho bài thay thế đang học dở và đã hoàn thành", () => {
+    const base = makeData();
+    const html = renderToStaticMarkup(
+      <TodayDashboard
+        data={makeData({
+          recommendation: {
+            ...base.recommendation,
+            primary: {
+              ...base.recommendation.primary!,
+              action: "start",
+              reason: "matched",
+            },
+            alternatives: [
+              {
+                lesson: {
+                  ...base.recommendation.alternatives[0].lesson,
+                  id: "l-cont",
+                  slug: "alt-continue-b1",
+                  title: "Alt Continue",
+                },
+                action: "continue",
+              },
+              {
+                lesson: {
+                  ...base.recommendation.alternatives[0].lesson,
+                  id: "l-rev",
+                  slug: "alt-review-b1",
+                  title: "Alt Review",
+                },
+                action: "review",
+              },
+            ],
+          },
+        })}
+      />,
+    );
+
+    expect(html).toContain("Đang học dở");
+    expect(html).toContain("Học tiếp");
+    expect(html).toContain("Ôn lại");
   });
 
   it("hiện trạng thái rỗng khi kho chưa có bài xuất bản", () => {

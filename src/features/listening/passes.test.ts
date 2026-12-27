@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { currentPass, initialView, mainIdeaFrom, parseListenPassBody, passConfig, stepStates } from "./passes";
+import { currentPass, initialView, mainIdeaFrom, parseListenPassBody, passConfig, shouldRecordLessonSession, stepStates } from "./passes";
 it("derives steps from progress and opens every preview step", () => {
   for (const listenPasses of [0, 1, 3] as const) {
     const p = { step: "listen" as const, listenPasses };
@@ -18,6 +18,15 @@ it("derives steps from progress and opens every preview step", () => {
   expect(atTest.test).toEqual({ status: "current", enabled: true });
   expect(initialView({ step: "test", listenPasses: 1 }, { hasProgress: true, wantsVocab: false })).toBe("test");
   expect(initialView({ step: "listen", listenPasses: 1 }, { hasProgress: false, wantsVocab: false })).toBe("vocab");
+  expect(initialView({ step: "listen", listenPasses: 0 }, { hasProgress: false, wantsVocab: false, wantsShadowing: true })).toBe("shadowing");
+  expect(initialView({ step: "test", listenPasses: 2 }, { hasProgress: true, wantsVocab: true, wantsShadowing: true })).toBe("shadowing");
+  expect(initialView({ step: "listen", listenPasses: 1 }, { hasProgress: true, wantsVocab: false, wantsShadowing: false })).toBe("listen-2");
+});
+it("only records lesson session once in learner mode and never in preview mode", () => {
+  expect(shouldRecordLessonSession("learner", false)).toBe(true);
+  expect(shouldRecordLessonSession("learner", true)).toBe(false);
+  expect(shouldRecordLessonSession("preview", false)).toBe(false);
+  expect(shouldRecordLessonSession("preview", true)).toBe(false);
 });
 it("sets captions and loops per pass", () => {
   expect(passConfig(1)).toMatchObject({ defaultCaptionMode: "off", persistCaptions: false, showLoops: false, asksRating: true });

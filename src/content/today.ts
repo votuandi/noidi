@@ -2,6 +2,7 @@ export const todayCopy = {
   metadataTitle: "Hôm nay – NóiĐi",
   heading: "Hôm nay",
   subtitle: "Mở app là biết ngay việc cần làm hôm nay.",
+  summaryAriaLabel: "Tổng quan hôm nay",
   goal: {
     label: "Mục tiêu hôm nay",
     ariaLabel: "Tiến độ phút học hôm nay",
@@ -34,7 +35,12 @@ export const todayCopy = {
   },
   alternatives: {
     heading: "Hoặc chọn bài khác cùng trình độ",
-    cta: "Bắt đầu",
+    inProgressBadge: "Đang học dở",
+    cta: {
+      continue: "Học tiếp",
+      start: "Bắt đầu",
+      review: "Ôn lại",
+    },
   },
   lowestSentences: {
     heading: "5 câu điểm thấp nhất tuần này",

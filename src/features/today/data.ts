@@ -88,28 +88,70 @@ export async function getTodayData(
 
   try {
     const data = await withUser(user, async (db) => {
-      const [lessonRows, progressRows, profile, vocabRow, attemptRows] =
-        await Promise.all([
-          db.query<LessonDbRow>(
-            "select id, slug, title, situation, topic, cefr, accent, duration_ms, wpm, created_at from public.lesson where status = 'published'",
-          ),
-          db.query<ProgressDbRow>(
-            "select lesson_id, step, listen_passes, completed_at, updated_at from public.lesson_progress where user_id = $1",
-            [user.id],
-          ),
-          db.one<ProfileDbRow>(
-            "select listen_level, speak_level, goal, daily_minutes, timezone, onboarding_completed_at from public.profile where user_id = $1",
-            [user.id],
-          ),
-          db.one<VocabCountDbRow>(
-            "select count(*)::int as count from public.vocab_item where user_id = $1 and due_at <= $2",
-            [user.id, now.toISOString()],
-          ),
-          db.query<SpeechAttemptDbRow>(
-            "select sa.lesson_id, l.slug as lesson_slug, l.title as lesson_title, sa.segment_id, sa.overall, sa.created_at, lc.payload from public.speech_attempt sa join public.lesson l on l.id = sa.lesson_id and l.status = 'published' left join public.lesson_content lc on lc.lesson_id = l.id and lc.version = coalesce(l.published_version, l.version) where sa.user_id = $1 and sa.overall is not null and sa.created_at >= $2 order by sa.created_at desc limit 100",
-            [user.id, sevenDaysAgo.toISOString()],
-          ),
-        ]);
+      // Một transaction withUser dùng chung một pg.Client nên chạy tuần tự để tránh cảnh báo concurrent query của pg.
+      const lessonRows = await db.query<LessonDbRow>(
+        "select id, slug, title, situation, topic, cefr, accent, duration_ms, wpm, created_at from public.lesson where status = 'published'",
+      );
+      const progressRows = await db.query<ProgressDbRow>(
+        "select lesson_id, step, listen_passes, completed_at, updated_at from public.lesson_progress where user_id = $1",
+        [user.id],
+      );
+      const profile = await db.one<ProfileDbRow>(
+        "select listen_level, speak_level, goal, daily_minutes, timezone, onboarding_completed_at from public.profile where user_id = $1",
+        [user.id],
+      );
+      const vocabRow = await db.one<VocabCountDbRow>(
+        "select count(*)::int as count from public.vocab_item where user_id = $1 and due_at <= $2",
+        [user.id, now.toISOString()],
+      );
+      const attemptRows = await db.query<SpeechAttemptDbRow>(
+        `with latest_per_segment as (
+          select distinct on (sa.lesson_id, sa.segment_id)
+            sa.lesson_id,
+            l.slug as lesson_slug,
+            l.title as lesson_title,
+            coalesce(l.published_version, l.version) as content_version,
+            sa.segment_id,
+            sa.overall,
+            sa.created_at
+          from public.speech_attempt sa
+          join public.lesson l
+            on l.id = sa.lesson_id
+           and l.status = 'published'
+          where sa.user_id = $1
+            and sa.mode = 'repeat'
+            and sa.overall is not null
+            and sa.created_at >= $2
+          order by sa.lesson_id, sa.segment_id, sa.created_at desc
+        ),
+        top_lowest as (
+          select
+            lesson_id,
+            lesson_slug,
+            lesson_title,
+            content_version,
+            segment_id,
+            overall,
+            created_at
+          from latest_per_segment
+          order by overall asc, created_at desc, segment_id asc
+          limit 5
+        )
+        select
+          t.lesson_id,
+          t.lesson_slug,
+          t.lesson_title,
+          t.segment_id,
+          t.overall,
+          t.created_at,
+          lc.payload
+        from top_lowest t
+        left join public.lesson_content lc
+          on lc.lesson_id = t.lesson_id
+         and lc.version = t.content_version
+        order by t.overall asc, t.created_at desc, t.segment_id asc`,
+        [user.id, sevenDaysAgo.toISOString()],
+      );
 
       const timezone = profile?.timezone?.trim() || DEFAULT_TIMEZONE;
       const todayDate = getLocalDateString(timezone, now);

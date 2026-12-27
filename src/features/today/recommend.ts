@@ -28,15 +28,22 @@ export type TodayProgressRow = {
   updatedAt: string;
 };
 
+export type LessonAction = "continue" | "start" | "review";
+
 export type PrimaryRecommendation = {
   lesson: TodayLessonItem;
-  action: "continue" | "start" | "review";
+  action: LessonAction;
   reason: "in_progress" | "matched" | "fallback" | "all_completed";
+};
+
+export type AlternativeRecommendation = {
+  lesson: TodayLessonItem;
+  action: LessonAction;
 };
 
 export type TodayRecommendation = {
   primary: PrimaryRecommendation | null;
-  alternatives: TodayLessonItem[];
+  alternatives: AlternativeRecommendation[];
   targetLevel: CefrLevel;
   lastAccent: string | null;
 };
@@ -94,9 +101,12 @@ export function pickTodayLessons(input: {
     };
   }
 
+  const inProgressLessonIds = new Set<string>();
   const completedAtByLessonId = new Map<string, string>();
   for (const row of validProgress) {
-    if (row.completedAt !== null && !completedAtByLessonId.has(row.lessonId)) {
+    if (row.completedAt === null) {
+      inProgressLessonIds.add(row.lessonId);
+    } else if (!completedAtByLessonId.has(row.lessonId)) {
       completedAtByLessonId.set(row.lessonId, row.completedAt);
     }
   }
@@ -166,12 +176,10 @@ export function pickTodayLessons(input: {
   const primaryId = primary.lesson.id;
   const primaryAccent = primary.lesson.accent;
 
-  const remaining = input.lessons.filter((lesson) => lesson.id !== primaryId);
-  const sortedAlternatives = [...remaining].sort((a, b) => {
-    const distDiff =
-      cefrDistance(a.cefr, targetLevel) - cefrDistance(b.cefr, targetLevel);
-    if (distDiff !== 0) return distDiff;
-
+  const remainingSameLevel = input.lessons.filter(
+    (lesson) => lesson.id !== primaryId && lesson.cefr === targetLevel,
+  );
+  const sortedAlternatives = [...remainingSameLevel].sort((a, b) => {
     const aCompleted = completedAtByLessonId.has(a.id) ? 1 : 0;
     const bCompleted = completedAtByLessonId.has(b.id) ? 1 : 0;
     if (aCompleted !== bCompleted) return aCompleted - bCompleted;
@@ -199,9 +207,20 @@ export function pickTodayLessons(input: {
     return a.slug.localeCompare(b.slug);
   });
 
+  const alternatives: AlternativeRecommendation[] = sortedAlternatives
+    .slice(0, 2)
+    .map((lesson) => ({
+      lesson,
+      action: inProgressLessonIds.has(lesson.id)
+        ? "continue"
+        : completedAtByLessonId.has(lesson.id)
+          ? "review"
+          : "start",
+    }));
+
   return {
     primary,
-    alternatives: sortedAlternatives.slice(0, 2),
+    alternatives,
     targetLevel,
     lastAccent,
   };

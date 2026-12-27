@@ -47,6 +47,12 @@ describe("buildUserDataExportZip", () => {
     expect(data.account).toEqual(user);
     expect(data.recordings).toEqual({ included: 1, missing: 1, failed: 0, omittedByLimit: 0 });
     expect(data.tables.speech_attempt).toHaveLength(3);
+    expect(data.tables.lesson_session_start).toEqual([]);
+    expect(
+      mock.query.mock.calls.some(
+        ([sql]) => sql === "select * from public.lesson_session_start where user_id = $1",
+      ),
+    ).toBe(true);
   });
 
   it("một bản ghi đọc lỗi được đếm, file ZIP vẫn trọn vẹn", async () => {

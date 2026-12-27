@@ -62,6 +62,7 @@ import type { SessionSource } from "@/features/today/stats";
 import {
   currentPass,
   initialView,
+  shouldRecordLessonSession,
   type LessonStepId,
   type ListenProgress,
   type MainIdeaQuestion,
@@ -168,7 +169,7 @@ export function LessonFlow({
   });
   const sessionRecordedRef = useRef(false);
   useEffect(() => {
-    if (mode !== "learner" || sessionRecordedRef.current) return;
+    if (!shouldRecordLessonSession(mode, sessionRecordedRef.current)) return;
     sessionRecordedRef.current = true;
     void fetch("/api/lesson-session", {
       method: "POST",

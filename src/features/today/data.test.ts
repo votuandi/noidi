@@ -99,11 +99,21 @@ describe("getTodayData", () => {
     if (res.kind !== "ok") return;
 
     expect(mock.query.mock.calls[0][0]).toContain("status = 'published'");
-    expect(mock.query.mock.calls[2][0]).toContain("l.status = 'published'");
+    const speechSql = String(mock.query.mock.calls[2][0]);
+    expect(speechSql).toContain("l.status = 'published'");
+    expect(speechSql).toContain("sa.mode = 'repeat'");
+    expect(speechSql).toContain("distinct on (sa.lesson_id, sa.segment_id)");
+    expect(speechSql).toContain("order by sa.lesson_id, sa.segment_id, sa.created_at desc");
+    expect(speechSql).toContain("order by overall asc, created_at desc, segment_id asc");
+    expect(speechSql).toContain("limit 5");
+    expect(speechSql).not.toContain("limit 100");
+    expect(speechSql.indexOf("limit 5")).toBeLessThan(
+      speechSql.indexOf("public.lesson_content"),
+    );
     expect(mock.one.mock.calls[2][1]).toEqual([user.id, "2026-12-27"]);
 
     expect(res.data.recommendation.primary?.lesson.slug).toBe("client-b1");
-    expect(res.data.recommendation.alternatives.map((l) => l.slug)).toEqual([
+    expect(res.data.recommendation.alternatives.map((a) => a.lesson.slug)).toEqual([
       "standup-b1",
     ]);
     expect(res.data.dueVocabCount).toBe(7);
@@ -145,6 +155,128 @@ describe("getTodayData", () => {
     expect(res.data.dueVocabCount).toBe(0);
     expect(res.data.onboardingCompleted).toBe(false);
     expect(res.data.recommendation.primary).toBeNull();
+  });
+
+  it("lọc đúng mode = 'repeat', vượt 100 lượt chấm vẫn ra đúng 5 câu thấp nhất và chỉ join payload sau limit 5", async () => {
+    const now = new Date("2026-12-27T14:00:00.000Z");
+    const payload = makePayload([
+      { id: "s-early-low", text: "Early week tough sentence.", vi: "Câu khó đầu tuần." },
+      { id: "s-shadow-clash", text: "Shadow clash sentence.", vi: "Câu trùng đoạn shadow." },
+      ...Array.from({ length: 120 }, (_, i) => ({
+        id: `s-${i}`,
+        text: `Practice sentence ${i}.`,
+      })),
+    ]);
+
+    const rawAttempts: Array<{
+      lesson_id: string;
+      lesson_slug: string;
+      lesson_title: string;
+      segment_id: string;
+      mode: string;
+      overall: number;
+      created_at: string;
+    }> = [
+      // Câu điểm thấp nhất từ đầu tuần (cũ hơn 120 lượt chấm gần nhất)
+      {
+        lesson_id: "l1",
+        lesson_slug: "standup-b1",
+        lesson_title: "Daily Standup",
+        segment_id: "s-early-low",
+        mode: "repeat",
+        overall: 31,
+        created_at: "2026-12-21T08:00:00.000Z",
+      },
+      // Câu có điểm repeat cao (95) nhưng có bản ghi shadow_text điểm thấp (25) mới hơn
+      {
+        lesson_id: "l1",
+        lesson_slug: "standup-b1",
+        lesson_title: "Daily Standup",
+        segment_id: "s-shadow-clash",
+        mode: "repeat",
+        overall: 95,
+        created_at: "2026-12-25T08:00:00.000Z",
+      },
+      {
+        lesson_id: "l1",
+        lesson_slug: "standup-b1",
+        lesson_title: "Daily Standup",
+        segment_id: "s-shadow-clash",
+        mode: "shadow_text",
+        overall: 25,
+        created_at: "2026-12-27T10:00:00.000Z",
+      },
+      // 120 lượt chấm repeat mới hơn với điểm cao hơn
+      ...Array.from({ length: 120 }, (_, i) => ({
+        lesson_id: "l1",
+        lesson_slug: "standup-b1",
+        lesson_title: "Daily Standup",
+        segment_id: `s-${i}`,
+        mode: "repeat",
+        overall: 60 + (i % 35),
+        created_at: new Date(
+          Date.parse("2026-12-22T00:00:00.000Z") + i * 60_000,
+        ).toISOString(),
+      })),
+    ];
+
+    let payloadJoinCount = 0;
+
+    mock.query
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockImplementationOnce(async (sql: string) => {
+        // Giả lập đúng ngữ nghĩa SQL CTE trong truy vấn
+        const filtersRepeat = sql.includes("sa.mode = 'repeat'");
+        const hasDistinctOn = sql.includes("distinct on (sa.lesson_id, sa.segment_id)");
+        const hasLimit100 = sql.includes("limit 100");
+        const joinAfterLimit5 =
+          sql.includes("limit 5") &&
+          sql.indexOf("limit 5") < sql.indexOf("public.lesson_content");
+
+        let rows = rawAttempts.filter((r) => (filtersRepeat ? r.mode === "repeat" : true));
+        rows.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+        if (hasLimit100) {
+          rows = rows.slice(0, 100);
+        }
+        if (hasDistinctOn) {
+          const seen = new Set<string>();
+          rows = rows.filter((r) => {
+            const key = `${r.lesson_id}:${r.segment_id}`;
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          });
+        }
+        rows.sort((a, b) => {
+          if (a.overall !== b.overall) return a.overall - b.overall;
+          const timeDiff = Date.parse(b.created_at) - Date.parse(a.created_at);
+          if (timeDiff !== 0) return timeDiff;
+          return a.segment_id.localeCompare(b.segment_id);
+        });
+        const top = rows.slice(0, 5);
+        payloadJoinCount = joinAfterLimit5 ? top.length : rawAttempts.length;
+        return top.map((r) => ({ ...r, payload }));
+      });
+
+    mock.one
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ count: 0 })
+      .mockResolvedValueOnce(null);
+
+    const res = await getTodayData(user, now);
+    expect(res.kind).toBe("ok");
+    if (res.kind !== "ok") return;
+
+    expect(payloadJoinCount).toBe(5);
+    expect(res.data.lowestSentences).toHaveLength(5);
+    expect(res.data.lowestSentences[0]).toMatchObject({
+      segmentId: "s-early-low",
+      score: 31,
+    });
+    expect(
+      res.data.lowestSentences.some((item) => item.segmentId === "s-shadow-clash"),
+    ).toBe(false);
   });
 
   it("trả kind: 'error' khi truy vấn DB gặp lỗi", async () => {
