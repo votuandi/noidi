@@ -2,12 +2,14 @@ import { Suspense } from "react";
 import { Headphones, LibraryBig, ShieldAlert } from "lucide-react";
 import { commuteCopy } from "@/content/commute";
 import { libraryCopy } from "@/content/library";
+import { placementCopy } from "@/content/placement";
 import { listLibrary } from "@/features/library/data";
 import { LibraryBrowser } from "@/features/library/components/library-browser";
 import { StateNotice } from "@/features/admin/components/state-notice";
 import { ButtonLink } from "@/features/admin/components/button-link";
 import { authCopy } from "@/content/auth";
 import { requireUser } from "@/lib/auth/session";
+import { withUser } from "@/lib/db";
 
 type SearchParams = Promise<{ notice?: string | string[] }>;
 
@@ -26,14 +28,40 @@ function LibrarySkeleton() {
 
 async function LibraryList() {
   const user = await requireUser("/library");
-  const result = await listLibrary(user.id);
-  if (result.kind === "error") return <div className="mt-8"><StateNotice tone="error" action={<ButtonLink tone="mist" href="/library">{libraryCopy.reload}</ButtonLink>}>{libraryCopy.loadError}</StateNotice></div>;
-  if (!result.lessons.length) return <div className="mt-8 flex flex-col items-start gap-4 rounded-3xl bg-mist p-6 sm:p-8">
+  const [result, profile] = await Promise.all([
+    listLibrary(user.id),
+    withUser(user, (db) =>
+      db.one<{ onboarding_completed_at: string | null }>(
+        "select onboarding_completed_at from public.profile where user_id = $1",
+        [user.id],
+      ),
+    ).catch(() => null),
+  ]);
+
+  const showOnboardingInvite = !profile?.onboarding_completed_at;
+  const inviteBanner = showOnboardingInvite ? (
+    <section className="mt-6 flex flex-col gap-4 rounded-3xl border border-azure/20 bg-mist p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      <div>
+        <h2 className="font-display text-xl font-bold text-ink">
+          {placementCopy.libraryInvite.title}
+        </h2>
+        <p className="mt-1 text-sm text-ink-soft">{placementCopy.libraryInvite.body}</p>
+      </div>
+      <div className="shrink-0">
+        <ButtonLink tone="blue" href="/onboarding">
+          {placementCopy.libraryInvite.cta}
+        </ButtonLink>
+      </div>
+    </section>
+  ) : null;
+
+  if (result.kind === "error") return <>{inviteBanner}<div className="mt-8"><StateNotice tone="error" action={<ButtonLink tone="mist" href="/library">{libraryCopy.reload}</ButtonLink>}>{libraryCopy.loadError}</StateNotice></div></>;
+  if (!result.lessons.length) return <>{inviteBanner}<div className="mt-8 flex flex-col items-start gap-4 rounded-3xl bg-mist p-6 sm:p-8">
     <LibraryBig className="size-10 text-azure" aria-hidden />
     <h2 className="font-display text-2xl font-bold text-ink">{libraryCopy.noLessonsTitle}</h2>
     <p className="text-base text-ink-soft">{libraryCopy.noLessonsBody}</p>
-  </div>;
-  return <LibraryBrowser lessons={result.lessons} />;
+  </div></>;
+  return <>{inviteBanner}<LibraryBrowser lessons={result.lessons} /></>;
 }
 
 export default function LibraryPage({ searchParams }: { searchParams: SearchParams }) {

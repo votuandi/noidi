@@ -1,11 +1,18 @@
 "use server";
 
+import { placementCopy } from "@/content/placement";
 import { habitsCopy } from "@/content/habits";
 import {
   isValidTimezone,
   parseDailyMinutes,
   parseReminderTime,
 } from "@/features/habits/config";
+import {
+  parseCefrLevel,
+  parseLearningGoal,
+  type CefrLevel,
+  type LearningGoal,
+} from "@/features/placement/config";
 import { revalidatePath } from "next/cache";
 import { shadowingCopy } from "@/content/shadowing";
 import { requireUser } from "@/lib/auth/session";
@@ -69,4 +76,67 @@ export async function updateHabitSettingsAction(input: HabitInput) {
   revalidatePath("/settings");
   revalidatePath("/progress");
   return { ok: true, message: habitsCopy.saved };
+}
+
+export type LearningProfileInput = {
+  listenLevel: string;
+  speakLevel: string;
+  goal: string | null;
+};
+
+export type UpdateLearningProfileResult =
+  | {
+      ok: true;
+      listenLevel: CefrLevel;
+      speakLevel: CefrLevel;
+      goal: LearningGoal | null;
+      message: string;
+    }
+  | { ok: false; message: string };
+
+export async function updateLearningProfileAction(
+  input: LearningProfileInput,
+): Promise<UpdateLearningProfileResult> {
+  const user = await requireUser("/settings");
+  const listenLevel = parseCefrLevel(input?.listenLevel);
+  const speakLevel = parseCefrLevel(input?.speakLevel);
+
+  let goal: LearningGoal | null = null;
+  if (input?.goal !== null && input?.goal !== undefined && input?.goal !== "") {
+    const parsedGoal = parseLearningGoal(input.goal);
+    if (!parsedGoal) {
+      return { ok: false, message: "Mục tiêu học không hợp lệ." };
+    }
+    goal = parsedGoal;
+  }
+
+  if (!listenLevel || !speakLevel) {
+    return { ok: false, message: "Trình độ nghe hoặc nói không hợp lệ." };
+  }
+
+  try {
+    await withUser(user, (db) =>
+      db.query(
+        `insert into public.profile (user_id, listen_level, speak_level, goal)
+         values ($1, $2, $3, $4)
+         on conflict (user_id) do update set
+           listen_level = excluded.listen_level,
+           speak_level = excluded.speak_level,
+           goal = excluded.goal`,
+        [user.id, listenLevel, speakLevel, goal],
+      ),
+    );
+  } catch {
+    return { ok: false, message: "Không lưu được trình độ và mục tiêu. Thử lại sau." };
+  }
+
+  revalidatePath("/settings");
+  revalidatePath("/library");
+  return {
+    ok: true,
+    listenLevel,
+    speakLevel,
+    goal,
+    message: placementCopy.settings.savedNotice,
+  };
 }

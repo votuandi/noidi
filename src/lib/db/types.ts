@@ -149,6 +149,38 @@ export type Database = {
       avg_score: number;
       updated_at: string;
     };
+    placement_attempt: {
+      id: string;
+      user_id: string;
+      goal: string | null;
+      daily_minutes: number | null;
+      reminder_time: string | null;
+      reminder_enabled: boolean;
+      timezone: string;
+      listening_results: Json;
+      speaking_results: Json;
+      stopped_early: boolean;
+      highest_band: string | null;
+      listen_level: string | null;
+      speak_level: string | null;
+      skipped_speaking: boolean;
+      recommended_lesson_slug: string | null;
+      completed_at: string | null;
+      created_at: string;
+      updated_at: string;
+    };
+    placement_item: {
+      id: string;
+      band: string;
+      lesson_id: string;
+      segment_id: string;
+      question: string;
+      options: Json;
+      answer_index: number;
+      updated_by: string | null;
+      created_at: string;
+      updated_at: string;
+    };
     profile: {
       user_id: string;
       listen_level: string | null;
@@ -163,6 +195,8 @@ export type Database = {
       shadow_blind_require_pass: boolean;
       recording_consent_at: string | null;
       reminder_enabled: boolean;
+      onboarding_completed_at: string | null;
+      onboarding_fit_feedback: string | null;
     };
     push_subscription: {
       id: string;

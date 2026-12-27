@@ -208,6 +208,7 @@ export const adminCopy = {
   admin: "Quản trị",
   dashboard: "Tổng quan",
   lessons: "Bài học",
+  placement: "Xếp trình độ",
   errorRules: "Lỗi phát âm",
   scoreReports: "Báo chấm sai",
   aiSettings: "Cài đặt AI",
