@@ -1,9 +1,20 @@
 // Áp migration còn thiếu trong db/migrations lên DATABASE_URL (mặc định Postgres local của compose.yaml).
-import { connect, main, migrate } from "./lib.mjs";
+// --status (hoặc --dry-run): chỉ liệt kê migration đã áp/chờ áp, không ghi gì vào DB.
+import { connect, databaseUrl, listMigrationStatus, main, migrate, redact } from "./lib.mjs";
+
+const dryRun = process.argv.includes("--status") || process.argv.includes("--dry-run");
 
 await main(async () => {
+  console.log(`Mục tiêu: ${redact(databaseUrl())}`);
   const client = await connect();
   try {
+    if (dryRun) {
+      const { applied, pending } = await listMigrationStatus(client);
+      console.log(`Đã áp: ${applied.length} · Chờ áp: ${pending.length}`);
+      if (pending.length) for (const name of pending) console.log(`  - ${name}`);
+      else console.log("ĐẠT  DB đã ở migration mới nhất");
+      return;
+    }
     const count = await migrate(client);
     console.log(count ? `ĐẠT  đã áp ${count} migration` : "ĐẠT  DB đã ở migration mới nhất");
   } finally {

@@ -36,6 +36,7 @@ export function redact(url) {
   try {
     const parsed = new URL(url);
     if (parsed.password) parsed.password = "***";
+    if (parsed.searchParams.has("password")) parsed.searchParams.set("password", "***");
     return parsed.toString();
   } catch {
     return "DATABASE_URL";
@@ -44,6 +45,19 @@ export function redact(url) {
 
 export function listMigrations() {
   return fs.readdirSync(MIGRATIONS_DIR).filter((name) => /^\d{14}_[a-z0-9_]+\.sql$/.test(name)).sort();
+}
+
+/** Trạng thái migration, chỉ đọc: không tạo schema/bảng kể cả khi DB trống. */
+export async function listMigrationStatus(client, files = listMigrations()) {
+  const { rows } = await client.query("select to_regclass('meta.schema_migration') as reg");
+  if (!rows[0]?.reg) return { applied: [], pending: [...files] };
+  const versions = new Set(
+    (await client.query("select version from meta.schema_migration order by version")).rows.map((row) => row.version),
+  );
+  return {
+    applied: files.filter((name) => versions.has(name.slice(0, 14))),
+    pending: files.filter((name) => !versions.has(name.slice(0, 14))),
+  };
 }
 
 /** Áp các migration chưa chạy, mỗi file một transaction; ghi vết ở meta.schema_migration. */
