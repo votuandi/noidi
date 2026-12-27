@@ -3,6 +3,7 @@ id: E08-US02
 status: implemented
 implementer: codex
 updated: 2026-12-27
+pr: https://github.com/votuandi/noidi/pull/56
 ---
 
 # Cooking · E08-US02 · Triển khai production và quay về bản trước
