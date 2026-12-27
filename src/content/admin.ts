@@ -266,6 +266,13 @@ export const adminCopy = {
     shareLabel: (percent: number | null) =>
       percent === null ? "Tỷ lệ: —" : `Tỷ lệ: ${percent}%`,
   },
+  todaySessionStats: {
+    label: "Phiên bắt đầu từ Hôm nay (7 ngày)",
+    insufficient: "Chưa đủ dữ liệu",
+    met: "Đạt mục tiêu ≥ 70%",
+    below: "Dưới mục tiêu 70%",
+    ratioHint: (today: number, total: number) => `${today} / ${total} phiên`,
+  },
   speechStats: {
     heading: "Chấm phát âm",
     secondsToday: "Giây đã chấm hôm nay",

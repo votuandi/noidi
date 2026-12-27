@@ -81,6 +81,35 @@ export async function getAdminCommuteStats(): Promise<
   }
 }
 
+export type AdminTodaySessionStats = {
+  todaySessions: number;
+  totalSessions: number;
+};
+
+export async function getAdminTodaySessionStats(): Promise<
+  { kind: "ok"; data: AdminTodaySessionStats } | { kind: "error" }
+> {
+  const user = await requireAdmin("/admin/dashboard");
+  try {
+    const row = await withUser(user, (db) =>
+      db.one<{
+        today_sessions: string | number | null;
+        total_sessions: string | number | null;
+      }>("select today_sessions, total_sessions from public.admin_today_session_stats(7)"),
+    );
+    if (!row) return { kind: "error" };
+    return {
+      kind: "ok",
+      data: {
+        todaySessions: Math.max(0, Math.floor(toStatNumber(row.today_sessions) ?? 0)),
+        totalSessions: Math.max(0, Math.floor(toStatNumber(row.total_sessions) ?? 0)),
+      },
+    };
+  } catch {
+    return { kind: "error" };
+  }
+}
+
 export type AdminSpeechStats = {
   secondsToday: number;
   usersHitLimitToday: number;
