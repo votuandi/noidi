@@ -23,6 +23,7 @@
     "db:start": "docker compose up -d --build --wait",
     "db:stop": "docker compose stop",
     "db:migrate": "node --env-file-if-exists=.env.local db/scripts/migrate.mjs",
+    "db:migrate:status": "node --env-file-if-exists=.env.local db/scripts/migrate.mjs --status",
     "db:reset": "node --env-file-if-exists=.env.local db/scripts/reset.mjs",
     "db:seed": "node --env-file-if-exists=.env.local db/scripts/seed.mjs",
     "db:seed:error-rules": "node --env-file-if-exists=.env.local db/scripts/seed-error-rules.mjs",
@@ -35,6 +36,7 @@
     "db:import-supabase": "node --env-file-if-exists=.env.local db/scripts/import-supabase.mjs",
     "admin:grant": "node --env-file-if-exists=.env.local db/scripts/admin-role.mjs grant",
     "admin:revoke": "node --env-file-if-exists=.env.local db/scripts/admin-role.mjs revoke",
+    "ops:check-env": "node scripts/ops/prod-env-check.mjs",
     "e2e": "playwright test",
     "check": "node scripts/agents/verify.mjs lint types test schema seed skills pipeline"
   },
