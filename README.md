@@ -57,6 +57,7 @@ npm run check
 | `npm run pipeline:test` | Pytest của pipeline |
 | `npm run db:start` · `npm run db:stop` | Bật/dừng Postgres + Mailpit (`compose.yaml`) |
 | `npm run db:migrate` | Áp migration còn thiếu (`db/migrations/`) |
+| `npm run db:migrate:status` | Liệt kê migration đã áp/chờ áp, chỉ đọc |
 | `npm run db:reset` | Dựng lại DB local từ migration + seed (xóa dữ liệu local) |
 | `npm run db:seed` | Nạp bài mẫu còn thiếu từ `db/seed/lessons` (không xóa schema) + đồng bộ media seed lên kho (local hoặc S3) |
 | `npm run db:types` | Sinh `src/lib/db/types.ts` sau khi thêm migration |
@@ -64,6 +65,7 @@ npm run check
 | `npm run db:check` | Migration + pgTAP + test tích hợp DB + kiểu DB khớp migration; cần DB đang chạy |
 | `npm run admin:grant -- <email> [--note "ghi chú"]` | Cấp admin cho tài khoản đã đăng nhập |
 | `npm run admin:revoke -- <email>` | Thu quyền admin |
+| `npm run ops:check-env` | Kiểm tra biến môi trường production (không nạp `.env.local`, không in giá trị) |
 | `npm run e2e` | Playwright Chromium; cần Postgres + Mailpit local |
 | `uv --directory pipeline run noidi validate <lesson.json>` | Kiểm tra một bài theo schema |
 | `npm run build` | Build production |
@@ -84,7 +86,8 @@ npm run check
 - **CI** (`.github/workflows/ci.yml`) chạy trên mỗi PR và mỗi lần push lên `main`: job `web` (lint, kiểu, unit test, schema, build), `pipeline` (pytest) và `db` (dựng Postgres, pgTAP, test tích hợp DB, kiểu DB, seed).
 - **Không merge khi CI đỏ.** Repo private gói free không bật được branch protection, nên đây là quy tắc làm việc, không phải chặn tự động.
 - Không có khóa bí mật nào trong repo; biến môi trường ghi tên ở `.env.example`, giá trị thật để trong `.env.local`.
-- **Staging (E08-US01):** đã có preview tự động mỗi PR qua Vercel Git integration (xem mục dưới). **Production** và quy trình quay về bản trước là E08-US02 ở S6.
+- **Staging (E08-US01):** đã có preview tự động mỗi PR qua Vercel Git integration (xem mục **Môi trường staging**).
+- **Production (E08-US02):** `main` tự triển khai qua Vercel; CI không chạy migration production. Vận hành và quay về bản trước: xem mục [Môi trường production](#môi-trường-production).
 
 ## Môi trường staging (Vercel Preview)
 
@@ -141,6 +144,159 @@ Mở link preview HTTPS từ PR trên Safari iOS:
 2. **Nghe bài:** mở một bài học, phát audio và tua (kiểm tra stream `206 Partial Content` từ `/media/lessons/...` qua S3).
 3. **Micro (Shadowing):** sang bước Shadowing, cấp quyền micro qua HTTPS và kiểm tra ghi âm hoạt động.
 4. **Cổng admin:** mở `/admin/lessons` với tài khoản admin — xác nhận nút chạy pipeline bị ẩn và hiện thông báo chỉ chạy ở máy local.
+
+## Môi trường production
+
+Nhánh `main` tự triển khai production qua **Vercel Git integration**. Không lưu token Vercel hay khóa production trong repo hoặc GitHub Secrets. Thay `<domain-prod>` và `<prod-url>` trong các lệnh dưới bằng giá trị thật.
+
+### 1. Kiến trúc tách biệt và biến môi trường Vercel (scope **Production**)
+
+DB Postgres 17, bucket S3 (`noidi-prod`) và SMTP của production tách biệt hoàn toàn với staging: khác project/branch DB, khác bucket, khác khóa. Mỗi biến chỉ đặt ở scope **Production**, không tick chung với Preview.
+
+| Biến | Giá trị mẫu / nguồn | Ghi chú |
+| --- | --- | --- |
+| `DATABASE_URL` | `postgres://...` (Neon Postgres 17, production) | Role owner, bí mật; tên host và DB không chứa `staging` |
+| `STORAGE_DRIVER` | `s3` | Bắt buộc |
+| `S3_ENDPOINT` | `https://<account-id>.r2.cloudflarestorage.com` | Phải là HTTPS |
+| `S3_REGION` | `auto` | Mặc định `auto` với Cloudflare R2 |
+| `S3_BUCKET` | `noidi-prod` | Bucket riêng, giữ **private** |
+| `S3_ACCESS_KEY_ID` · `S3_SECRET_ACCESS_KEY` | Khóa R2 production | Bí mật, chỉ cấp quyền đọc/ghi bucket production |
+| `APP_URL` | `https://<domain-prod>` | Bắt buộc; không dùng `*.vercel.app` |
+| `AUTH_SECRET` | Chuỗi ngẫu nhiên ≥ 32 ký tự | Bí mật, khác local và staging |
+| `CRON_SECRET` | Chuỗi ngẫu nhiên ≥ 16 ký tự | Bí mật; Vercel Cron tự gửi kèm khi gọi `/api/cron/*` |
+| `SMTP_URL` | `smtps://resend:<api-key>@smtp.resend.com:465` | Bí mật, API key riêng cho production |
+| `EMAIL_FROM` | `NóiĐi <no-reply@<domain-prod>>` | Tên miền đã xác minh SPF/DKIM/DMARC |
+| `AUTH_EMAIL_COOLDOWN_SECONDS` | `60` | Giãn cách gửi thư cho cùng email |
+| `AUTH_EMAIL_IP_MAX_PER_HOUR` | `15` | Giới hạn gửi thư theo IP |
+| `GOOGLE_CLIENT_ID` · `GOOGLE_CLIENT_SECRET` | Google Cloud Console | Tùy chọn; redirect URI `https://<domain-prod>/auth/callback` |
+| `NEXT_PUBLIC_POSTHOG_KEY` · `NEXT_PUBLIC_POSTHOG_HOST` | `phc_...` · `/ingest` | Nên có; công khai |
+| `NEXT_PUBLIC_SENTRY_DSN` | DSN của project Sentry | Nên có; công khai |
+| `SENTRY_ORG` · `SENTRY_PROJECT` · `SENTRY_AUTH_TOKEN` | Sentry | Chỉ dùng lúc build để đưa source map lên; token là bí mật |
+| `AZURE_SPEECH_KEY` · `AZURE_SPEECH_REGION` | Azure Speech | Chấm phát âm; khóa là bí mật |
+| `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `GEMINI_API_KEY` | Nhà cung cấp LLM đang chọn | Chấm tóm tắt; bí mật, chỉ cần khóa của nhà cung cấp đang dùng |
+| `VAPID_PUBLIC_KEY` · `VAPID_PRIVATE_KEY` · `VAPID_SUBJECT` | Cặp khóa VAPID | Nhắc học qua Web Push; khóa private là bí mật |
+
+**Cấm đặt `1` trên production:** `NOIDI_ADMIN_PIPELINE`, `NOIDI_LLM_FAKE`, `NOIDI_TTS_FAKE`, `NOIDI_SPEECH_FAKE`, `NOIDI_ASR_FAKE`, `NOIDI_LOOKUP_FAKE`, `NOIDI_PUSH_FAKE`.
+
+Trước khi triển khai, kiểm tra bộ biến. Lệnh chỉ đọc biến của tiến trình, **không** nạp `.env.local`, và chỉ in tên biến cùng lý do:
+
+```bash
+npm run ops:check-env
+# Hoặc đọc từ file giữ ngoài repo (ví dụ xuất từ trình quản lý mật khẩu):
+node --env-file="$HOME/noidi-prod.env" scripts/ops/prod-env-check.mjs
+```
+
+Sau khi triển khai, kiểm tra bản đang chạy:
+
+```bash
+curl -s https://<domain-prod>/api/health
+# {"ok":true,"db":"ok","env":"production","release":"0.1.0+<sha>"}
+```
+
+DB lỗi thì route trả `503` với `"ok":false`; xem nguyên nhân trong log của Vercel và nhà cung cấp DB.
+
+### 2. Sao lưu tự động DB và diễn tập khôi phục vào DB tạm
+
+**Tự động:** bật **Neon PITR** (khôi phục về thời điểm bất kỳ) và đặt cửa sổ lưu 7 ngày trên gói Launch. Nên thêm lịch `pg_dump` hằng ngày, lưu ngoài nhà cung cấp DB. Dùng client PostgreSQL 17 và chuỗi kết nối trực tiếp (không qua pooler):
+
+```bash
+pg_dump --format=custom --no-owner --no-acl "$DATABASE_URL" -f "noidi-$(date +%F).dump"
+```
+
+File dump chứa dữ liệu cá nhân: lưu ở nơi mã hóa, giới hạn người truy cập, không để trong repo.
+
+**Diễn tập khôi phục** (làm một lần trước beta, lặp lại định kỳ), chọn một cách:
+
+- **Neon branch:** Neon Console → **Branches** → tạo branch mới từ một thời điểm trong quá khứ → lấy chuỗi kết nối của branch làm `TEMP_DATABASE_URL`.
+- **File dump:** tạo DB Postgres 17 trống rồi chạy lệnh dưới. `--clean` xóa đối tượng đang có, nên **kiểm tra kỹ `TEMP_DATABASE_URL` không phải production**.
+
+```bash
+# Role không nằm trong file dump; bỏ qua lệnh này nếu DB tạm đã có role noidi_app.
+psql "$TEMP_DATABASE_URL" -c "create role noidi_app nologin noinherit;"
+pg_restore --clean --if-exists --no-owner --no-acl -d "$TEMP_DATABASE_URL" noidi-YYYY-MM-DD.dump
+```
+
+Xác minh, đối chiếu số dòng với production:
+
+```bash
+psql "$TEMP_DATABASE_URL" -c "select count(*) from meta.schema_migration;"
+psql "$TEMP_DATABASE_URL" -c "select count(*) from public.lesson;"
+psql "$TEMP_DATABASE_URL" -c "select rolname from pg_roles where rolname = 'noidi_app';"
+```
+
+Đạt thì ghi ngày diễn tập vào bảng dưới và xóa DB tạm (hoặc Neon branch).
+
+> **Khi sự cố thật, ưu tiên PITR.** Dump dùng `--no-acl` nên không chứa GRANT cho `noidi_app`: DB khôi phục từ dump đủ để đối chiếu dữ liệu, nhưng app chưa chạy được cho tới khi cấp lại quyền theo các migration.
+
+| Ngày | Cách khôi phục | Kết quả |
+| --- | --- | --- |
+| _chưa diễn tập_ | | |
+
+### 3. Quy trình áp migration lên production
+
+- **Ai chạy:** developer chạy tay từ máy local với `DATABASE_URL` production. **Không bao giờ** chạy tự động từ nhánh story hay GitHub Actions.
+- **Thứ tự (expand-and-contract):** migration tương thích ngược (thêm bảng, cột nullable, index) áp **trước** khi merge PR vào `main`. Nhờ vậy code đang chạy không lỗi và Instant Rollback vẫn an toàn. Chỉ xóa cột/bảng cũ ở một PR sau, khi code đã ngừng đọc chúng.
+
+Bốn bước, chạy từ nhánh có migration cần áp:
+
+1. Thử trước trên staging:
+   ```bash
+   DATABASE_URL="<staging-url>" npm run db:migrate
+   ```
+2. Kiểm tra PITR còn điểm khôi phục gần nhất, hoặc chụp `pg_dump` như mục 2.
+3. Xem migration đang chờ. Lệnh chỉ đọc; kiểm tra dòng `Mục tiêu:` đúng là production:
+   ```bash
+   DATABASE_URL="<prod-url>" npm run db:migrate:status
+   ```
+4. Áp rồi xác minh lại:
+   ```bash
+   DATABASE_URL="<prod-url>" npm run db:migrate
+   DATABASE_URL="<prod-url>" npm run db:migrate:status   # Chờ áp: 0
+   curl -s https://<domain-prod>/api/health              # "ok":true
+   ```
+
+Lần đầu trên DB trống, nếu nhà cung cấp không cấp `CREATEROLE`, tạo role `noidi_app` trước như ở mục staging.
+
+### 4. Quay về bản trước (Instant Rollback < 1 phút)
+
+1. Ghi lại release hiện tại:
+   ```bash
+   curl -s https://<domain-prod>/api/health
+   ```
+2. Vercel Dashboard → Project → **Deployments** → chọn bản Production ổn định ngay trước đó → `...` → **Instant Rollback** → xác nhận. Có hiệu lực dưới 1 phút, không build lại.
+3. Chạy lại lệnh ở bước 1: `release` phải quay về SHA cũ và `ok` là `true`.
+
+**DB:** nhờ expand-and-contract nên không cần rollback DB.
+
+**Đưa bản sửa lên:** sửa ở nhánh mới → mở PR → CI xanh → merge `main`. Sau Instant Rollback, Vercel **ngừng tự gán tên miền production** cho bản mới, nên khi bản sửa build xong hãy vào **Deployments** → chọn bản đó → **Promote to Production** (hoặc **Undo Rollback**). Kiểm tra `release` mới bằng `/api/health`; các lần merge sau lại tự triển khai.
+
+| Ngày thử | Release trước → sau | Thời gian |
+| --- | --- | --- |
+| _chưa thử_ | | |
+
+### 5. Đưa gói bài từ máy local lên production và xuất bản
+
+1. Sinh và duyệt bài bằng pipeline ở máy local như bình thường.
+2. Đẩy gói bài dạng nháp lên production bằng một lệnh (không sửa `.env.local`):
+   ```bash
+   DATABASE_URL="<prod-url>" STORAGE_DRIVER=s3 S3_ENDPOINT="..." S3_REGION=auto S3_BUCKET="noidi-prod" S3_ACCESS_KEY_ID="..." S3_SECRET_ACCESS_KEY="..." npm run lesson -- publish <slug> --draft
+   ```
+3. Tài khoản admin phải đăng nhập production một lần, rồi được cấp quyền:
+   ```bash
+   DATABASE_URL="<prod-url>" npm run admin:grant -- <email>
+   ```
+4. Mở `https://<domain-prod>/admin/lessons`, xem trước bản nháp rồi bấm **Xuất bản**. Người học chỉ thấy bài sau bước này.
+
+### 6. Đánh giá gói dịch vụ cho giai đoạn beta
+
+| Dịch vụ | Gói đề xuất | Lý do |
+| --- | --- | --- |
+| Vercel | **Pro** | Hobby chỉ cho dự án phi thương mại và chỉ hỗ trợ cron tối đa 1 lần/ngày, trong khi `vercel.json` chạy `/api/cron/send-reminders` mỗi 5 phút (`*/5 * * * *`) |
+| Neon Postgres 17 | **Launch** | PITR 7 ngày; tách project/branch khỏi staging |
+| Cloudflare R2 | **Trả theo dùng** (có hạn mức miễn phí) | Miễn phí egress, hợp với phát audio/video |
+| Resend SMTP | **Free**, nâng **Pro** khi vượt | Free có 3.000 thư/tháng, đủ cho beta đầu; theo dõi thêm hạn mức gửi theo ngày |
+
+Giá và hạn mức có thể đổi: xem lại trang giá của từng nhà cung cấp trước khi đăng ký.
 
 ## Tài liệu
 
