@@ -39,9 +39,9 @@ npx playwright test tests/e2e/e02-us01-onboarding.spec.ts
 ### Trước khi merge
 
 - [x] Đã kiểm tra giao diện 375 / 768 / 1280 px
-- [ ] Review đạt (PR đã bỏ nháp) — không merge PR nháp
+- [x] Review đạt (vòng 2 `approved`, PR đã bỏ nháp) — không merge PR nháp
 - [ ] CI xanh (`web`, `pipeline`, `db`) — không merge khi CI đỏ
 
 ### Review
 
-Đang chờ review vòng 1.
+Đạt (`approved`) ở vòng 2 (`ab881bd..18d0af2`): đã sửa toàn bộ 2 lỗi `major` (#1 `ClipPlayer` seek `startSec` khi nạp metadata, #2 `OnboardingFlow` khóa `startingRef` + hủy `MediaStream` nếu unmount) và các mục `minor`/`nit` (#4, #5, #6, #7); hoãn #3 (`profile_goal_check`) để không vỡ test nền `db/tests/02_user_data.test.sql` (tầng `placement_attempt.goal` và ứng dụng đã chặn chặt). Xem chi tiết tại `docs/work/E02-US01/review.md`.
