@@ -3,6 +3,7 @@ id: E02-US03
 status: implemented
 implementer: herdr-worker
 updated: 2026-12-27
+pr: https://github.com/votuandi/noidi/pull/55
 ---
 
 # Cooking · E02-US03 · Bài gợi ý hôm nay
