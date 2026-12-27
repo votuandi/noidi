@@ -1,6 +1,6 @@
 ---
 id: E08-US02
-status: approved
+status: implemented
 implementer: codex
 updated: 2026-12-27
 ---
@@ -70,7 +70,7 @@ Không có màn hình UI mới.
 
 ### Bước 1 — Endpoint `GET /api/health` và unit test
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/app/api/health/route.ts` (tạo), `src/app/api/health/route.test.ts` (tạo)
 - **Dùng:** `getPool` từ `@/lib/db` · **Tạo ra:** `export async function GET(request: Request): Promise<Response>`
 - **Làm gì:**
@@ -89,7 +89,7 @@ Không có màn hình UI mới.
 
 ### Bước 2 — Bộ kiểm tra biến môi trường production (`ops:check-env`)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `src/lib/ops/prod-env.mjs` (tạo), `src/lib/ops/prod-env.d.ts` (tạo), `src/lib/ops/prod-env.test.ts` (tạo), `scripts/ops/prod-env-check.mjs` (tạo), `package.json` (sửa)
 - **Dùng:** Node built-in `URL` · **Tạo ra:** `export function validateProductionEnv(env): { ok: boolean; errors: string[]; warnings: string[] }`
 - **Làm gì:**
@@ -128,7 +128,7 @@ Không có màn hình UI mới.
 
 ### Bước 3 — Dry-run trạng thái migration (`db:migrate:status`)
 
-- [ ] Xong
+- [x] Xong
 - **File:** `db/scripts/lib.mjs` (sửa), `db/scripts/migrate.mjs` (sửa), `package.json` (sửa), `src/lib/ops/migrate-status.test.ts` (tạo)
 - **Dùng:** `listMigrations`, `connect`, `databaseUrl`, `main`, `migrate`, `redact` trong `db/scripts/lib.mjs` · **Tạo ra:** `export async function listMigrationStatus(client, files = listMigrations())`
 - **Code hiện tại liên quan:** `db/scripts/migrate.mjs` hiện chỉ gọi `migrate(client)` trực tiếp; `db/scripts/lib.mjs` có `listMigrations()` và `migrate(client)` ở dòng 40–65.
@@ -153,7 +153,7 @@ Không có màn hình UI mới.
 
 ### Bước 4 — Tài liệu vận hành production & đánh giá gói beta
 
-- [ ] Xong
+- [x] Xong
 - **File:** `README.md` (sửa), `docs/context/architecture.md` (sửa)
 - **Làm gì:**
   - Trong `README.md`:
