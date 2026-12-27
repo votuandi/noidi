@@ -11,7 +11,12 @@ export async function GET(request: Request): Promise<Response> {
   try {
     await getPool().query("select 1");
     return Response.json({ ok: true, db: "ok", env, release }, { status: 200, headers: HEADERS });
-  } catch {
+  } catch (error) {
+    const code =
+      typeof error === "object" && error !== null && "code" in error && typeof error.code === "string"
+        ? error.code
+        : "unknown";
+    console.error("health_db_error", { code });
     return Response.json({ ok: false, db: "error", env, release }, { status: 503, headers: HEADERS });
   }
 }

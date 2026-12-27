@@ -9,10 +9,13 @@ await main(async () => {
   const client = await connect();
   try {
     if (dryRun) {
-      const { applied, pending } = await listMigrationStatus(client);
+      const { applied, pending, unknown } = await listMigrationStatus(client);
       console.log(`Đã áp: ${applied.length} · Chờ áp: ${pending.length}`);
       if (pending.length) for (const name of pending) console.log(`  - ${name}`);
-      else console.log("ĐẠT  DB đã ở migration mới nhất");
+      if (unknown.length) {
+        console.log(`CẢNH BÁO  DB có ${unknown.length} migration không có trong nhánh hiện tại: ${unknown.join(", ")}`);
+      }
+      if (!pending.length && !unknown.length) console.log("ĐẠT  DB đã ở migration mới nhất");
       return;
     }
     const count = await migrate(client);

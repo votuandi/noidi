@@ -155,7 +155,7 @@ DB Postgres 17, bucket S3 (`noidi-prod`) và SMTP của production tách biệt 
 
 | Biến | Giá trị mẫu / nguồn | Ghi chú |
 | --- | --- | --- |
-| `DATABASE_URL` | `postgres://...` (Neon Postgres 17, production) | Role owner, bí mật; tên host và DB không chứa `staging` |
+| `DATABASE_URL` | `postgres://...` (Neon Postgres 17, production) | Role owner, bí mật; kiểm tra tên host/DB khớp đúng project production trên Neon Console (`ops:check-env` chỉ chặn được tên chứa `staging`/`localhost`, không phát hiện được host Neon ngẫu nhiên `ep-...` của staging) |
 | `STORAGE_DRIVER` | `s3` | Bắt buộc |
 | `S3_ENDPOINT` | `https://<account-id>.r2.cloudflarestorage.com` | Phải là HTTPS |
 | `S3_REGION` | `auto` | Mặc định `auto` với Cloudflare R2 |
@@ -190,7 +190,7 @@ Sau khi triển khai, kiểm tra bản đang chạy:
 
 ```bash
 curl -s https://<domain-prod>/api/health
-# {"ok":true,"db":"ok","env":"production","release":"0.1.0+<sha>"}
+# {"ok":true,"db":"ok","env":"production","release":"noidi@0.1.0+<sha>"}
 ```
 
 DB lỗi thì route trả `503` với `"ok":false`; xem nguyên nhân trong log của Vercel và nhà cung cấp DB.
@@ -244,7 +244,7 @@ Bốn bước, chạy từ nhánh có migration cần áp:
    DATABASE_URL="<staging-url>" npm run db:migrate
    ```
 2. Kiểm tra PITR còn điểm khôi phục gần nhất, hoặc chụp `pg_dump` như mục 2.
-3. Xem migration đang chờ. Lệnh chỉ đọc; kiểm tra dòng `Mục tiêu:` đúng là production:
+3. Xem migration đang chờ. Lệnh chỉ đọc; kiểm tra dòng `Mục tiêu:` đúng là production (nên nạp từ file giữ ngoài repo như `node --env-file="$HOME/noidi-prod.env" db/scripts/migrate.mjs --status` để tránh lưu mật khẩu vào lịch sử shell):
    ```bash
    DATABASE_URL="<prod-url>" npm run db:migrate:status
    ```

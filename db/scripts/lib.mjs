@@ -50,13 +50,16 @@ export function listMigrations() {
 /** Trạng thái migration, chỉ đọc: không tạo schema/bảng kể cả khi DB trống. */
 export async function listMigrationStatus(client, files = listMigrations()) {
   const { rows } = await client.query("select to_regclass('meta.schema_migration') as reg");
-  if (!rows[0]?.reg) return { applied: [], pending: [...files] };
-  const versions = new Set(
-    (await client.query("select version from meta.schema_migration order by version")).rows.map((row) => row.version),
+  if (!rows[0]?.reg) return { applied: [], pending: [...files], unknown: [] };
+  const versions = (await client.query("select version from meta.schema_migration order by version")).rows.map(
+    (row) => row.version,
   );
+  const versionSet = new Set(versions);
+  const knownVersions = new Set(files.map((name) => name.slice(0, 14)));
   return {
-    applied: files.filter((name) => versions.has(name.slice(0, 14))),
-    pending: files.filter((name) => !versions.has(name.slice(0, 14))),
+    applied: files.filter((name) => versionSet.has(name.slice(0, 14))),
+    pending: files.filter((name) => !versionSet.has(name.slice(0, 14))),
+    unknown: versions.filter((version) => !knownVersions.has(version)),
   };
 }
 
